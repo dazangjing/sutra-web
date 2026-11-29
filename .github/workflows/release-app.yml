@@ -16,6 +16,11 @@ on:
         required: true
         default: true
         type: boolean
+      macos_run_id:
+        description: Successful run ID containing the macOS artifact when build_macos is disabled
+        required: false
+        default: ''
+        type: string
 
 permissions:
   actions: write
@@ -84,12 +89,6 @@ jobs:
           path: ${{ runner.temp }}/release-assets/sutra-macos-*-jk-v*.dmg
           if-no-files-found: error
 
-      - name: Upload macOS installer to draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: gh release upload "$TAG" "$RUNNER_TEMP"/release-assets/sutra-macos-*-jk-v*.dmg --repo "$GITHUB_REPOSITORY" --clobber
-
   windows:
     if: ${{ always() && (needs.macos.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.build_macos == false && needs.macos.result == 'skipped')) }}
     name: Build Windows installers
@@ -157,6 +156,22 @@ jobs:
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:
+      - name: Download macOS installer from this run
+        if: ${{ needs.macos.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: sutra-macos-installer
+          path: ${{ runner.temp }}/release-assets
+
+      - name: Download macOS installer from previous run
+        if: ${{ needs.macos.result == 'skipped' && inputs.macos_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: sutra-macos-installer
+          path: ${{ runner.temp }}/release-assets
+          run-id: ${{ inputs.macos_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Download Windows installers
         uses: actions/download-artifact@v4
         with:
