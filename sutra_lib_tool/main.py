@@ -7,7 +7,7 @@
     sutra-tool <命令> [选项]             # 安装后（pip install -e .）
 
 顶层命令：
-    convert / validate / audit / qa / check / verify / stats / simplify / logs
+    convert / validate / audit / qa / check / verify / stats / simplify / release / logs
 
 子命令组：
     md   CBETA 分卷文本 → 结构化 Markdown 阅读版
@@ -71,6 +71,35 @@ def _cmd_stats(argv):
 def _cmd_simplify(argv):
     from sutra.simplify import main
     return main(argv)
+
+
+def _cmd_release(argv):
+    """发布 GitHub Release：本地出 dmg／鸿蒙 hap，云端出 Windows（详见 release.mjs）。"""
+    if not argv or argv[0] in ("-h", "--help"):
+        print(
+            "用法：python3 main.py release <版本号> [选项]\n"
+            "  版本号    目标版本（如 0.2.0；须与 tauri.conf.json 之 version 一致，"
+            "不一致时自动同步两端全部版本字段并提交）\n"
+            "选项：\n"
+            "  --tag <tag>      指定发布 tag（默认依版本推导：0.2.0 → v0.2）\n"
+            "  --no-build       跳过本地构建（复用 dist/ 现有安装包）\n"
+            "  --no-ci          跳过 GitHub 远端 Windows 构建\n"
+            "  --no-push        跳过 commit/push\n"
+            "  --skip-pages     跳过发布站（GitHub Pages）重新部署\n"
+            "  --force-tag      远端 tag 指向无关提交时强制移动\n"
+            "流程：版本同步 → 本地构建（dmg＋鸿蒙 hap）→ 推送 tag → "
+            "云端构建 Windows（release-app.yml）→ 上传本地产物 → "
+            "定稿正式发布 → 重新部署发布站。"
+        )
+        return 0
+    import subprocess
+
+    # macOS 须 Homebrew 之 node（DSH 运行时之 node 无 Team ID，rolldown 原生绑定不能载入）
+    env = dict(os.environ)
+    if sys.platform == "darwin" and os.path.isdir("/opt/homebrew/bin"):
+        env["PATH"] = "/opt/homebrew/bin:" + env.get("PATH", "")
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts", "release.mjs")
+    return subprocess.run(["node", script] + argv, env=env).returncode
 
 
 def _cmd_logs(argv):
@@ -194,6 +223,7 @@ COMMANDS = {
     "verify": ("转换结果核验（文件数量／字数比对／空正文）", _cmd_verify),
     "stats": ("打印语料统计摘要", _cmd_stats),
     "simplify": ("繁体中文 → 简体中文（唯一对应才转换）", _cmd_simplify),
+    "release": ("发布 GitHub Release（本地 dmg/鸿蒙，云端 Windows）", _cmd_release),
     "logs": ("查阅执行记录", _cmd_logs),
     "md": ("CBETA 分卷文本 → Markdown 阅读版（子命令组）", _cmd_md),
     "lib": ("统一 JSON 资料库之建置与整理（子命令组）", _cmd_lib),
