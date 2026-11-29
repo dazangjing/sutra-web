@@ -120,11 +120,7 @@ export default function App() {
         setDocs(all);
         setLocal(state);
         setReady(true);
-        // 续读：上次所读之篇
-        const last = state.lastRead;
-        if (last && all.some((d) => d.id === last.id)) {
-          setHistory([{ kind: 'doc', id: last.id }]);
-        }
+        // 启动默认打开首页（不自动续读）；续读经侧栏「已读」入口
       } catch (err) {
         setLoadError(String(err));
         setReady(true);

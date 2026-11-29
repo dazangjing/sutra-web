@@ -49,7 +49,14 @@ def main(argv=None) -> int:
 
     meta = {}
     for canon_dir in sorted(p for p in root.iterdir() if p.is_dir()):
-        for f in sorted(canon_dir.glob('*.json')):
+        # 兼容两种布局：
+        # · 迁移前 —— 档案直存源藏经目录（`T/T08/T08n0235.json`）；
+        # · 迁移后（`lib migrate`）—— 档案归位分类目录之 `files/`
+        #   （`3_般若部/files/T08n0235.json`），源目录仅存 index.json。
+        #   漏扫 `files/` 则对已归位之库只得未定分类者（253 档），
+        #   致 `classify`／`index` 以残卷覆写全库索引（此坑已踩，勿复）。
+        paths = sorted(canon_dir.glob('*.json')) + sorted(canon_dir.glob('files/*.json'))
+        for f in paths:
             if f.name == 'index.json':
                 continue
             head = f.open('r', encoding='utf-8', errors='ignore').read(HEAD)
@@ -68,7 +75,7 @@ def main(argv=None) -> int:
                 'title': title,
                 'authors': authors,
                 'byline': byline,
-                'file': f'{canon_dir.name}/{f.name}',
+                'file': f.relative_to(root).as_posix(),
             }
 
     pathlib.Path(args.out).write_text(json.dumps(meta, ensure_ascii=False),

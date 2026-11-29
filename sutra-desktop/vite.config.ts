@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// 桌面端固定端口，避免与 Web 站（4321）、移动端（5184）冲突
+// 桌面端固定端口，避免与移动端（5184）冲突
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,

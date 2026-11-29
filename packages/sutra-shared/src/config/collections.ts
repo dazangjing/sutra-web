@@ -16,7 +16,7 @@
  *   exclude    题名排除词
  *
  * 专辑之篇目**以专题档 `sutra_subject/recipe/` 为准**（见 `./albums.ts`，
- * 由 `sutra-web/scripts/build-albums.py` 生成），逐档列明，故与专题档一一相符，
+ * 由 `sutra_lib_tool/scripts/build-albums.py` 生成），逐档列明，故与专题档一一相符，
  * 无须于站点复以题名关键词猜测归属。
  */
 

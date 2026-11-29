@@ -1,0 +1,11 @@
+# Cargo 源之国内化（打包管线之 Rust 构建依此取件）
+#
+# crates.io 之索引与 .crate 下载皆改走阿里云镜像（sparse 协议）——
+# config.json 之 `dl` 已指 `mirrors.aliyun.com/crates/api/v1/crates`，
+# 索引与下载同路，无需另配 static。
+# 仓库根之 config 自任意子目录（如 sutra-desktop/src-tauri）上溯可见。
+[source.crates-io]
+replace-with = "aliyun-sparse"
+
+[source.aliyun-sparse]
+registry = "sparse+https://mirrors.aliyun.com/crates.io-index/"

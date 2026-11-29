@@ -99,7 +99,7 @@ pub struct DocMeta {
     pub tags: Vec<String>,
     #[serde(default)]
     pub order: u32,
-    /// 导读（Web 站 front matter 之 `guide` 字段；首页「精选导读」用之）
+    /// 导读（共享层 `content/guide/` 之手写导读并入正文后之题名；首页「精选导读」用之）
     #[serde(default)]
     pub guide: String,
 }

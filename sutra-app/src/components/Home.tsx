@@ -13,7 +13,7 @@ interface Props {
   onExpandAlbums: () => void;
 }
 
-/** Web 站首页之各板块，桌面端依同一结构与文案。 */
+/** 首页之各板块，两端（桌面／移动）依同一结构与文案。 */
 const HERO_BADGE = '开源 · 自律 · 深入经藏 · 智慧增长';
 const HERO_LEAD =
   '佛经从第一次结集至今，语言文化迭代，整理翻译偏差，本站按照经律论和近现代著述分类，转为markdown格式阅读。阅藏先祛魅, 高效读原典。';
@@ -303,6 +303,24 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
           <p className="home-note">
             ※ 统计依 CBETA 佛典数据库语料实算（单档体量上限 150 KB，另含经典导读必备之整部大藏）；各藏本编次略有出入，仅供浏览参考。
           </p>
+        </section>
+
+        {/* ══ 藏经来源脉络 ══ */}
+        <section className="home-section">
+          <div className="home-section-head">
+            <h2>藏经来源脉络</h2>
+            <span className="home-section-rule" />
+            <span className="home-section-meta mono">实线＝承袭／底本　虚线＝增补／汇入</span>
+          </div>
+
+          <figure className="home-lineage">
+            <img
+              src="images/sutra-lineage.png"
+              alt="CBETA 藏经来源脉络图"
+              loading="lazy"
+              decoding="async"
+            />
+          </figure>
         </section>
 
         {/* ══ 一级分类 ══ */}

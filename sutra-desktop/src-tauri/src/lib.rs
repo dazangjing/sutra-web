@@ -35,7 +35,7 @@ pub struct LocalState {
     /// 纠错：篇目 id → 纠错列表
     #[serde(default)]
     pub errata: HashMap<String, Vec<Errata>>,
-    /// 最后所读之篇（启动时续读）
+    /// 最后所读之篇（启动默认开首页，续读经侧栏「已读」）
     #[serde(default)]
     pub last_read: Option<LastRead>,
 }
@@ -501,6 +501,33 @@ fn export_annotations(
     })
 }
 
+/// 导出 PDF（macOS 专用之路径）：唤起系统打印面板。
+///
+/// macOS 之 WKWebView 无 `window.print()`（浏览器 API 于其上为空操作），
+/// 故须经 Tauri 之 `Webview::print()` —— 其下为
+/// `WKWebView.printOperationWithPrintInfo:`（macOS 11+），
+/// 以打印媒体渲染当前之网页内容并弹出系统打印面板，
+/// 用户于其中择「存储为 PDF」。面板为模态 —— 用户关闭之前不返回，
+/// 故前端须 `await` 本命令毕后方恢复界面（打印版方可撤除）。
+///
+/// Windows / Linux 之 WebView 原生有 `window.print()`，
+/// 本命令于其上为空操作（前端自择平台）。
+#[tauri::command]
+fn print_webview(window: tauri::Window) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let Some(webview) = window.webviews().into_iter().next() else {
+            return Err("未找到 webview".into());
+        };
+        return webview.print().map_err(|e| format!("唤起打印面板失败：{e}"));
+    }
+    #[allow(unreachable_code)]
+    {
+        let _ = window;
+        Ok(())
+    }
+}
+
 fn strip_tags(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut in_tag = false;
@@ -589,6 +616,7 @@ pub fn run() {
             export_markdown,
             export_text,
             export_annotations,
+            print_webview,
         ])
         .on_menu_event(|app, event| on_menu_event(app, event))
         .setup(|app| {
@@ -602,6 +630,15 @@ pub fn run() {
             let corpus = Corpus::load(corpus_root.clone()).map_err(|e| {
                 format!("装载语料失败：{e}\n（开发时请先运行 `npm run corpus`）")
             })?;
+
+            // asset 协议之 scope：仅放行语料配图目录（figures / gaiji-CB / site）。
+            // 协议以请求之绝对路径与 scope 比对，scope 为空则一切 403 ——
+            // 语料 JSON 中只存相对占位（`asset://figures/…`），URL 由
+            // `corpus.rs` 补全为 `asset://localhost/<绝对路径>/…`，此处须与
+            // 其上之前缀同源（`corpus_root/assets`），两端一致。
+            app.asset_protocol_scope()
+                .allow_directory(corpus_root.join("assets"), true)
+                .map_err(|e| format!("设置 asset 协议 scope 失败：{e}"))?;
 
             // 本地状态：存于应用数据目录
             let state_path = app

@@ -12,7 +12,7 @@
  *   3. **本地状态**（书架 / 进度 / 批注 / 纠错）—— 经 Capacitor Preferences
  *      持久化；Web 环境下落于 localStorage。
  *
- * 三端共用同一套 UI 与类型，仅此层之实现不同。
+ * 两端共用同一套 UI 与类型，仅此层之实现不同。
  */
 
 import { Preferences } from '@capacitor/preferences';
@@ -44,6 +44,22 @@ const isNative = (): boolean => {
   return cap?.isNativePlatform?.() ?? false;
 };
 
+/**
+ * 鸿蒙端原生桥（`ohos/entry/src/main/ets/pages/Index.ets` 之
+ * `javaScriptProxy`，名 `yzjOhos`）：无 Capacitor，导出落盘与
+ * 系统分享须经此桥。
+ */
+declare global {
+  interface Window {
+    yzjOhos?: {
+      /** 导出之文本写入应用缓存目录，回其文件绝对路径（失败回空串） */
+      writeFile?: (name: string, content: string) => string;
+      /** 唤起系统分享面板（uri 可为 file:// 或绝对路径） */
+      share?: (title: string, uri: string) => void;
+    };
+  }
+}
+
 // ── 本地状态 ─────────────────────────────────────────────────────
 
 function emptyState(): LocalState {
@@ -52,10 +68,33 @@ function emptyState(): LocalState {
 
 let stateCache: LocalState | null = null;
 
+/**
+ * 本地状态之存取：原生端（Capacitor）经 Preferences；
+ * 鸿蒙端与 Web 环境无该桥，落于 localStorage（其 Web 组件之
+ * `domStorageAccess` 已开，随应用持久化）。
+ */
+function stateStorage(): {
+  get: () => Promise<string | null>;
+  set: (v: string) => Promise<void>;
+} {
+  if (isNative()) {
+    return {
+      get: async () => (await Preferences.get({ key: STATE_KEY })).value ?? null,
+      set: (v) => Preferences.set({ key: STATE_KEY, value: v }),
+    };
+  }
+  return {
+    get: async () => localStorage.getItem(STATE_KEY),
+    set: async (v) => {
+      localStorage.setItem(STATE_KEY, v);
+    },
+  };
+}
+
 export async function getLocal(): Promise<LocalState> {
   if (stateCache) return stateCache;
   try {
-    const { value } = await Preferences.get({ key: STATE_KEY });
+    const value = await stateStorage().get();
     if (value) {
       stateCache = { ...emptyState(), ...(JSON.parse(value) as LocalState) };
       return stateCache;
@@ -70,7 +109,7 @@ export async function getLocal(): Promise<LocalState> {
 async function saveLocal(state: LocalState): Promise<void> {
   stateCache = state;
   try {
-    await Preferences.set({ key: STATE_KEY, value: JSON.stringify(state) });
+    await stateStorage().set(JSON.stringify(state));
   } catch {
     // 持久化失败不阻断操作
   }
@@ -296,8 +335,14 @@ export async function removeErrata(id: string, errataId: string): Promise<LocalS
  *
  * 移动端无桌面端之「另存为」对话框，故导出后唤起分享面板，
  * 由用户存入文件、发送或另存云端。
+ * 鸿蒙端无 Capacitor 桥，改由其 Web 组件之原生桥 `window.yzjOhos`
+ * （`javaScriptProxy`，见 `ohos/entry/src/main/ets/pages/Index.ets`）。
  */
 export async function shareText(title: string, uri: string): Promise<void> {
+  if (window.yzjOhos?.share) {
+    window.yzjOhos.share(title, uri);
+    return;
+  }
   try {
     const { Share } = await import('@capacitor/share');
     await Share.share({ title, text: title, url: uri, dialogTitle: title });
@@ -312,6 +357,10 @@ function stripTags(html: string): string {
 }
 
 async function writeFile(name: string, content: string): Promise<string> {
+  if (window.yzjOhos?.writeFile) {
+    const p = window.yzjOhos.writeFile(name, content);
+    return p || name;
+  }
   if (isNative()) {
     const res = await Filesystem.writeFile({
       path: name,

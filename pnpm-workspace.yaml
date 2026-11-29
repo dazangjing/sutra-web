@@ -1,5 +1,4 @@
 packages:
-  - 'sutra-web'
   - 'sutra-desktop'
   - 'sutra-app'
   - 'packages/*'

@@ -804,6 +804,25 @@
   color: var(--yzj-jade);
 }
 
+/* 正文语言三钮分组（简体／繁体／对照） */
+.tool-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--yzj-ink-2) 7%, transparent);
+}
+
+.tool-seg .tool-text {
+  padding: 3px 8px;
+}
+
+.tool-seg .tool-text.is-active {
+  background: color-mix(in srgb, var(--yzj-jade) 16%, transparent);
+  color: var(--yzj-jade);
+}
+
 .tool-sep {
   width: 1px;
   height: 13px;
@@ -1861,7 +1880,7 @@
 }
 
 /* ══════════════════════════════════════════════════════════════
-   内容区：首页（与 Web 站首页同构）
+   内容区：首页（两端同构）
    ══════════════════════════════════════════════════════════════ */
 
 /* 首页滚动容器：须受高度约束，否则内容撑破布局而不能滚 */
@@ -2135,6 +2154,31 @@
   font-size: 11.5px;
   letter-spacing: 0.04em;
   color: var(--yzj-ink-3);
+}
+
+/* ── 藏经来源脉络图 ───────────────────────────────────────────── */
+/* 底图为 CBETA 原图（白底 + 淡彩分类块），内部填色不可改，
+ * 故以 <img> + CSS filter 随主题调色：素白近乎原样（微调对比），
+ * 墨夜整体反色提亮以合主题。框内小字须一定之宽，
+ * 窄屏保留原尺度、容器横向可拖。 */
+.home-lineage {
+  margin: 0;
+  overflow-x: auto;
+  border: 1px solid var(--yzj-line);
+  border-radius: 12px;
+  background: var(--yzj-panel);
+}
+
+.home-lineage img {
+  display: block;
+  width: 100%;
+  min-width: 1180px;
+  height: auto;
+  filter: saturate(0.86) contrast(1.04);
+}
+
+[data-theme='ink'] .home-lineage img {
+  filter: invert(0.92) hue-rotate(180deg) saturate(0.5) brightness(1.06) contrast(0.96);
 }
 
 .home-center {
@@ -2776,5 +2820,119 @@
 @keyframes yz-spin {
   to {
     transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* ── 导出（PDF 打印版）──────────────────────────────────────────
+   屏幕恒隐；@media print 时只显此版 —— 取全文渲染，
+   篇末附版权声明。系统打印面板中保存为 PDF 得 PDF。 */
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 16mm 15mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  /* 隐应用之框，只余打印版 */
+  .titlebar,
+  .sidebar,
+  .reader-body-wrap {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-body,
+  .app-main,
+  .reader {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .print-sheet {
+    display: block;
+    color: #16202b;
+    font-size: 14px;
+    line-height: 2;
+  }
+
+  .print-title {
+    font-family: 'Songti SC', 'STSong', serif;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-align: center;
+    margin: 0 0 14px;
+  }
+
+  .print-byline {
+    text-align: center;
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+
+  .print-dynasty {
+    color: #5b6b78;
+    font-size: 12px;
+  }
+
+  .print-meta {
+    text-align: center;
+    font-size: 12px;
+    color: #5b6b78;
+    margin-bottom: 28px;
+  }
+
+  .print-body .reader-para {
+    color: inherit;
+    margin: 0 0 0.9em;
+  }
+
+  .print-body h2 {
+    font-family: 'Songti SC', 'STSong', serif;
+    font-size: 20px;
+    font-weight: 600;
+    margin: 1.6em 0 0.8em;
+  }
+
+  .print-body h3,
+  .print-body h4,
+  .print-body h5 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 1.3em 0 0.6em;
+  }
+
+  .print-body blockquote {
+    color: #41505c;
+  }
+
+  .print-body img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .print-copyright {
+    margin-top: 36px;
+    padding-top: 14px;
+    border-top: 1px solid #d8dee4;
+    font-size: 12px;
+    line-height: 1.9;
+    color: #41505c;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-copyright p {
+    margin: 0 0 6px;
   }
 }

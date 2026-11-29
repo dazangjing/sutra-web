@@ -16,6 +16,7 @@
     archify     藏经来源脉络绘制
     from_txt    txt → md 简版转换（换扩展名 + 加抬头）
     subjects    专题生成、检索与校验
+    verify      交付前校验（资源链接、正文非空、繁简配对）
 
 统一命令行入口见 ``main.py``（``python3 main.py md <子命令>``）。
 """
@@ -23,4 +24,4 @@ from __future__ import annotations
 
 __all__ = ["paths", "t2s", "build", "variants", "merge",
            "classify", "audit", "index", "index_restore", "assets", "scan",
-           "archify", "from_txt", "subjects"]
+           "archify", "from_txt", "subjects", "verify"]

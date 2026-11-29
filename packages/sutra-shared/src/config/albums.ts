@@ -1,7 +1,7 @@
-// 由 scripts/build-albums.py 自 sutra_subject/recipe/ 生成，请勿手改。
+// 由 sutra_lib_tool/scripts/build-albums.py 自 sutra_subject/recipe/ 生成，请勿手改。
 //
 // 专辑之篇目以**档号**为准，与资料库专题档一一相符；
-// 站点不复以题名关键词猜测归属。
+// 各端不复以题名关键词猜测归属。
 
 export type AlbumSection = {
   title: string;

@@ -12,19 +12,38 @@ interface Props {
   collection?: Collection | null;
 }
 
-const PAGE = 120;
-const GROUP_PAGE = 30;
+/** 首屏与每次续载之篇数（动态分页：默认每次 20 条） */
+const PAGE = 20;
+const GROUP_PAGE = 20;
+/** 滚动距底多少像素之内即自动续载 */
+const NEAR_BOTTOM = 400;
 
 export default function DocList({ docs, onOpenDoc, title, subtitle, collection }: Props) {
   const [shown, setShown] = useState(PAGE);
   const [filter, setFilter] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** 续载闸门：滚动事件高频触发，一次渲染未落定前不重复累加 */
+  const pendingMore = useRef(false);
 
   useEffect(() => {
     setShown(PAGE);
     scrollRef.current?.scrollTo({ top: 0 });
   }, []);
+
+  useEffect(() => {
+    pendingMore.current = false;
+  }, [shown]);
+
+  /** 滚动至近底自动续载一批（动态分页） */
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el || pendingMore.current || shown >= filtered.length) return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - NEAR_BOTTOM) {
+      pendingMore.current = true;
+      setShown((s) => Math.min(s + PAGE, filtered.length));
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -118,7 +137,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
         </div>
       </div>
 
-      <div className="panel-scroll" ref={scrollRef}>
+      <div className="panel-scroll" ref={scrollRef} onScroll={onScroll}>
         {filtered.length === 0 ? (
           <div className="empty">
             <div className="empty-mark">空</div>
@@ -162,7 +181,10 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
             <button
               type="button"
               className="chip"
-              onClick={() => setShown((s) => s + PAGE)}
+              onClick={() => {
+                pendingMore.current = true;
+                setShown((s) => Math.min(s + PAGE, filtered.length));
+              }}
             >
               载入更多（尚余 {(filtered.length - shown).toLocaleString('en-US')} 篇）
             </button>

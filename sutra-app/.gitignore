@@ -12,6 +12,11 @@ ohos/entry/build/
 ohos/.hvigor/
 ohos/oh_modules/
 ohos/local.properties
+ohos/.cache/
+ohos/agconnect-services.json
+# 鸿蒙壳之 Web 产物：由 `scripts/build-ohos.mjs` 自 `dist/sutra-app`
+# 同步而来（含全量语料，约 1.9 GB），构建时再生，不入版本库
+ohos/entry/src/main/resources/rawfile/web/
 
 # ── 语料包（由 scripts/build-corpus.py 生成，不入版本库）────
 # 体量约 1 GB（正文 JSON + 97 MB 二进制索引 + 8,149 幅图），

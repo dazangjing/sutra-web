@@ -1,9 +1,7 @@
 /**
- * 桌面端之「关于」与「捐助」文案
+ * 桌面端与移动端之「关于」文案（含运营与捐助说明）
  *
- * 内容与 Web 站（`src/data/funding.ts`、`src/content/pages/about.md`）同源，
- * 惟桌面端不引跨包数据，以免开发期走查受打包边界所限；
- * 改文案时两处须同步。
+ * 两端同源，单处维护 —— 改文案于此即可。
  */
 
 /** 年运行成本（元） */
@@ -90,9 +88,9 @@ export const aboutSections = [
   {
     title: '桌面端',
     body: [
-      '桌面应用基于 Tauri 2 + React 18 + TypeScript，内置全量语料与二进制倒排索引，完全离线可用：全文检索不联网，书架、进度与批注皆存于本地书架文件，全文与批注可导出为 Markdown。',
-      '语料由 Web 站之 Markdown 于构建期解析为段落化 JSON 与二进制索引（magic YZJI + delta varint），168 万词条由 JSON 之 103 MB 压至 29.6 MB；检索三则 —— 长词主导、字段加权、题名长度归一，Rust 与 Python 之分词严格一致。',
-      '扩展 B/C 区生僻字 3,621 种，系统字体多无字形，故以 CBETA gaiji-CB 字形图代之，不显豆腐块；正文插图 1,338 幅随包内置，以 asset:// 协议直接取用。',
+      '桌面应用基于 Tauri 2 + React 18 + TypeScript，内置全量语料与二进制倒排索引，完全离线可用：全文检索不联网，书架、进度与批注皆存于本地书架文件，全文与批注可导出为 Markdown，单篇正文可经「导出」按钮导出为 PDF（篇末附版权声明）。',
+      '语料由阅读版 Markdown 于构建期解析为段落化 JSON 与二进制索引（magic YZJI + delta varint），约 220 万词条压至 97 MB；检索三则 —— 长词主导、字段加权、题名长度归一，Rust 与 Python 之分词严格一致。',
+      '扩展区生僻字一万零数百种，系统字体多无字形，故以 CBETA gaiji-CB 字形图代之，不显豆腐块；正文插图 4,574 幅随包内置，以 asset:// 协议直接取用。',
     ],
   },
   {
@@ -127,12 +125,24 @@ export const aboutSections = [
   },
 ] as const;
 
+/**
+ * 导出正文（PDF）时于篇末附加之版权声明
+ *
+ * 两端「导出」输出之页脚，单处维护。
+ */
+export const exportCopyright = [
+  '佛经：MIT/ApacheV2',
+  '佛经版权声明: 佛经数千年以来从古印度到中国到全世界, 版权属于释迦牟尼佛, 任何国内外组织和个人不得对佛经声明版权, 如若声明拥有版权则非佛弟子, 在法理和教理上非法. 默认最开放的MIT/ApacheV2版权.',
+  '语料来源：https://github.com/cbeta-org/xml-p5',
+  '生僻字字形图：CBETA gaiji-CB',
+] as const;
+
 /** 技术栈 */
 export const techStack = [
   { k: '应用框架', v: 'Tauri 2（Rust 主进程）' },
   { k: '界面', v: 'React 18 + TypeScript，无前端框架运行时负担' },
   { k: '语料管线', v: 'Markdown → 段落化 JSON + 二进制倒排索引' },
-  { k: '检索', v: '本地倒排索引，3,684 篇全库 0–2 ms' },
-  { k: '主题', v: '墨夜 / 素白双轨，与 Web 站同一套设计令牌' },
+  { k: '检索', v: '本地倒排索引，4,849 篇全库 0–2 ms' },
+  { k: '主题', v: '墨夜 / 素白双轨，桌面与移动端共用设计令牌' },
   { k: '许可', v: '代码 MIT；语料依 CBETA 整理本，学习研究自由引用' },
 ] as const;

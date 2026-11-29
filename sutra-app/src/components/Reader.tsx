@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { exportCopyright } from 'sutra-shared/config/info';
 import type { Collection } from '../lib/collections';
+import { api, shareText } from '../lib/api';
 import { useChunkedDoc } from '../lib/chunked-doc';
 import type { AccentColor, Annotation, Doc, DocMeta, Paragraph } from '../lib/types';
 import ImageMark from './ImageMark';
@@ -120,17 +122,18 @@ export default function Reader({
   const [popMode, setPopMode] = useState<PopMode>(null);
   /** 纠错之言 */
   const [errataText, setErrataText] = useState('');
+  /** 复制既成（浮层「复制」钮暂显「已复制」） */
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
   const [showNotes, setShowNotes] = useState(false);
   /** 是否已就位（就位后方开记阅读进度，免得定位途中误记为段首） */
   const [restored, setRestored] = useState(false);
   /** 当前所读之段（吸顶标题之进度百分比起之） */
   const [readIndex, setReadIndex] = useState(0);
 
-  // ── 繁简：切换与对照 ─────────────────────────────────────────
+  // ── 繁简：三钮直选（简体 / 繁体 / 对照），默认简体 ────────────
   /** 正文语言模式（简体 / 繁体 / 繁简对照） */
   const [mode, setMode] = useState<DocMode>('zh');
-  /** 最近一次之单语模式（入对照前记下，出对照时恢复） */
-  const [lastSingle, setLastSingle] = useState<Exclude<DocMode, 'side'>>('zh');
 
   /**
    * 繁体正文（对照与繁体模式方装载之）。
@@ -150,29 +153,72 @@ export default function Reader({
   if (doc?.id !== prevDocId) {
     setPrevDocId(doc?.id);
     setMode('zh');
-    setLastSingle('zh');
   }
 
-  /** 繁简切换：简 ↔ 繁（对照模式下则退出对照，恢复最近单语） */
-  const toggleLang = useCallback(() => {
-    if (mode === 'side') {
-      setMode(lastSingle);
-      return;
-    }
-    const next: Exclude<DocMode, 'side'> = mode === 'zh' ? 'tw' : 'zh';
-    setLastSingle(next);
-    setMode(next);
-  }, [mode, lastSingle]);
+  /** 对照钮：再点则退出，回到默认简体 */
+  const pickMode = useCallback((next: DocMode) => {
+    setMode(next === 'side' && mode === 'side' ? 'zh' : next);
+  }, [mode]);
 
-  /** 繁简对照：开则简左繁右两列并排；再点则退出，恢复最近单语 */
-  const toggleSide = useCallback(() => {
-    if (mode === 'side') {
-      setMode(lastSingle);
+  // ── 导出（PDF）──────────────────────────────────────────────
+  /** 导出中之全文（打印版渲染用；`null` 即无导出在进行） */
+  const [printDoc, setPrintDoc] = useState<Doc | null>(null);
+  const printSheetRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * 导出为 PDF：取全文渲染打印版，唤起系统打印面板，
+   * 于其中保存为 PDF（iOS 打印预览之分享钮可达 PDF）。
+   *
+   * 安卓／鸿蒙之 WebView 无系统打印接口（`window.print` 为空操作），
+   * 故回落既有之 Markdown 分享 —— 于其中「用其他应用打开」亦可另转 PDF。
+   */
+  const handleExport = useCallback(async () => {
+    if (!doc || printDoc) return;
+    const canPrint =
+      typeof window.print === 'function' &&
+      !/Android|OpenHarmon|OHOS/i.test(navigator.userAgent);
+    if (!canPrint) {
+      const res = await api.exportMarkdown([doc.id], '', `阅藏经 · ${doc.title}`);
+      await shareText(`阅藏经 · 导出 ${doc.title}`, res.path);
       return;
     }
-    setLastSingle(mode === 'zh' ? 'zh' : 'tw');
-    setMode('side');
-  }, [mode, lastSingle]);
+    try {
+      const lang = mode === 'tw' ? 'tw' : 'zh';
+      const head = await api.getDocHead(doc.id, lang);
+      const paragraphs: Paragraph[] = [];
+      for (let i = 0; i < head.chunks; i += 1) {
+        paragraphs.push(...(await api.getDocChunk(doc.id, i, lang)));
+      }
+      const full: Doc = { ...head, paragraphs };
+      setPrintDoc(full);
+      // 待打印版渲染毕
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      // 待正文配图加载毕（超时 3 秒放行，免个别图挂起整个打印）
+      const sheet = printSheetRef.current;
+      if (sheet) {
+        const imgs = Array.from(sheet.querySelectorAll('img'));
+        await Promise.race([
+          Promise.all(
+            imgs.map(
+              (img) =>
+                img.complete
+                  ? Promise.resolve()
+                  : new Promise<void>((r) => {
+                      img.onload = () => r();
+                      img.onerror = () => r();
+                    }),
+            ),
+          ),
+          new Promise<void>((r) => setTimeout(r, 3000)),
+        ]);
+      }
+      window.print();
+    } finally {
+      setPrintDoc(null);
+    }
+  }, [doc, mode, printDoc]);
 
   /**
    * 段落元素之取用：一自 DOM 查询，不用 ref 数组。
@@ -359,6 +405,51 @@ export default function Reader({
   const togglePop = useCallback((mode: PopMode) => {
     setPopMode((cur) => (cur === mode ? null : mode));
   }, []);
+
+  /**
+   * 复制选中之文字。
+   *
+   * 剪贴板 API 于非安全源（如鸿蒙 `resource://`）不可用，
+   * 故回落 `execCommand('copy')` —— 以临时文本域承载所选。
+   * 复制既成，浮层暂显「已复制」而自收。
+   */
+  const commitCopy = useCallback(async () => {
+    const sel = window.getSelection();
+    const text = (sel?.toString() ?? selection?.quote ?? '').trim();
+    if (!text) return;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    }
+  }, [selection]);
+
+  /** 卸载时清复制之计时器 */
+  useEffect(
+    () => () => {
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    },
+    [],
+  );
 
   const commitAnnotation = useCallback(() => {
     if (!doc || !selection) return;
@@ -713,36 +804,35 @@ export default function Reader({
                 A+
               </button>
               <span className="tool-sep" />
-              <button
-                type="button"
-                className={`tool-text${mode === 'tw' ? ' is-active' : ''}`}
-                onClick={toggleLang}
-                title={
-                  mode === 'zh'
-                    ? '切换为繁体'
-                    : mode === 'tw'
-                      ? '切换为简体'
-                      : `退出对照，恢复${lastSingle === 'tw' ? '繁体' : '简体'}`
-                }
-                aria-label={
-                  mode === 'zh'
-                    ? '切换为繁体'
-                    : mode === 'tw'
-                      ? '切换为简体'
-                      : '退出对照'
-                }
-              >
-                {mode === 'zh' ? '繁' : mode === 'tw' ? '简' : '简繁'}
-              </button>
-              <button
-                type="button"
-                className={`tool-text${mode === 'side' ? ' is-active' : ''}`}
-                onClick={toggleSide}
-                title={mode === 'side' ? '退出繁简对照' : '繁简对照（简体左、繁体右）'}
-                aria-pressed={mode === 'side'}
-              >
-                对照
-              </button>
+              <span className="tool-seg" role="group" aria-label="正文语言">
+                <button
+                  type="button"
+                  className={`tool-text${mode === 'zh' ? ' is-active' : ''}`}
+                  onClick={() => pickMode('zh')}
+                  title="简体中文"
+                  aria-pressed={mode === 'zh'}
+                >
+                  简体
+                </button>
+                <button
+                  type="button"
+                  className={`tool-text${mode === 'tw' ? ' is-active' : ''}`}
+                  onClick={() => pickMode('tw')}
+                  title="繁體中文"
+                  aria-pressed={mode === 'tw'}
+                >
+                  繁體
+                </button>
+                <button
+                  type="button"
+                  className={`tool-text${mode === 'side' ? ' is-active' : ''}`}
+                  onClick={() => pickMode('side')}
+                  title={mode === 'side' ? '退出繁简对照' : '繁简对照（简体左、繁体右）'}
+                  aria-pressed={mode === 'side'}
+                >
+                  对照
+                </button>
+              </span>
               <span className="tool-sep" />
               <button
                 type="button"
@@ -788,6 +878,25 @@ export default function Reader({
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <path
                     d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="tool-btn"
+                onClick={() => void handleExport()}
+                disabled={!!printDoc}
+                title="导出 PDF（唤起系统打印面板，择「保存为 PDF」）"
+                aria-label="导出 PDF"
+              >
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  <path
+                    d="M8 2v7M5 6.5L8 9.5 11 6.5M3 11.5v2h10v-2"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="1.4"
@@ -934,7 +1043,7 @@ export default function Reader({
         </div>
       </div>
 
-      {/* 选中文本浮层：竖排三钮（划线／纠错／批注），分割线而下按需开输入框 */}
+      {/* 选中文本浮层：竖排四钮（复制／划线／纠错／批注），分割线而下按需开输入框 */}
       {selection && (
         <div
           className="sel-pop"
@@ -944,6 +1053,33 @@ export default function Reader({
           }}
         >
           <div className="sel-pop-tools">
+            <button
+              type="button"
+              className={`sel-pop-tool${copied ? ' is-active' : ''}`}
+              onClick={() => void commitCopy()}
+              title="复制选中之文字"
+            >
+              <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+                <rect
+                  x="6.5"
+                  y="6.5"
+                  width="9.5"
+                  height="10"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M13.5 6.5v-2A1.5 1.5 0 0 0 12 3H5.5A1.5 1.5 0 0 0 4 4.5V12a1.5 1.5 0 0 0 1.5 1.5h2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              {copied ? '已复制' : '复制'}
+            </button>
             <button
               type="button"
               className={`sel-pop-tool${popMode === 'underline' ? ' is-active' : ''}`}
@@ -1049,6 +1185,42 @@ export default function Reader({
               加横线
             </button>
           )}
+        </div>
+      )}
+
+      {/* 打印版：仅于导出（PDF）时渲染 —— 屏幕隐藏，@media print 显之。
+          取全文（非分块所载），篇末附版权声明。 */}
+      {printDoc && (
+        <div className="print-sheet" ref={printSheetRef}>
+          <header className="print-head">
+            <h1 className="print-title">{printDoc.title}</h1>
+            {printDoc.byline && (
+              <div className="print-byline">
+                <span>{printDoc.bylineLabel}：</span>
+                <span className="serif">{printDoc.byline}</span>
+                {printDoc.dynasty && <span className="print-dynasty">{printDoc.dynasty}</span>}
+              </div>
+            )}
+            {(printDoc.canon || printDoc.division || printDoc.juanCount > 0) && (
+              <div className="print-meta">
+                {[
+                  printDoc.canon ? `藏经 ${printDoc.canon}` : '',
+                  printDoc.division,
+                  printDoc.juanCount > 0 ? `${printDoc.juanCount} 卷` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+          </header>
+
+          <div className="print-body">{renderParas(printDoc.paragraphs, false)}</div>
+
+          <footer className="print-copyright">
+            {exportCopyright.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </footer>
         </div>
       )}
     </section>

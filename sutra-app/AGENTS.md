@@ -38,7 +38,20 @@
   两端产出之 `index.bin` 字节完全一致。
 - **导出**：移动端无桌面端之「另存为」对话框，故导出后经
   Capacitor Share 唤起系统分享面板，由用户存入文件或发送。
-- **图标**与桌面端、Web 站同一形制（圆相闭环），由共享层脚本一并生成。
+- **导出 PDF**：阅读页「导出」钮（与桌面端并行维护）。iOS 之
+  WKWebView 有系统打印接口 —— 取全文渲染打印版（`Reader.tsx` 之
+  `print-sheet`，`@media print` 显之，篇末附共享层 `exportCopyright`
+  版权声明）后 `window.print()`，于打印预览中保存 PDF。
+  **安卓／鸿蒙 WebView 无打印接口**（`window.print` 为空操作），
+  故按 UA 判定（`Android|OpenHarmon|OHOS`）回落 Markdown 分享。
+- **图标**与桌面端同一形制（圆相闭环），由共享层脚本一并生成。
+- **鸿蒙原生桥**（`window.yzjOhos`，`ohos/entry/src/main/ets/pages/Index.ets`
+  之 `javaScriptProxy`）：鸿蒙壳非 Capacitor 应用，无 Preferences／Share 插件 ——
+  本地状态（书架 / 进度 / 批注 / 纠错）落于 localStorage（`api.ts` 之
+  `stateStorage()`：原生端 Preferences，余者 localStorage）；
+  导出之落盘与系统分享经 `yzjOhos.writeFile`（写应用缓存目录）与
+  `yzjOhos.share`（ShareKit 之 `ShareController.show`，API 26 新形；
+  无 `showSharePanel`）。桥缺失则回落 Capacitor／Web 路径。
 
 ## 移动端打包之实测要点
 
@@ -50,14 +63,23 @@
   故须经 `android/maven-init.gradle` **替换**（非前插 —— Gradle 遇 403 即失败，
   不复试其后之镜像）：
   `./gradlew assembleRelease -I maven-init.gradle -PmavenMirror=https://maven.aliyun.com/repository/public`
-- **Android 签名**：keystore 与密码**不入版本库**（`*.jks` 已列入 `.gitignore`），
-  故自环境变数取之 —— `app/build.gradle` 之 `signingConfigs` 读之：
+  gradle 发行版自**腾讯云**镜像取
+  （`gradle-wrapper.properties` 之 `distributionUrl`，改版本时同步改 URL）。
+- **Android 签名**：keystore 与密码**不入版本库**（`keys/` 已列入 `.gitignore`）。
+  仓库统一签名材料目录为 `keys/`（桌面端居 `keys/desktop/`，移动端居 `keys/`），
+  Android 之 keystore 为 `keys/yuezang_android.jks`（别名 `yuezang_android`，
+  生成法见 `keys/keygen.md`）。`build-dist.mjs` 之 `buildAndroid` **默认**注
+  `YUEZANG_KEYSTORE=keys/yuezang_android.jks` 于 gradle 环境（密码缺省取
+  `keys/keygen.md` 所载，`YUEZANG_STORE_PASS` 可覆写），并**先以 keytool 预验**
+  密码（误则即败，免得 gradle 半途而废）—— `app/build.gradle` 之
+  `signingConfigs` 读之：
   ```
-  YUEZANG_KEYSTORE     keystore 之路径（如 $PWD/yuezang.jks）
+  YUEZANG_KEYSTORE     keystore 之路径（管线默认 keys/yuezang_android.jks）
   YUEZANG_STORE_PASS   keystore 之密码
   YUEZANG_KEY_PASS     私钥之密码（同上则可省）
+  YUEZANG_KEY_ALIAS    私钥别名（缺省 yuezang_android）
   ```
-  缺之则出**未签名**之 `app-release-unsigned.apk`（安装时系统即拒）。
+  keystore 缺失则出**未签名**之 `app-release-unsigned.apk`（安装时系统即拒）。
   `build-dist.mjs` 于归集之前**必以 `apksigner verify` 验之**（`verifyApkSignature`），
   签名若缺即报警 —— 免得发行时方知。
   校验之 `apksigner` 取 `build-tools` 中之最新者
@@ -79,3 +101,9 @@
   `scripts/build-ohos.mjs --build` 会先寻 `ohos/hvigorw`，
   无则寻 DevEco Studio 之自带工具链；皆无则仅同步 Web 产物至
   `rawfile/web` 并归集入 `dist/sutra-ohos/web`（不阻其余步骤）。
+  `DEVECO_SDK_HOME` 须指 `Contents/sdk`（all-in-one 布局之实测取值；
+  指 `Contents/sdk/default` 则报 00303312「Cannot find the
+  corresponding SDK version」）。`@kit.ShareKit` 之 `systemShare`
+  居 **hms** 侧（`@hms.collaboration.systemShare`），API 26 之形为
+  `SharedData`（记录对象）＋`ShareController(data).show(ctx, {})`
+  —— 无 `ShareData`／`showSharePanel`（旧形已废）。

@@ -74,11 +74,18 @@ def main(argv=None) -> int:
 
     # ---------------------------------------------------------------- 执行搬运
     moved = 0
+    skipped = 0
     new_rel = {}          # id -> 新相对路径（部别目录下的实文件）
     for wid, src in src_of.items():
         w = works[wid]
         ddir = DIV_DIR[w['division']]
         adir = AUTH_DIR[w['authorship']]
+        # 幂等：实文件已归位分类目录（重复运行者）—— 源即目标，
+        # 若照搬则「删源」把唯一副本删去，故直接跳过（此坑已踩，勿复）。
+        if src in (ROOT / ddir / 'files' / f'{wid}.json',
+                   ROOT / adir / 'files' / f'{wid}.json'):
+            skipped += 1
+            continue
         for d in (ddir, adir):
             fd = ROOT / d / 'files'
             dst = fd / f'{wid}.json'
@@ -88,7 +95,7 @@ def main(argv=None) -> int:
         src.unlink()
         new_rel[wid] = f'{ddir}/files/{wid}.json'
         moved += 1
-    print(f'已迁移 {moved} 档并删除源文件')
+    print(f'已迁移 {moved} 档并删除源文件；已归位而跳过 {skipped} 档')
 
     # ---------------------------------------------------------------- 更新分类索引
     for axis, dirmap in (('division', DIV_DIR), ('authorship', AUTH_DIR)):

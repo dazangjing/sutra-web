@@ -11,7 +11,7 @@ import type { Route } from './types';
  * 禅宗一级者为固定分类（诸宗部），专辑之禅宗仍存于专辑组内。
  *
  * 捐助页已移除（桌面与移动端之组件皆删）；
- * 捐助之数据仍存于共享层（Web 站之 /donate/ 仍用之）。
+ * 运营与捐助之说明文案居共享层 `info.ts`（关于页内呈现）。
  */
 
 export interface NavLeaf {

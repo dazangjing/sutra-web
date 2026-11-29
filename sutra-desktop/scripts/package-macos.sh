@@ -40,7 +40,7 @@ echo "── 1/5 检查签名身份 ──"
 IDENTITIES=$(security find-identity -v -p codesigning 2>/dev/null | grep -c "Developer ID Application" || true)
 if [ "$IDENTITIES" -eq 0 ]; then
   echo "✗ 未找到 Developer ID Application 证书。" >&2
-  echo "  请先执行：bash .signing/导入证书.sh <证书.p12> <密码>" >&2
+  echo "  请先执行：bash keys/desktop/导入证书.sh <证书.p12> <密码>" >&2
   exit 1
 fi
 security find-identity -v -p codesigning | grep "Developer ID Application" | sed 's/^/  /'

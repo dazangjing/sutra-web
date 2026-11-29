@@ -3,9 +3,8 @@ import type { DocMeta } from './types';
 /**
  * 语料统计（部类）
  *
- * 与 Web 站之 `src/data/corpus-stats.ts` 同源，皆自 CBETA 语料实算。
- * 此处不引 Web 站之生成物（跨包会破开发期走查），改由语料包自行实算 ——
- * 数字当与 Web 站一致，如有出入，以 Web 站为准。
+ * 皆自 CBETA 语料实算，不预存于配置 —— 语料一改，数字随之而变，
+ * 无须另行同步。
  */
 
 /** 部类 → 归类（经 / 律 / 论 / 注疏与史料 / 近代撰述与其他） */
@@ -49,7 +48,7 @@ export interface DivisionRow {
   chars: number;
 }
 
-/** 按部类实算统计（依字数降序，与 Web 站同序）。 */
+/** 按部类实算统计（依字数降序）。 */
 export function computeDivisionRows(docs: DocMeta[]): DivisionRow[] {
   const map = new Map<string, DivisionRow>();
   for (const d of docs) {
@@ -99,7 +98,7 @@ export function computeGroupStats(rows: DivisionRow[]): GroupStat[] {
     }
     g.value += r.works;
   }
-  // 部类名相接为释（依 Web 站之例：各组下辖部类相衔）
+  // 部类名相接为释（各组下辖部类相衔）
   for (const r of rows) {
     const g = map.get(r.group);
     if (!g) continue;

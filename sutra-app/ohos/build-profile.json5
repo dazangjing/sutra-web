@@ -1,29 +1,50 @@
 {
-  "app": {
-    "signingConfigs": [],
-    "products": [
+  app: {
+    signingConfigs: [
       {
-        "name": "default",
-        "signingConfig": "default",
-        "compatibleSdkVersion": "5.0.0(12)",
-        "runtimeOS": "HarmonyOS"
-      }
+        name: 'default',
+        type: 'HarmonyOS',
+        material: {
+          certpath: '/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.cer',
+          keyAlias: 'debugKey',
+          keyPassword: '0000001acceeeff4a1e7782f1c611420130cf423e92c89a4568cfd5092fb44eec344553a82710e381cbd',
+          profile: '/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: '/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p12',
+          storePassword: '0000001acceeeff4a1e7782f1c611420130cf423e92c89a4568cfd5092fb44eec344553a82710e381cbd',
+        },
+      },
     ],
-    "buildModeSet": [
-      { "name": "debug" },
-      { "name": "release" }
-    ]
+    products: [
+      {
+        name: 'default',
+        signingConfig: 'default',
+        compatibleSdkVersion: '26.0.1',
+        runtimeOS: 'HarmonyOS',
+        targetSdkVersion: '26.0.1',
+      },
+    ],
+    buildModeSet: [
+      {
+        name: 'debug',
+      },
+      {
+        name: 'release',
+      },
+    ],
   },
-  "modules": [
+  modules: [
     {
-      "name": "entry",
-      "srcPath": "./entry",
-      "targets": [
+      name: 'entry',
+      srcPath: './entry',
+      targets: [
         {
-          "name": "default",
-          "applyToProducts": ["default"]
-        }
-      ]
-    }
-  ]
+          name: 'default',
+          applyToProducts: [
+            'default',
+          ],
+        },
+      ],
+    },
+  ],
 }

@@ -1,7 +1,7 @@
 /**
  * 共享类型
  *
- * 三端（Web / 桌面 / 移动）共用之数据结构。
+ * 两端（桌面 / 移动）共用之数据结构。
  * 桌面端之 Rust 侧以 serde 序列化，字段名皆为 camelCase，
  * 故此处亦然 —— 改字段名须同步改 Rust 侧之 `#[serde(rename_all)]` 结构。
  */
@@ -38,7 +38,7 @@ export interface DocMeta {
   tags: string[];
   /** 排序位次 */
   order: number;
-  /** 导读（Web 站 front matter 之 guide 字段；首页「精选导读」用之） */
+  /** 导读（共享层 `content/guide/` 之手写导读并入正文后之题名；首页「精选导读」用之） */
   guide?: string;
   /** 段落数（语料包之 manifest 载之；进度百分比之准） */
   paragraphCount?: number;
