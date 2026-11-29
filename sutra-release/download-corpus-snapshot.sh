@@ -12,7 +12,7 @@ gh release download "$tag" \
   --pattern "$asset" \
   --dir "$archive_dir"
 
-release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")"
+release_json="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets)"
 expected="$(node - "$asset" "$release_json" <<'NODE'
 const [name, payload] = process.argv.slice(2);
 const asset = JSON.parse(payload).assets?.find((item) => item.name === name);
