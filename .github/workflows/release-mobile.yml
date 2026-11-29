@@ -1,19 +1,19 @@
 name: Release 阅藏经 移动端（Android / iOS）
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       release_tag:
         description: Existing release tag to retry or complete
         required: true
-        default: v0.1
+        default: v0.2
         type: string
 
 permissions:
   contents: write
+
+env:
+  CORPUS_RELEASE_TAG: corpus-v0.2.0
 
 concurrency:
   group: app-release-${{ github.ref }}
@@ -66,21 +66,11 @@ jobs:
           echo "$YUEZANG_KEYSTORE" | base64 -d > "$RUNNER_TEMP/yuezang.jks"
           chmod 600 "$RUNNER_TEMP/yuezang.jks"
 
-      - name: Check corpus sources
+      - name: Download verified corpus snapshot
         shell: bash
-        run: |
-          # 语料（sutra_md_zh / sutra_md_tw）不入版本库 —— CI 须先供数据源，
-          # 否则「Build corpus」无从导入。缺之即显式失败（勿出缺语料之包）；
-          # 数据源既定后于此步挂载（目录名或 SUTRA_MD_ROOT / SUTRA_MD_ROOT_TW）。
-          ZH="${SUTRA_MD_ROOT:-sutra_md_zh}"
-          TW="${SUTRA_MD_ROOT_TW:-sutra_md_tw}"
-          if [ ! -d "$ZH" ] || [ ! -d "$TW" ]; then
-            echo "::error::语料缺失：未找到 $ZH / $TW。请先于 CI 中提供语料数据源（详见 AGENTS.md「构建与验证」），再重跑本工作流。"
-            exit 1
-          fi
-
-      - name: Build corpus
-        run: pnpm --filter sutra-app corpus
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build web assets
         run: pnpm --filter sutra-app build
@@ -147,21 +137,11 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Check corpus sources
+      - name: Download verified corpus snapshot
         shell: bash
-        run: |
-          # 语料（sutra_md_zh / sutra_md_tw）不入版本库 —— CI 须先供数据源，
-          # 否则「Build corpus」无从导入。缺之即显式失败（勿出缺语料之包）；
-          # 数据源既定后于此步挂载（目录名或 SUTRA_MD_ROOT / SUTRA_MD_ROOT_TW）。
-          ZH="${SUTRA_MD_ROOT:-sutra_md_zh}"
-          TW="${SUTRA_MD_ROOT_TW:-sutra_md_tw}"
-          if [ ! -d "$ZH" ] || [ ! -d "$TW" ]; then
-            echo "::error::语料缺失：未找到 $ZH / $TW。请先于 CI 中提供语料数据源（详见 AGENTS.md「构建与验证」），再重跑本工作流。"
-            exit 1
-          fi
-
-      - name: Build corpus
-        run: pnpm --filter sutra-app corpus
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build web assets
         run: pnpm --filter sutra-app build

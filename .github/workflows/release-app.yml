@@ -9,7 +9,7 @@ on:
       release_tag:
         description: Existing release tag to retry or complete
         required: true
-        default: v0.1
+        default: v0.2
         type: string
       build_macos:
         description: Build macOS too (disable only when retrying Windows after macOS succeeded)
@@ -19,6 +19,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  CORPUS_RELEASE_TAG: corpus-v0.2.0
 
 concurrency:
   group: desktop-release-${{ github.ref }}
@@ -45,22 +48,11 @@ jobs:
         run: npm ci
         working-directory: sutra-desktop
 
-      - name: Check corpus sources
+      - name: Download verified corpus snapshot
         shell: bash
-        run: |
-          # 语料（sutra_md_zh / sutra_md_tw）不入版本库 —— CI 须先供数据源，
-          # 否则「Build corpus」无从导入。缺之即显式失败（勿出缺语料之包）；
-          # 数据源既定后于此步挂载（目录名或 SUTRA_MD_ROOT / SUTRA_MD_ROOT_TW）。
-          ZH="${SUTRA_MD_ROOT:-sutra_md_zh}"
-          TW="${SUTRA_MD_ROOT_TW:-sutra_md_tw}"
-          if [ ! -d "$ZH" ] || [ ! -d "$TW" ]; then
-            echo "::error::语料缺失：未找到 $ZH / $TW。请先于 CI 中提供语料数据源（详见 AGENTS.md「构建与验证」），再重跑本工作流。"
-            exit 1
-          fi
-
-      - name: Build corpus
-        run: npm run corpus
-        working-directory: sutra-desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build and release macOS installer
         uses: tauri-apps/tauri-action@v1
@@ -71,8 +63,9 @@ jobs:
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: 阅藏经 ${{ inputs.release_tag || github.ref_name }}
           releaseBody: '阅藏经桌面端 ${{ inputs.release_tag || github.ref_name }}。安装包内置全量语料，可离线阅读与检索。'
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
+          releaseAssetNamePattern: 'sutra-macos-x64-jk-v[version][ext]'
           args: --bundles dmg
 
       - name: Rename installer by convention
@@ -121,22 +114,11 @@ jobs:
         run: npm ci
         working-directory: sutra-desktop
 
-      - name: Check corpus sources
+      - name: Download verified corpus snapshot
         shell: bash
-        run: |
-          # 语料（sutra_md_zh / sutra_md_tw）不入版本库 —— CI 须先供数据源，
-          # 否则「Build corpus」无从导入。缺之即显式失败（勿出缺语料之包）；
-          # 数据源既定后于此步挂载（目录名或 SUTRA_MD_ROOT / SUTRA_MD_ROOT_TW）。
-          ZH="${SUTRA_MD_ROOT:-sutra_md_zh}"
-          TW="${SUTRA_MD_ROOT_TW:-sutra_md_tw}"
-          if [ ! -d "$ZH" ] || [ ! -d "$TW" ]; then
-            echo "::error::语料缺失：未找到 $ZH / $TW。请先于 CI 中提供语料数据源（详见 AGENTS.md「构建与验证」），再重跑本工作流。"
-            exit 1
-          fi
-
-      - name: Build corpus
-        run: python scripts/build-corpus.py
-        working-directory: sutra-desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build and release Windows installers
         uses: tauri-apps/tauri-action@v1
@@ -147,8 +129,9 @@ jobs:
           tagName: ${{ inputs.release_tag || github.ref_name }}
           releaseName: 阅藏经 ${{ inputs.release_tag || github.ref_name }}
           releaseBody: '阅藏经桌面端 ${{ inputs.release_tag || github.ref_name }}。安装包内置全量语料，可离线阅读与检索。'
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
+          releaseAssetNamePattern: 'sutra-windows-x64-jk-v[version][ext]'
           args: --bundles msi,nsis
 
       - name: Rename installers by convention
@@ -177,3 +160,33 @@ jobs:
             sutra-desktop/src-tauri/target/release/bundle/msi/sutra-windows-*-jk-v*.msi
             sutra-desktop/src-tauri/target/release/bundle/nsis/sutra-windows-*-jk-v*.exe
           if-no-files-found: error
+
+  publish:
+    if: ${{ always() && needs.windows.result == 'success' && (needs.macos.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.build_macos == false && needs.macos.result == 'skipped')) }}
+    name: Publish desktop release
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify release assets and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
+          assets="$(gh api "$release" --jq '[.assets[].name] | sort | join("\n")')"
+          for expected in \
+            "sutra-macos-x64-jk-v0.2.0.dmg" \
+            "sutra-windows-x64-jk-v0.2.0.msi" \
+            "sutra-windows-x64-jk-v0.2.0.exe"; do
+            grep -Fxq "$expected" <<<"$assets" || {
+              echo "::error::Release is missing required asset: $expected"
+              exit 1
+            }
+          done
+          release_id="$(gh api "$release" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+            -F draft=false -F prerelease=false \
+            -f "name=阅藏经 $TAG" \
+            -f 'body=阅藏经桌面端 v0.2。安装包内置全量语料，可离线阅读与检索。'

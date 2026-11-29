@@ -180,8 +180,10 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   （两端各一次，约 16–20 分钟）。**简繁缺一即构建失败** —— `build-corpus.py`
   于繁体目录缺失时报错退出（`--no-tw` 仅调试）；缺语料之包不能读，
   缺一式之包不能繁简切换，皆勿放出。
-  **CI 之语料数据源未定**（语料不入版本库，亦无远端源）：各发布工作流之
-  「Check corpus sources」步缺之即显式失败；数据源既定后于该步挂载即可。
+  **v0.2 CI 语料源**：桌面发布工作流从 `corpus-v0.2.0` draft release 下载
+  版本化双端语料快照，并按 GitHub Release asset SHA-256 校验；移动端工作流
+  手动触发且同样使用该快照（Android 签名 secrets 未配置，勿由桌面 tag 自动触发）。
+  语料更新时须重建并发布新快照、同步更新各工作流之 `CORPUS_RELEASE_TAG`。
   新鲜度之输入含**两端之构建脚本、生僻字表与手写导读**（`ensureCorpus` 之
   `scripts` 清单）—— 移动端脚本 import 桌面端模块，故桌面端脚本亦为其输入。
 - 改完须跑一次 build，并确认站内链接无失效、正文相对资源无失效。
