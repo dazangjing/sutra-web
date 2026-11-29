@@ -41,12 +41,14 @@ jobs:
         with:
           node-version: 22
 
+      - name: Enable pnpm
+        run: corepack enable
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
-        run: npm ci
-        working-directory: sutra-desktop
+        run: pnpm install --frozen-lockfile
 
       - name: Download verified corpus snapshot
         shell: bash
@@ -102,6 +104,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Enable pnpm
+        run: corepack enable
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -111,8 +116,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
-        run: npm ci
-        working-directory: sutra-desktop
+        run: pnpm install --frozen-lockfile
 
       - name: Download verified corpus snapshot
         shell: bash
