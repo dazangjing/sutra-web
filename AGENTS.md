@@ -41,7 +41,7 @@ dist/               打包产物，按平台分目录
 | `dist/sutra-desktop` | 桌面 | 前端产物（Tauri `frontendDist`，非安装包） |
 | `dist/sutra-app` | 移动 | 前端产物（非安装包） |
 | `dist/sutra-macos` | macOS | 安装包（dmg） |
-| `dist/sutra-windows` | Windows | 安装包（msi / exe） |
+| `dist/sutra-windows` | Windows | 安装包（NSIS exe；MSI 不可出 —— 语料约 11.7 万文件，逾 WiX 单 CAB 之 65535 上限，LGHT0306 必败） |
 | `dist/sutra-android` | Android | 安装包（apk） |
 | `dist/sutra-ios` | iOS | 安装包（ipa） |
 | `dist/sutra-ohos` | 鸿蒙 | 安装包（hap） |
