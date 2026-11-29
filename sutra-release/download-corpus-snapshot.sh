@@ -67,13 +67,13 @@ const { createHash } = require('node:crypto');
   if (actual !== expected) throw new Error(`Reassembled corpus SHA-256 mismatch: ${actual}`);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 NODE
+workspace="${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
 if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
-  tar --force-local -tzf "$archive" >/dev/null
-  tar --force-local -xzf "$archive" -C "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
-else
-  tar -tzf "$archive" >/dev/null
-  tar -xzf "$archive" -C "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
+  archive="$(cygpath -u "$archive")"
+  workspace="$(cygpath -u "$workspace")"
 fi
+tar -tzf "$archive" >/dev/null
+tar -xzf "$archive" -C "$workspace"
 for manifest in \
   "$GITHUB_WORKSPACE/sutra-desktop/src-tauri/resources/corpus/manifest.json" \
   "$GITHUB_WORKSPACE/sutra-app/public/corpus/manifest.json"; do
