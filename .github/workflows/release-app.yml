@@ -1,9 +1,11 @@
 name: Release 阅藏经 桌面端（macOS / Windows）
 
+# 仅由 workflow_dispatch 触发（tag 之推送不再触发本工作流）——
+# 发布之编排居 `sutra_lib_tool/scripts/release.mjs`（sutra-tool release）：
+# macOS 与鸿蒙于本机构建，本工作流专司 Windows 之云端构建与发布。
+# macOS 亦可于此构建（build_macos=true），供无本机之场合。
+
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -12,18 +14,12 @@ on:
         default: v0.2
         type: string
       build_macos:
-        description: Build macOS too (disable only when retrying Windows after macOS succeeded)
+        description: Build macOS too (disable when macOS is built locally)
         required: true
-        default: true
+        default: false
         type: boolean
-      macos_run_id:
-        description: Successful run ID containing the macOS artifact when build_macos is disabled
-        required: false
-        default: ''
-        type: string
 
 permissions:
-  actions: write
   contents: write
 
 env:
@@ -35,7 +31,7 @@ concurrency:
 
 jobs:
   macos:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_macos }}
+    if: ${{ inputs.build_macos }}
     name: Build macOS installer
     runs-on: macos-15-intel
     steps:
@@ -90,7 +86,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    if: ${{ always() && (needs.macos.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.build_macos == false && needs.macos.result == 'skipped')) }}
+    if: ${{ always() && (needs.macos.result == 'success' || (inputs.build_macos == false && needs.macos.result == 'skipped')) }}
     name: Build Windows installers
     needs: macos
     runs-on: windows-latest
@@ -124,7 +120,7 @@ jobs:
         run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build Windows installers
-        run: pnpm exec tauri build --bundles msi nsis
+        run: pnpm exec tauri build --bundles msi,nsis
         working-directory: sutra-desktop
 
       - name: Rename installers by convention
@@ -151,26 +147,25 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: ${{ always() && needs.windows.result == 'success' && (needs.macos.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.build_macos == false && needs.macos.result == 'skipped')) }}
+    if: ${{ always() && needs.windows.result == 'success' && (needs.macos.result == 'success' || (inputs.build_macos == false && needs.macos.result == 'skipped')) }}
     name: Publish desktop release
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:
-      - name: Download macOS installer from this run
-        if: ${{ needs.macos.result == 'success' }}
-        uses: actions/download-artifact@v4
-        with:
-          name: sutra-macos-installer
-          path: ${{ runner.temp }}/release-assets
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Download macOS installer from previous run
-        if: ${{ needs.macos.result == 'skipped' && inputs.macos_run_id != '' }}
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download macOS installer
+        if: needs.macos.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: sutra-macos-installer
           path: ${{ runner.temp }}/release-assets
-          run-id: ${{ inputs.macos_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download Windows installers
         uses: actions/download-artifact@v4
@@ -183,29 +178,31 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.release_tag || github.ref_name }}
           ASSET_DIR: ${{ runner.temp }}/release-assets
+          BUILT_MACOS: ${{ needs.macos.result == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
-          for expected in \
-            "sutra-windows-x64-jk-v0.2.0.msi" \
-            "sutra-windows-x64-jk-v0.2.0.exe"; do
-            if [[ ! -s "$ASSET_DIR/$expected" ]]; then
-              echo "::error::Build artifacts are missing required asset: $expected"
+          # 版本自 tauri.conf.json 读之（两端同源），免硬编码
+          version="$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")"
+          expected=( "sutra-windows-x64-jk-v$version.msi" "sutra-windows-x64-jk-v$version.exe" )
+          if [ "$BUILT_MACOS" = "true" ]; then
+            expected=( "sutra-macos-x64-jk-v$version.dmg" "${expected[@]}" )
+          fi
+          for f in "${expected[@]}"; do
+            if [[ ! -s "$ASSET_DIR/$f" ]]; then
+              echo "::error::Build artifacts are missing required asset: $f"
               exit 1
             fi
           done
           gh release upload "$TAG" "$ASSET_DIR"/* --repo "$GITHUB_REPOSITORY" --clobber
           release="repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
           assets="$(gh api "$release" --jq '[.assets[].name] | sort | join("\n")')"
-          for expected in \
-            "sutra-macos-x64-jk-v0.2.0.dmg" \
-            "sutra-windows-x64-jk-v0.2.0.msi" \
-            "sutra-windows-x64-jk-v0.2.0.exe"; do
-            grep -Fxq "$expected" <<<"$assets"
+          for f in "${expected[@]}"; do
+            grep -Fxq "$f" <<<"$assets"
           done
           release_id="$(gh api "$release" --jq .id)"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
             -F draft=false -F prerelease=false \
             -f "name=阅藏经 $TAG" \
-            -f 'body=阅藏经桌面端 v0.2。安装包内置全量语料，可离线阅读与检索。'
+            -f "body=阅藏经 $TAG。安装包内置全量语料，可离线阅读与检索。"
           gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"

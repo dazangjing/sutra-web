@@ -23,8 +23,9 @@ sutra-desktop/      桌面端 —— Tauri 2 + React 18 + TypeScript + Rust
 sutra-app/          移动端 —— Capacitor 7 + React 18 + TypeScript
 packages/sutra-shared/  公共层 —— 全局配置、手写导读、设计令牌、共享类型
 sutra_lib_tool/     语料处理工具链（CBETA xml-p5 → 统一 JSON → 结构化 Markdown）
-                    其 scripts/ 兼含打包工具（build-dist.mjs：dist 规范之归集）
-                    与专辑设定生成器（build-albums.py）
+                    其 scripts/ 兼含打包工具（build-dist.mjs：dist 规范之归集）、
+                    专辑设定生成器（build-albums.py）与发布工具
+                    （release.mjs：`main.py release <版本>` —— 本地出 dmg/鸿蒙，云端出 Windows）
 dist/               打包产物，按平台分目录
 ```
 
