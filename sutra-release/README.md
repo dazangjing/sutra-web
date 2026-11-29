@@ -40,7 +40,7 @@ python3 -m http.server 8080 --directory sutra-release
 ## GitHub Pages 部署
 
 `.github/workflows/pages.yml` 于 `main` 更新、release 发布或手动触发时部署本站。
-工作流从最新已发布的 GitHub Release 读取安装包资产，以正式下载 URL、体积及
+工作流从最新含可识别安装包的已发布 GitHub Release 读取资产，以正式下载 URL、体积及
 SHA-256 生成 `release.json`；安装包不复制进 Pages，避免超出 Pages 体积限制。
 `CNAME` 保留自定义域名 `yuezangjing.com`。本地生成的 `release.json` 与
 `release.js` 仅供预览，不作为线上版本清单；Pages 工作流在上传站点前会由同一

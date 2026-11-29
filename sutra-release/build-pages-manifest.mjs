@@ -64,7 +64,16 @@ const [inputPath, outputPath] = process.argv.slice(2);
 if (!inputPath || !outputPath) {
   throw new Error('Usage: node build-pages-manifest.mjs <github-release.json> <output.json>');
 }
-const release = JSON.parse(await readFile(inputPath, 'utf8'));
+const releaseData = JSON.parse(await readFile(inputPath, 'utf8'));
+const releases = Array.isArray(releaseData) ? releaseData : [releaseData];
+const release = releases.find(
+  (candidate) =>
+    !candidate.draft &&
+    (candidate.assets || []).some((asset) => packageDetails(asset))
+);
+if (!release) {
+  throw new Error('No published release with recognized installer assets was found');
+}
 const manifest = createManifest(release);
 await writeFile(outputPath, `${JSON.stringify(manifest, null, 2)}\n`);
 const scriptPath = join(dirname(outputPath), 'release.js');

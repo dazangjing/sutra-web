@@ -35,9 +35,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest-release.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           node sutra-release/build-pages-manifest.mjs \
-            "$RUNNER_TEMP/latest-release.json" \
+            "$RUNNER_TEMP/releases.json" \
             sutra-release/release.json
 
       - name: Upload Pages artifact

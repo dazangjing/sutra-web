@@ -56,39 +56,31 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
-      - name: Build and release macOS installer
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI: 'true'
-        with:
-          projectPath: sutra-desktop
-          tagName: ${{ inputs.release_tag || github.ref_name }}
-          releaseName: 阅藏经 ${{ inputs.release_tag || github.ref_name }}
-          releaseBody: '阅藏经桌面端 ${{ inputs.release_tag || github.ref_name }}。安装包内置全量语料，可离线阅读与检索。'
-          releaseDraft: true
-          prerelease: false
-          releaseAssetNamePattern: 'sutra-macos-x64-jk-v[version][ext]'
-          args: --bundles dmg
+      - name: Build macOS application bundle
+        run: pnpm exec tauri build --bundles app
+        working-directory: sutra-desktop
 
-      - name: Rename installer by convention
+      - name: Create DMG without Finder customization
         shell: bash
         run: |
-          # 依命名规范改名：sutra-{平台}-{架构}-jk-v{版本}.{后缀}
-          # （与 build-dist.mjs 之 packageName 同）
-          VERSION=$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")
-          ARCH=$(node -p "process.arch === 'arm64' ? 'arm64' : 'x64'")
-          SRC="sutra-desktop/src-tauri/target/release/bundle/dmg"
-          for f in "$SRC"/*.dmg; do
-            [ -e "$f" ] || continue
-            mv "$f" "$SRC/sutra-macos-$ARCH-jk-v$VERSION.dmg"
-          done
+          set -euo pipefail
+          version="$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")"
+          app="sutra-desktop/src-tauri/target/release/bundle/macos/阅藏经.app"
+          stage="$RUNNER_TEMP/sutra-dmg"
+          output="$RUNNER_TEMP/sutra-macos-x64-jk-v$version.dmg"
+          test -d "$app"
+          mkdir -p "$stage"
+          ditto "$app" "$stage/阅藏经.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname "阅藏经" -srcfolder "$stage" -ov -format UDZO "$output"
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          mv "$output" "$RUNNER_TEMP/release-assets/"
 
       - name: Upload renamed installer
         uses: actions/upload-artifact@v4
         with:
           name: sutra-macos-installer
-          path: sutra-desktop/src-tauri/target/release/bundle/dmg/sutra-macos-*-jk-v*.dmg
+          path: ${{ runner.temp }}/release-assets/sutra-macos-*-jk-v*.dmg
           if-no-files-found: error
 
   windows:
@@ -125,45 +117,31 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
-      - name: Build and release Windows installers
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: sutra-desktop
-          tagName: ${{ inputs.release_tag || github.ref_name }}
-          releaseName: 阅藏经 ${{ inputs.release_tag || github.ref_name }}
-          releaseBody: '阅藏经桌面端 ${{ inputs.release_tag || github.ref_name }}。安装包内置全量语料，可离线阅读与检索。'
-          releaseDraft: true
-          prerelease: false
-          releaseAssetNamePattern: 'sutra-windows-x64-jk-v[version][ext]'
-          args: --bundles msi,nsis
+      - name: Build Windows installers
+        run: pnpm exec tauri build --bundles msi,nsis
+        working-directory: sutra-desktop
 
       - name: Rename installers by convention
         shell: bash
         run: |
-          # 依命名规范改名：sutra-windows-{架构}-jk-v{版本}.{后缀}
-          # （与 build-dist.mjs 之 packageName 同）
-          VERSION=$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")
-          ARCH=$(node -p "process.arch === 'arm64' ? 'arm64' : 'x64'")
-          BUNDLE="sutra-desktop/src-tauri/target/release/bundle"
-          for f in "$BUNDLE"/msi/*.msi; do
-            [ -e "$f" ] || continue
-            mv "$f" "$BUNDLE/msi/sutra-windows-$ARCH-jk-v$VERSION.msi"
-          done
-          # NSIS 之安装器在 nsis/ 下（应用本体之 .exe 在别处，勿取错）
-          for f in "$BUNDLE"/nsis/*.exe; do
-            [ -e "$f" ] || continue
-            mv "$f" "$BUNDLE/nsis/sutra-windows-$ARCH-jk-v$VERSION.exe"
-          done
+          set -euo pipefail
+          version="$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")"
+          bundle="sutra-desktop/src-tauri/target/release/bundle"
+          assets="$RUNNER_TEMP/release-assets"
+          mkdir -p "$assets"
+          msi=( "$bundle"/msi/*.msi )
+          exe=( "$bundle"/nsis/*.exe )
+          [[ -e "${msi[0]}" && -e "${exe[0]}" ]]
+          mv "${msi[0]}" "$assets/sutra-windows-x64-jk-v$version.msi"
+          mv "${exe[0]}" "$assets/sutra-windows-x64-jk-v$version.exe"
 
       - name: Upload renamed installers
         uses: actions/upload-artifact@v4
         with:
           name: sutra-windows-installers
           path: |
-            sutra-desktop/src-tauri/target/release/bundle/msi/sutra-windows-*-jk-v*.msi
-            sutra-desktop/src-tauri/target/release/bundle/nsis/sutra-windows-*-jk-v*.exe
+            ${{ runner.temp }}/release-assets/sutra-windows-x64-jk-v*.msi
+            ${{ runner.temp }}/release-assets/sutra-windows-x64-jk-v*.exe
           if-no-files-found: error
 
   publish:
@@ -172,26 +150,47 @@ jobs:
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:
+      - name: Download macOS installer
+        uses: actions/download-artifact@v4
+        with:
+          name: sutra-macos-installer
+          path: ${{ runner.temp }}/release-assets
+
+      - name: Download Windows installers
+        uses: actions/download-artifact@v4
+        with:
+          name: sutra-windows-installers
+          path: ${{ runner.temp }}/release-assets
+
       - name: Verify release assets and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.release_tag || github.ref_name }}
+          ASSET_DIR: ${{ runner.temp }}/release-assets
         shell: bash
         run: |
           set -euo pipefail
+          for expected in \
+            "sutra-macos-x64-jk-v0.2.0.dmg" \
+            "sutra-windows-x64-jk-v0.2.0.msi" \
+            "sutra-windows-x64-jk-v0.2.0.exe"; do
+            if [[ ! -s "$ASSET_DIR/$expected" ]]; then
+              echo "::error::Build artifacts are missing required asset: $expected"
+              exit 1
+            fi
+          done
+          gh release upload "$TAG" "$ASSET_DIR"/* --repo "$GITHUB_REPOSITORY" --clobber
           release="repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
           assets="$(gh api "$release" --jq '[.assets[].name] | sort | join("\n")')"
           for expected in \
             "sutra-macos-x64-jk-v0.2.0.dmg" \
             "sutra-windows-x64-jk-v0.2.0.msi" \
             "sutra-windows-x64-jk-v0.2.0.exe"; do
-            grep -Fxq "$expected" <<<"$assets" || {
-              echo "::error::Release is missing required asset: $expected"
-              exit 1
-            }
+            grep -Fxq "$expected" <<<"$assets"
           done
           release_id="$(gh api "$release" --jq .id)"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
             -F draft=false -F prerelease=false \
             -f "name=阅藏经 $TAG" \
             -f 'body=阅藏经桌面端 v0.2。安装包内置全量语料，可离线阅读与检索。'
+          gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
