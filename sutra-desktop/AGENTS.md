@@ -159,8 +159,9 @@
   （`scripts/make-preview.py` 生成桩数据与 IPC 垫片，仅开发模式加载）。
   但 `asset://` 图须在真应用中方能显示 —— 浏览器走查不能替代实机验证。
 - **打包**（实测所获）：
-  - macOS 之 dmg 须以 `CI=true` 打包（跳过打包脚本之 Finder AppleScript 交互，
-    否则应用实例驻留镜像卷致 `hdiutil detach` 报「资源忙」）；
+  - macOS 安装包工作流先打 `.app`，再以 `hdiutil create -srcfolder` 直接制
+    UDZO 镜像并加 `/Applications` 链接；勿经 Tauri DMG Finder 美化流程，
+    该流程在 CI 上曾因磁盘映像卸载超时报错；
   - **打包须经 `pnpm exec tauri build --bundles dmg`** —— 不可用
     `npm run app:build -- --bundles dmg`：npm/pnpm 之参数传递层会吃掉分隔符，
     致 `tauri build -- --bundles dmg` 而 tauri 不识其后的 `--`；
