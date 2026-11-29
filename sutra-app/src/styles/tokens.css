@@ -1,10 +1,10 @@
 /* ══════════════════════════════════════════════════════════════
-   阅藏经 · 桌面端设计令牌
-   承 Web 站（墨夜 ink ↔ 素白 paper）双主题，桌面端另加原生感：
-   标题栏、菜单、三栏栅格、滚动条。
+   阅藏经 · 移动端设计令牌（平台层）
+   承共享层（墨夜 ink ↔ 素白 paper）双主题，移动端另补原生感：
+   安全区、系统栏、滚动条。
 
-   基底配色自 sutra-shared 引入（与 Web 站、移动端同一套），
-   此处仅补桌面端特有之变量：内容栏目底色与标题栏底色。
+   基底配色自 sutra-shared 引入（与桌面端同一套），
+   此处仅补移动端特有之变量。
    ══════════════════════════════════════════════════════════════ */
 
 /* 公共设计令牌（墨夜 ↔ 素白双轨）—— 自 sutra-shared 引入。 */
@@ -14,7 +14,7 @@
   /* 内容栏目：较整体底色略浅 */
   --yzj-surface: #333940;
   --yzj-titlebar: #24282d;
-  /* 桌面端墨色较 Web 站略提亮，以适应原生窗口对比 */
+  /* 移动端墨色较共享层略提亮，以适应原生窗口对比 */
   --yzj-ink: #e6ece9;
   --yzj-ink-2: #b3bfbc;
   --yzj-panel: rgb(255 255 255 / 0.05);
@@ -90,7 +90,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 正文：苹方 Light，与 Web 站一致 */
+/* 正文：苹方 Light，与共享层一致 */
 .prose-zen {
   font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   font-weight: 300;
@@ -98,6 +98,9 @@ body {
   line-height: 2.05;
   color: var(--yzj-ink);
   letter-spacing: 0.012em;
+  /* 正文文字可选中、可复制（移动端长按选区，浮层「复制」钮写入剪贴板） */
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .prose-zen p {

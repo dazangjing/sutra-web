@@ -14,7 +14,7 @@
   **内容区左对齐、宽度 100%、四周留 10px**；正文页纸面铺满，
   正文文字块左起展开、右侧不留空白。
   「捐助」页已移除：两端之 `Donate.tsx` 组件与入口皆删（Route 本无 donate 分支）；
-  捐助数据（共享层 `funding.ts`）仍存 —— Web 站 `/donate/` 仍用之。
+  运营与捐助之说明文案居共享层 `info.ts`（关于页内呈现）。
 - **色阶**：墨夜主题底色为**中深灰**（`--yzj-bg` #2b2f35，`--yzj-bg-soft` #24282d
   为侧栏／顶栏），**内容栏目底色较整体略浅**（`--yzj-surface` #333940）。
   素白主题同此理（整体 #ffffff，栏目 #ffffff）。
@@ -39,17 +39,24 @@
   免得每次渲染多裹一层。**同一引文于一段之中或有多处，取首次出现为定**
   —— 批注仅存段落号与引文，无从细分。
   导出 Markdown 时划线者作 `> <u>引文</u>`。
-- **正文纠错**：与划线、批注同列于选中浮层（三钮竖排，以分割线隔开）。
+- **正文纠错**：与划线、批注同列于选中浮层（四钮竖排：复制／划线／纠错／批注，
+  以分割线隔开）。「复制」以 `navigator.clipboard` 写入剪贴板（非安全源如
+  鸿蒙 `resource://` 回落 `execCommand('copy')`），既成暂显「已复制」。
+  正文样式 `.prose-zen` 恒置 `user-select: text`（唯标题栏禁选），
+  移动端长按即现选区与系统选单。
   点「纠错」折叠开输入框，提交即存为 `Errata`（`LocalState.errata`）。
   **每条纠错带唯一随机标识**（如 `e-b663ec20`，前端以 `crypto.getRandomValues` 生成），
   顶部通览「纠错」之门（列于批注之后）平铺列出全站之纠错，
   标识、篇名、引文、纠错之言、段落与日期俱全；
   点篇名即开启该篇并**定位至所纠之段**（`App.tsx` 之 `pendingAnchor` → `Reader` 滚至该段）。
-- **繁简切换与对照**：工具条两个钮（A± 之后）——「繁／简」切换单语
-   （简体 ↔ 繁体），「对照」开关繁简对照（正文区**等分为两列**：简体左、
-   繁体右，随页面同滚，各列独立懒载）。模式为 `Reader.tsx` 页内状态
+- **繁简三钮与对照**：工具条一组三钮（A± 之后，`tool-seg` 分组）——
+   「简体」「繁體」「对照」直选，**默认简体**；「对照」为繁简对照
+   （正文区**等分为两列**：简体左、繁体右，随页面同滚，各列独立懒载），
+   再点则退出，回到默认简体。模式为 `Reader.tsx` 页内状态
    （`mode: 'zh' | 'tw' | 'side'`，**不持久化**），换篇于**渲染期**复位为
    简体（用 `prevDocId` 比较而即时重渲，勿用 effect，免旧繁新简同现一帧）。
+   移动端 `sutra-app` 之 `Reader.tsx` 与此**并行维护**（无共享导入），
+   改此须两端同改。
    繁体文由 `useChunkedDoc(id, 'tw')` 另起装载器，仅于繁体／对照模式取之
    （简体模式传空 id 即停）；其 `more` 身份随已载块数而变，滚动预取 effect
    之依赖**须含 `tw.more`**（免闭包过期而重取旧块）。
@@ -65,15 +72,21 @@
   列数依栏宽而定，而列宽又依标题之长短 —— 故标题长者列少而列宽，
   标题短者列多而列窄，无须 JS 测宽，随窗口开合自适。
   多列时标题可折行（单列时过长则截断），卡片不跨列断开。
-- **首页与 Web 站同构**（`sutra-web/src/pages/index.astro`）：HERO → 大藏经统计（部类表 +
-  归类环图）→ 一级分类 → 专辑 → 精选导读 → 禅意引文。
-  统计数字由语料包实算（`sutra-desktop/src/lib/stats.ts`，与 Web 站
-  `corpus-stats.ts` 同源同法）；「精选导读」需语料之 `guide` 字段
-  （Web 站 front matter 标记），故 `build-corpus.py` 须一并落之。
+- **列表页动态分页**（`DocList.tsx`，移动端同法并行维护）：
+  首屏与每次续载 **20 条**（`PAGE`），滚动至距底 400px 之内自动续载
+  （`NEAR_BOTTOM`，闸门 ref 防滚动事件高频重复累加）；「载入更多」钮
+  为手动之补。分组陈列每组先出 20 条（`GROUP_PAGE`），其余经
+  「展开」钮。旧首屏 120 条，全库分类页（4,800 余篇）首帧渲染重
+  而觉加载慢 —— 减之而愈。
+- **首页**：HERO → 大藏经统计（部类表 + 归类环图）→ 藏经来源脉络
+  （`public/images/sutra-lineage.png`，CBETA 原图以 CSS filter 随主题调色）→ 一级分类 → 专辑 →
+  精选导读 → 禅意引文。统计数字由语料包实算（`sutra-desktop/src/lib/stats.ts`）；
+  「精选导读」需语料之 `guide` 字段（共享层 `content/guide/` 之手写导读
+  于 `build-corpus.py` 构建期并入正文并落此字段），故导读一改须重建语料。
 - **图标为圆相闭环**：标题栏徽、启动页徽、应用图标皆以闭合圆环为形
-  （`packages/sutra-shared/scripts/make-icons.py`，三端同一图标）——
+  （`packages/sutra-shared/scripts/make-icons.py`，两端同一图标）——
   一笔周而复始，唯留交叠处为接。改图标后须重跑 `pnpm icons`。
-- **分类层级同 Web 站**：固定分类与专辑同为一级。三端皆自共享层
+- **分类层级**：固定分类与专辑同为一级。两端皆自共享层
   `config/collections.ts` 引入，故一级目录恒同。
 - **语料管线**：`sutra-desktop/scripts/build-corpus.py` 是唯一入口，
   自语料库之阅读版（`sutra_md_zh/sutra_md/*.md`）生成桌面端语料包
@@ -104,6 +117,11 @@
   若语料直接写相对路径，无论 `asset://figures/…` 抑或 `asset://localhost/figures/…`，
   协议皆取不到 host 之后那一段，遂 403 而裂图 —— 此坑已踩，勿复。
   单元测试 `test_asset_url_prefix_is_absolute`、`test_doc_assets_point_to_real_files` 锁定之。
+  协议本身须 `tauri` 之 `protocol-asset` feature（`tauri.conf.json` 之
+  `security.assetProtocol.enable` 定之，CLI 据此同步 Cargo.toml），
+  且 scope 须于 `.setup()` 放行语料配图目录（`corpus_root/assets`，
+  `lib.rs`）—— 二者缺一，正文配图与生僻字字形图皆裂
+  （曾于「增加桌面端和移动端」提交误删 feature 而致全库裂图，已复）。
 - **索引格式**：`index.bin` 为自定义二进制，解析须循其格式，勿改用 JSON；
   **格式与实现居共享层**（`packages/sutra-shared/AGENTS.md` 之「二进制倒排索引」，
   实现于 `packages/sutra-shared/scripts/binary_index.py`），桌面与移动共用。
@@ -112,12 +130,22 @@
   2. 标识类词（字母+数字，如 `T0235`）天生只命中一篇，索引构建时须网开一面；
   3. 长词主导、字段加权（题名 > 繁体题名 > 编号 > 提要 > 正文）、
      题名长度归一（短题优先）。
-- **生僻字字形**：扩展 B/C 区生僻字 3,621 种，系统字体多无字形而显豆腐块，
-  故以 CBETA `gaiji-CB` 字形图代之（`<img class="gaiji">`）。
-  对照表由 `sutra-desktop/scripts/build-gaiji.py` 扫 XML 档头生成。
-  **Web 站尚缺此能力**，桌面端先行 —— 若要移植 Web 站，可复用该对照表。
-- **续读**：阅读进度记于 `library.json`，并另记 `lastRead`；
-  应用启动即开启上次所读之篇并回到所读段落。
+- **生僻字字形**：语料中常见之扩展区生僻字（对照表现收 10,793 字），
+  系统字体多无字形而显豆腐块，故以 CBETA `gaiji-CB` 字形图代之
+  （`<img class="gaiji">`）。对照表由 `sutra-desktop/scripts/build-gaiji.py`
+  扫 XML 档头与语料源实际用字取交集生成；**字形图缺档者不收**
+  （宁显原码位，勿出裂图）。语料源用字一变即须重跑之。
+- **导出 PDF**：阅读页工具条「导出」钮（全屏钮之后）。**不引 PDF 库** ——
+  取全文（`api.getDoc`，导出路径专用）渲染打印版（`Reader.tsx` 之
+  `print-sheet`，屏幕恒隐、`@media print` 显之，篇末附共享层
+  `config/info.ts` 之 `exportCopyright` 版权声明），唤起系统打印面板
+  由用户保存为 PDF（繁简字、配图、版式保真最全，零依赖）。
+  语言随当前模式（繁体模式取繁体，余取简体）；打印前待配图加载毕
+  （超时 3 秒放行）。移动端 `sutra-app` 之 `Reader.tsx` 与此并行维护。
+- **续读**：应用启动**默认打开首页**（不自动续读）；
+  阅读进度记于 `library.json`，并另记 `lastRead`，
+  续读经侧栏「已读」入口（`ReadPanel` 列全部有进度之篇）
+  进入正文并回到所读段落。
   **段落元素勿用 ref 数组**（`paraRefs.current[i] = el`）——
   React 于 commit 时赋值，而 effect 于其后清空之，数组遂空，
   定位与进度记录俱失（曾现「读至 1」而非所存段号）。

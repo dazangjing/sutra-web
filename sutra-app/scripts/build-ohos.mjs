@@ -63,7 +63,7 @@ export function packageName(platform, arch, ext, version) {
   return `sutra-${tag}-${arch}-jk-v${version}.${ext}`;
 }
 
-/** 版本号（自桌面端之 tauri.conf.json，三端同源） */
+/** 版本号（自桌面端之 tauri.conf.json，两端同源） */
 function readVersion() {
   const conf = join(repoRoot, 'sutra-desktop', 'src-tauri', 'tauri.conf.json');
   try {
@@ -122,17 +122,28 @@ function buildHap() {
     return false;
   }
 
-  const hvigorwJs = join(deveco, 'tools', 'hvigor', 'hvigorw.js');
+  // 新版 DevEco 之 hvigorw 居 `tools/hvigor/bin/`，旧版居 `tools/hvigor/`
+  const hvigorwJs = [
+    join(deveco, 'tools', 'hvigor', 'bin', 'hvigorw.js'),
+    join(deveco, 'tools', 'hvigor', 'hvigorw.js'),
+  ].find((p) => existsSync(p));
   const node = join(deveco, 'tools', 'node', 'bin', 'node');
-  if (!existsSync(hvigorwJs)) {
-    console.warn(`未找到 ${hvigorwJs} —— 请于 DevEco Studio 中同步 hvigor 工具链。`);
+  if (!hvigorwJs) {
+    console.warn(`未在 ${deveco} 寻得 hvigorw.js —— 请于 DevEco Studio 中同步 hvigor 工具链。`);
     return false;
   }
 
+  // SDK 家于 `Contents/sdk`（all-in-one 布局，实测之取值；
+  // 指 `sdk/default` 则报 00303312「Cannot find the corresponding SDK version」）
+  const sdkHome = join(deveco, 'sdk');
   const res = spawnSync(
     existsSync(node) ? node : 'node',
     [hvigorwJs, 'assembleHap', '--mode', 'module', '-p', 'product=default'],
-    { cwd: OHOS_ROOT, stdio: 'inherit', env: { ...process.env, DEVECO_SDK_HOME: deveco } },
+    {
+      cwd: OHOS_ROOT,
+      stdio: 'inherit',
+      env: { ...process.env, DEVECO_SDK_HOME: existsSync(sdkHome) ? sdkHome : deveco },
+    },
   );
   return res.status === 0;
 }

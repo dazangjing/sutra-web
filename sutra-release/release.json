@@ -1,0 +1,33 @@
+{
+  "name": "sutra-release",
+  "title": "阅藏经",
+  "version": "0.1.0",
+  "generatedAt": "2026-11-28T06:46:14.975Z",
+  "packageCount": 2,
+  "packages": [
+    {
+      "platform": "macos",
+      "arch": "arm64",
+      "version": "0.1.0",
+      "ext": "dmg",
+      "name": "sutra-macos-arm64-jk-v0.1.0.dmg",
+      "size": 814769600,
+      "sha256": "e0da173edf25df6e0bf875b7b347555782155a00ac1b9cad8d1f509bc87cf7cf",
+      "packagedAt": "2026-11-28T02:14:43.467Z",
+      "path": "packages/sutra-macos-arm64-jk-v0.1.0.dmg",
+      "source": "dist/sutra-macos/sutra-macos-arm64-jk-v0.1.0.dmg"
+    },
+    {
+      "platform": "android",
+      "arch": "universal",
+      "version": "0.1.0",
+      "ext": "apk",
+      "name": "sutra-android-universal-jk-v0.1.0.apk",
+      "size": 811059955,
+      "sha256": "0172643d2a2208a9b376aed8ef09289891d06da9574cc120c0a064c30e260f0c",
+      "packagedAt": "2026-11-28T02:26:18.611Z",
+      "path": "packages/sutra-android-universal-jk-v0.1.0.apk",
+      "source": "dist/sutra-android/sutra-android-universal-jk-v0.1.0.apk"
+    }
+  ]
+}

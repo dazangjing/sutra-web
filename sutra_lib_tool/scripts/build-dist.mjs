@@ -4,7 +4,6 @@
  *
  * 全仓之打包产物皆汇于根 `dist/` 下，**按最终输出之安装包分类**：
  *
- *     dist/sutra-web/       Web 站（Astro 静态站点，非安装包）
  *     dist/sutra-desktop/   桌面端前端产物（Tauri 之 frontendDist，非安装包）
  *     dist/sutra-app/       移动端前端产物（非安装包）
  *     dist/sutra-macos/     macOS 安装包
@@ -31,7 +30,6 @@
  *
  * 用法：
  *
- *     node sutra_lib_tool/scripts/build-dist.mjs web          构建 Web 站
  *     node sutra_lib_tool/scripts/build-dist.mjs desktop      构建桌面端前端
  *     node sutra_lib_tool/scripts/build-dist.mjs app          构建移动端前端
  *     node sutra_lib_tool/scripts/build-dist.mjs corpus       仅刷新两端语料包（简繁两式）
@@ -40,7 +38,23 @@
  *     node sutra_lib_tool/scripts/build-dist.mjs android      打包 Android
  *     node sutra_lib_tool/scripts/build-dist.mjs ios          打包 iOS
  *     node sutra_lib_tool/scripts/build-dist.mjs ohos         打包鸿蒙
- *     node sutra_lib_tool/scripts/build-dist.mjs all          依序构建全部（本机可行者）
+ *     node sutra_lib_tool/scripts/build-dist.mjs all          构建所有桌面端与移动端
+ *                                                              （本机不可行者跳过；无参默认）
+ *     node sutra_lib_tool/scripts/build-dist.mjs clean        清理中间产物（范围见
+ *                                                              CLEAN_BUILD_PATHS）：
+ *                                                              各工程构建工具输出
+ *                                                              （cargo／gradle／hvigor／
+ *                                                              xcodebuild）、语料包
+ *                                                              镜像（两端 build-corpus
+ *                                                              产出＋原生工程之 Web
+ *                                                              产物，下次打包自动
+ *                                                              重建／重同步）、dist/
+ *                                                              之非安装包文件；
+ *                                                              仅保留规范命名之安装包
+ *
+ * 凡**安装包**目标（macos／windows／android／ios／ohos），构建成功后
+ * 默认自动执行 clean（`--no-clean` 可关）—— 故 clean 后首个安装包
+ * 构建会连带重建语料（两端各约 16–20 分钟）。
  */
 
 import { spawnSync } from 'node:child_process';
@@ -57,7 +71,6 @@ const distRoot = join(repoRoot, 'dist');
 
 /** 平台 → 其产物目录名 */
 export const PLATFORM_DIRS = {
-  web: 'sutra-web',
   desktop: 'sutra-desktop',
   app: 'sutra-app',
   macos: 'sutra-macos',
@@ -75,6 +88,40 @@ const PLATFORM_TAGS = {
   ios: 'ios',
   ohos: 'ohos',
 };
+
+/** 规范命名之安装包（`sutra-{平台}-{架构}-jk-v{版本}.{后缀}`） */
+const INSTALLER_RE = /^sutra-.*-jk-v\d+\.\d+\.\d+\./;
+
+/** 产安装包之目标（其构建成功后默认自动 clean） */
+const INSTALLER_TARGETS = new Set(['macos', 'windows', 'android', 'ios', 'ohos']);
+
+/**
+ * clean 之清理范围（相对仓库根）——皆**可再生**：
+ *
+ * · 构建工具输出：cargo `target`、gradle `build`、hvigor `entry/build`
+ *   与 `.hvigor` 缓存、xcodebuild `build` —— 下次打包重编；
+ * · 语料包镜像：两端之 `build-corpus.py` 产出（`resources/corpus`、
+ *   `public/corpus`）与自 `dist/sutra-app` 同步入原生工程之 Web 产物
+ *   （android `assets/public`、ios `App/public`、ohos `rawfile/web`）
+ *   —— 安装包目标于打包前校语料新鲜度，自动重建／重同步
+ *   （两端各约 16–20 分钟）。
+ *
+ * **不触碰**仓库根之语料源（`sutra_md_zh`／`sutra_md_tw`／`sutra_assets`）
+ * —— 其乃打包之输入，自 CBETA 底本重建须跑全工具链。
+ */
+const CLEAN_BUILD_PATHS = [
+  'sutra-desktop/src-tauri/target',
+  'sutra-app/android/build',
+  'sutra-app/android/app/build',
+  'sutra-app/ohos/entry/build',
+  'sutra-app/ohos/.hvigor',
+  'sutra-app/ios/build',
+  'sutra-desktop/src-tauri/resources/corpus',
+  'sutra-app/public/corpus',
+  'sutra-app/android/app/src/main/assets/public',
+  'sutra-app/ios/App/App/public',
+  'sutra-app/ohos/entry/src/main/resources/rawfile/web',
+];
 
 /**
  * 版本号之读取（自 `tauri.conf.json` 之 `version`）。
@@ -222,6 +269,24 @@ function pnpmCmd() {
   throw new Error('未找到 pnpm');
 }
 
+/**
+ * 删除目录（带重试）。
+ *
+ * 语料产物逾两万小档，`rm` 偶现 ENOTEMPTY（删竞态，APFS 实测可复现），
+ * 故重试之 —— 免得 vite 之 `emptyDir` 半途而废，所出之包半新半旧。
+ */
+async function rmrf(p) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      await rm(p, { recursive: true, force: true });
+      return;
+    } catch (e) {
+      if (e.code !== 'ENOTEMPTY' || i === 2) throw e;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
+
 /** 归集某目录之下所有文件至目标目录 */
 async function collectInto(srcDir, destDir) {
   if (!existsSync(srcDir)) return 0;
@@ -335,20 +400,18 @@ async function collectAllPackages(srcDir, destDir, platform, arch, exts, version
 
 // ── 各平台之构建 ────────────────────────────────────────────────
 
-/** Web 站（Astro） */
-async function buildWeb() {
-  const { cmd, prefix } = pnpmCmd();
-  run(cmd, [...prefix, '--filter', 'sutra-web', 'build']);
-}
-
 /** 桌面端前端（Vite） */
 async function buildDesktop() {
+  // 先清旧产物（语料逾两万小档，vite 之 emptyDir 偶现 ENOTEMPTY 竞态）
+  await rmrf(join(distRoot, PLATFORM_DIRS.desktop));
   const { cmd, prefix } = pnpmCmd();
   run(cmd, [...prefix, '--filter', 'sutra-desktop', 'build']);
 }
 
 /** 移动端前端（Vite） */
 async function buildApp() {
+  // 先清旧产物（语料逾两万小档，vite 之 emptyDir 偶现 ENOTEMPTY 竞态）
+  await rmrf(join(distRoot, PLATFORM_DIRS.app));
   const { cmd, prefix } = pnpmCmd();
   run(cmd, [...prefix, '--filter', 'sutra-app', 'build']);
 }
@@ -365,12 +428,22 @@ async function buildApp() {
 const CORPUS_OUTS = {
   desktop: {
     manifest: 'sutra-desktop/src-tauri/resources/corpus/manifest.json',
-    script: 'sutra-desktop/scripts/build-corpus.py',
+    scripts: [
+      'sutra-desktop/scripts/build-corpus.py',
+      'sutra-desktop/src/data/gaiji.json',
+    ],
     pkg: 'sutra-desktop',
   },
   app: {
     manifest: 'sutra-app/public/corpus/manifest.json',
-    script: 'sutra-app/scripts/build-corpus.py',
+    scripts: [
+      // 移动端脚本 import 桌面端模块（build-corpus.py），
+      // 故后者及其生僻字表同为移动语料之输入 —— 漏列则
+      // 桌面端脚本一改，移动语料静默失新（此坑已踩，勿复）。
+      'sutra-app/scripts/build-corpus.py',
+      'sutra-desktop/scripts/build-corpus.py',
+      'sutra-desktop/src/data/gaiji.json',
+    ],
     pkg: 'sutra-app',
   },
 };
@@ -414,7 +487,7 @@ async function newestMd(dir) {
  * @param force 为真时无视新鲜度一律重建
  */
 async function ensureCorpus(end, force = false) {
-  const { manifest, script, pkg } = CORPUS_OUTS[end];
+  const { manifest, scripts, pkg } = CORPUS_OUTS[end];
   const manifestPath = join(repoRoot, manifest);
   const { zh, tw } = findMdRoots();
 
@@ -429,7 +502,15 @@ async function ensureCorpus(end, force = false) {
 
   if (!force && existsSync(manifestPath)) {
     const m = (await stat(manifestPath)).mtimeMs / 1000;
-    const inputs = [await newestMd(zh), await newestMd(tw), (await stat(join(repoRoot, script))).mtimeMs / 1000];
+    const inputs = [
+      await newestMd(zh),
+      await newestMd(tw),
+      // 手写导读并入正文，故同为输入
+      await newestMd(join(repoRoot, 'packages', 'sutra-shared', 'content', 'guide')),
+    ];
+    for (const s of scripts) {
+      inputs.push((await stat(join(repoRoot, s))).mtimeMs / 1000);
+    }
     if (!inputs.some((t) => t > m)) {
       console.log(`语料（${pkg}）已为最新 —— 复用 ${manifest}`);
       return;
@@ -438,13 +519,49 @@ async function ensureCorpus(end, force = false) {
 
   console.log(`构建语料（${pkg}）：导入简繁两式（${zh} + ${tw}）…`);
   const py = process.platform === 'win32' ? 'python' : 'python3';
-  run(py, [join(repoRoot, script)], repoRoot);
+  // 各端之入口脚本居其 scripts 清单之首（余为输入依赖）
+  run(py, [join(repoRoot, scripts[0])], repoRoot);
 }
 
 /** 仅刷新两端语料包（不产安装包） */
 async function buildCorpusOnly() {
   await ensureCorpus('desktop');
   await ensureCorpus('app');
+}
+
+/**
+ * 清理全仓之**中间产物**（范围见 `CLEAN_BUILD_PATHS` 与 `dist/`），
+ * 仅保留 `dist/` 下规范命名之安装包（`sutra-{平台}-{架构}-jk-v{版本}.{后缀}`）。
+ *
+ * 清理者：`dist/` 内之前端产物（可经 `desktop`／`app` 目标再生）与
+ * 打包工具暂存文件；各工程之构建工具输出（cargo／gradle／hvigor／
+ * xcodebuild）；语料包之五处镜像（两端 build-corpus 产出＋同步入
+ * 原生工程之 Web 产物）—— 下次打包自动重建／重同步。
+ */
+async function cleanAll() {
+  const removed = [];
+  for (const rel of CLEAN_BUILD_PATHS) {
+    if (!existsSync(join(repoRoot, rel))) continue;
+    await rmrf(join(repoRoot, rel));
+    removed.push(rel);
+  }
+  if (existsSync(distRoot)) {
+    for (const dirName of Object.values(PLATFORM_DIRS)) {
+      const dir = join(distRoot, dirName);
+      if (!existsSync(dir)) continue;
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        // 仅保留规范命名之安装包（余皆中间产物，含 .DS_Store）
+        if (entry.isFile() && INSTALLER_RE.test(entry.name)) continue;
+        removed.push(`dist/${dirName}/${entry.name}`);
+      }
+    }
+    for (const rel of removed) {
+      if (rel.startsWith('dist/')) await rmrf(join(repoRoot, rel));
+    }
+  }
+  console.log(removed.length
+    ? `已清理中间产物 ${removed.length} 项（保留规范安装包）：\n  ${removed.join('\n  ')}`
+    : '无中间产物可清理');
 }
 
 /** macOS 安装包（Tauri） */
@@ -507,6 +624,16 @@ async function buildAndroid() {
   }
 
   const env = { ...process.env };
+  // 签名：仓库统一签名材料目录 `keys/`（gitignore，含私钥不入库）。
+  // keystore 默认取 `keys/yuezang_android.jks`（环境变数可覆写，
+  // CI 自 secrets 供给）；密码缺省取 keys/keygen.md 所载默认值，
+  // 环境变数 `YUEZANG_STORE_PASS` 可覆写。
+  const defaultJks = join(repoRoot, 'keys', 'yuezang_android.jks');
+  const keystore = env.YUEZANG_KEYSTORE ?? (existsSync(defaultJks) ? defaultJks : undefined);
+  const storePass = env.YUEZANG_STORE_PASS ?? 'yuezang_123';
+  if (keystore && existsSync(keystore) && !storePass) {
+    console.warn('keystore 既在而 YUEZANG_STORE_PASS 未设 —— 请设之（见 keys/keygen.md）。');
+  }
   // JDK：Gradle 8.11 不支持 JDK 24+，故取 21（若无则用系统之）
   if (!env.JAVA_HOME) {
     const jdk = '/opt/homebrew/opt/openjdk@21';
@@ -523,15 +650,33 @@ async function buildAndroid() {
       }
     }
   }
-  // 签名：keystore 与密码自环境变数取之（`YUEZANG_*`）
-  // 缺之则出未签名之 release，可后以 `apksigner` 补之
-  const keystore = env.YUEZANG_KEYSTORE;
-  const signed = Boolean(keystore && env.YUEZANG_STORE_PASS && existsSync(keystore));
+  // 签名：keystore 既在即一律签名（未签名之 APK 安装时即拒，不得入仓）。
+  // 先以 keytool 预验密码 —— 密码误则**即败**，
+  // 免得 gradle 半途而废，方知所出之包不可用（此坑已踩）。
+  const signed = Boolean(keystore && existsSync(keystore));
   if (!signed) {
-    console.warn(
-      '未设签名材料（YUEZANG_KEYSTORE / YUEZANG_STORE_PASS）—— ' +
-        '将出未签名之 APK，可后以 apksigner 补签。',
+    console.warn('未找到 keystore（keys/yuezang_android.jks）—— 将出未签名之 APK，可后以 apksigner 补签。');
+  } else if (storePass) {
+    const kt = spawnSync(
+      'keytool',
+      ['-list', '-keystore', keystore, '-storepass', storePass],
+      { stdio: 'pipe' },
     );
+    if (kt.status === null) {
+      console.warn('未找到 keytool —— 跳过 keystore 密码之预验（gradle 将复验之）。');
+    } else if (kt.status !== 0) {
+      throw new Error(
+        `无法开启 keystore ${keystore} —— YUEZANG_STORE_PASS 未设或误（默认值见 keys/keygen.md）`,
+      );
+    } else {
+      console.log(`✓ keystore 可用：${basename(keystore)}`);
+    }
+  }
+  // 签名材料注 gradle 之环境（app/build.gradle 自环境变数读之）
+  if (signed) {
+    env.YUEZANG_KEYSTORE = keystore;
+    env.YUEZANG_STORE_PASS = storePass;
+    if (env.YUEZANG_KEY_PASS === undefined) env.YUEZANG_KEY_PASS = storePass;
   }
 
   const res = spawnSync(gradlew, gradleArgs, { cwd: androidDir, stdio: 'inherit', env });
@@ -692,7 +837,6 @@ async function buildOhos() {
 // ── 入口 ────────────────────────────────────────────────────────
 
 const BUILDERS = {
-  web: buildWeb,
   desktop: buildDesktop,
   app: buildApp,
   corpus: buildCorpusOnly,
@@ -701,21 +845,28 @@ const BUILDERS = {
   android: buildAndroid,
   ios: buildIos,
   ohos: buildOhos,
+  clean: cleanAll,
 };
 
 async function main() {
   const target = process.argv[2] ?? 'all';
+  const noClean = process.argv.includes('--no-clean');
 
   if (target === 'list') {
     console.log('可用目标：');
     for (const k of Object.keys(BUILDERS)) {
-      const dest = PLATFORM_DIRS[k] ? `dist/${PLATFORM_DIRS[k]}` : '（语料包，不产安装包）';
+      const dest = PLATFORM_DIRS[k] ? `dist/${PLATFORM_DIRS[k]}`
+        : k === 'clean' ? '（清理 dist/ 中间产物）'
+          : '（语料包，不产安装包）';
       console.log(`  ${k}  →  ${dest}`);
     }
     return;
   }
 
-  const targets = target === 'all' ? Object.keys(BUILDERS) : [target];
+  // `all`：构建所有桌面端与移动端目标（clean 于全部完成后执行一次）
+  const targets = target === 'all'
+    ? Object.keys(BUILDERS).filter((t) => t !== 'clean')
+    : [target];
 
   for (const t of targets) {
     const fn = BUILDERS[t];
@@ -731,10 +882,15 @@ async function main() {
       console.warn(`跳过 ${t}（当前为 ${hostPlatform}）；须于 macOS 机器打包。`);
       continue;
     }
-    const dest = PLATFORM_DIRS[t] ? ` → dist/${PLATFORM_DIRS[t]}` : '';
-    console.log(`\n═══ 构建 ${t}${dest} ═══`);
+    const dest = PLATFORM_DIRS[t] ? ` → dist/${PLATFORM_DIRS[t]}`
+      : t === 'clean' ? '' : '';
+    console.log(`\n═══ ${t === 'clean' ? '清理' : '构建'} ${t}${dest} ═══`);
     await fn();
+    // 安装包目标：构建成功后默认自动清理中间产物
+    if (INSTALLER_TARGETS.has(t) && !noClean) await cleanAll();
   }
+
+  if (target === 'all' && !noClean) await cleanAll();
 
   console.log('\n产物一览：');
   if (existsSync(distRoot)) {
@@ -745,7 +901,7 @@ async function main() {
       console.log(`  dist/${entry.name}  ${size.toFixed(1)} MB`);
       // 安装包之名（依规范命名者）
       const files = (await readdir(dir, { withFileTypes: true }))
-        .filter((f) => !f.isDirectory() && /^sutra-.*-jk-v\d+\.\d+\.\d+\./.test(f.name))
+        .filter((f) => !f.isDirectory() && INSTALLER_RE.test(f.name))
         .map((f) => f.name)
         .sort();
       for (const f of files) console.log(`    └─ ${f}`);

@@ -1,10 +1,10 @@
 /**
  * 集合定义（一级分类与专辑）
  *
- * 自 `sutra-shared/config/collections` 引入 —— 与 Web 站、移动端同源，
- * 故三端之一级目录恒同，改一处三端同变。
+ * 自 `sutra-shared/config/collections` 引入 —— 桌面与移动端同源，
+ * 故两端之一级目录恒同，改一处两端同变。
  *
- * `desc` 之 `**…**` 粗体记号为 Web 站（Markdown 渲染）所设；
+ * `desc` 之 `**…**` 粗体记号为共享层之 Markdown 记号所设；
  * 此处剥去记号而存其意，以适配纯文本界面。
  */
 

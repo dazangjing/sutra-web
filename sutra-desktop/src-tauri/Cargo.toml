@@ -1,6 +1,6 @@
 [package]
 name = "yuezangjing-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "阅藏经 · 桌面端"
 authors = ["阅藏经"]
 edition = "2021"
@@ -14,7 +14,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+# protocol-asset：正文配图之 `asset://` 协议（缺之则正文图片与
+# 生僻字字形图皆裂 —— 曾于「增加桌面端和移动端」提交中误删而致裂图）
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"

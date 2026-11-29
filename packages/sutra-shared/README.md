@@ -1,7 +1,7 @@
 # 阅藏经 · 公共层（sutra-shared）
 
-三端（`sutra-web` / `sutra-desktop` / `sutra-app`）共用之内容。
-**改此处一处，三端同变** —— 一级目录因之恒同，统计数字因之恒同，
+两端（`sutra-desktop` / `sutra-app`）共用之内容。
+**改此处一处，两端同变** —— 一级目录因之恒同，
 设计令牌因之不差分毫。
 
 ---
@@ -10,32 +10,30 @@
 
 | 目录 | 内容 | 来源 |
 |---|---|---|
-| `src/config/` | 全局配置：站点常量、一级分类与专辑、语料统计、藏经谱系、捐助与运营、关于页文案 | 部分为脚本生成物 |
+| `src/config/` | 全局配置：一级分类与专辑、热门篇目、关于页文案、语料语言 | 部分为脚本生成物 |
 | `src/types/` | 共享类型：篇目元数据、段落、检索结果、批注、纠错、本地状态、路由 | 手工维护 |
 | `src/styles/tokens.css` | 设计令牌（墨夜 ↔ 素白双轨） | 手工维护 |
 | `scripts/` | 共用之 Python 脚本 | 手工维护 |
-| `content/` | Markdown 佛经内容（语料库）之约定 | 语料实见 `../sutra_md_zh/`、`../sutra_md_tw/`；专题见 `../sutra_subject/`；资源见 `../sutra_assets/` |
+| `content/guide/` | 手写导读（23 篇），构建期并入相应经典正文末尾 | 手工维护 |
 
 ### `src/config/` 各文件
 
 | 文件 | 内容 | 维护方式 |
 |---|---|---|
-| `site.ts` | 站点常量与主导航 | 手工 |
 | `collections.ts` | 一级分类与专辑之定义（自 `albums.ts` 装配） | 手工 |
-| `albums.ts` | 15 个专辑之档号清单、简介、分节、线索词 | **脚本生成**（`sutra-web/scripts/build-albums.py`） |
-| `funding.ts` | 捐助明细、年成本、运营模式 | 手工 |
-| `info.ts` | 关于页与捐助页之文案 | 手工 |
-| `corpus-stats.ts` | 部类统计（实算） | **脚本生成**（`sutra-web/scripts/import-sutra.py`） |
-| `corpus-canon.ts` | 藏经来源统计（实算） | **脚本生成**（同上） |
-| `canon-lineage.ts` | 藏经谱系（藏名、时期、类别、底本 + 实算分布） | **脚本生成**（同上） |
-| `tripitaka.ts` | 三藏分类、藏经一览、分布表 | 手工 |
+| `albums.ts` | 15 个专辑之档号清单、简介、分节、线索词 | **脚本生成**（`sutra_lib_tool/scripts/build-albums.py`） |
+| `hot-reads.ts` | 首页热门篇目 | 手工 |
+| `info.ts` | 关于页之文案（含运营与捐助说明） | 手工 |
+| `sutra.ts` | 语料语言（`SUTRA_DOC_LANG`，现为 `zh`） | 手工 |
 
-> **勿手改标「脚本生成」者** —— 重新导入语料即被覆盖。
+> **勿手改标「脚本生成」者** —— 重跑生成脚本即被覆盖。
+> 语料统计（部类、藏经、字数）于运行时由**语料包实算**
+> （`sutra-desktop/src/lib/stats.ts`），不预存于配置。
 
 ### `src/styles/tokens.css`
 
 墨夜（`ink`）↔ 素白（`paper`）双轨之 CSS 变量，
-由 `<html data-theme>` 切换。三端共用此一套：
+由 `<html data-theme>` 切换。两端共用此一套：
 
 - 素白主题为**纯白底**（`#ffffff`）+ 青蓝强调（`#0e7490`），非米黄纸色
 - 正文墨色 `#16202b`，纸面 `#f7f9fb`，正文/纸面对比 15.6:1（WCAG AAA）
@@ -48,9 +46,9 @@
 
 | 脚本 | 作用 |
 |---|---|
-| `corpus_paths.py` | 语料库之定位（三端共用） |
+| `corpus_paths.py` | 语料库之定位（两端共用） |
 | `binary_index.py` | 二进制倒排索引之写入与读取（桌面端与移动端共用） |
-| `make-icons.py` | 三端同一图标（圆相闭环） |
+| `make-icons.py` | 两端同一图标（圆相闭环） |
 
 ### `corpus_paths.py`
 
@@ -107,8 +105,7 @@ python3 packages/sutra-shared/scripts/make-icons.py
 
 ```ts
 // 全局配置
-import { site, collections, albums, funding } from 'sutra-shared/config';
-import { corpusStats, canonSources } from 'sutra-shared/config';
+import { collections, albums, HOT_READS } from 'sutra-shared/config';
 
 // 共享类型
 import type { DocMeta, Paragraph, SearchHit } from 'sutra-shared/types';

@@ -1,8 +1,8 @@
 /**
  * 集合定义（一级分类与专辑）
  *
- * 自 `sutra-shared/config/collections` 引入 —— 与 Web 站、桌面端同源，
- * 故三端之一级目录恒同，改一处三端同变。
+ * 自 `sutra-shared/config/collections` 引入 —— 与桌面端同源，
+ * 故两端之一级目录恒同，改一处两端同变。
  *
  * `codes` 与 `sections` 于共享层为可选（固定分类无档号清单），
  * 此处补空数组，使调用方无需处处判空。

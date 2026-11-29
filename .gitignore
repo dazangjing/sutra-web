@@ -9,7 +9,6 @@ vendor/
 
 # ── 构建产物 ─────────────────────────────────────────────
 dist/
-.astro/
 _site/
 .jekyll-cache/
 
@@ -21,29 +20,24 @@ sutra_md_zh/
 sutra_md_tw/
 sutra_assets/
 
-# ── 本地索引（由 sutra-web 之脚本生成，体积大，不入库）──
-# public/index/    列表索引（筛选、卡片、分节）
-# public/content/  内容索引（正文分块）
-# 二者皆由 `pnpm --filter sutra-web build:index` / `build:content` 重建。
-sutra-web/public/index/
-sutra-web/public/content/
-
 # ── 专题档（sutra_subject/recipe/）与脉络图（sutra_subject/other/）──
 # 专题档虽为人工编纂，然其链接指向 `sutra_md_zh/sutra_md/` 之相对路径，
 # 而该库不入库，故专题档亦不入库（否则链接失效）。
 sutra_subject/
 
 # ── 签名材料（私钥与证书，不可入库）────────────────────────
-# .signing/ 内含私钥与 CSR（CSR 可入库，私钥不可）。
-.signing/*.key
-.signing/*.p12
-.signing/*.cer
-.signing/*.p8
-
-# Android 签名之 keystore（含私钥，不可入库）
-# 密码自环境变数取之：YUEZANG_KEYSTORE / YUEZANG_STORE_PASS / YUEZANG_KEY_PASS
+# keys/ 为全仓之统一签名材料目录（桌面端 keys/desktop/、
+# 移动端 Android 之 jks／鸿蒙之 p12 与 AGC 材料）。
+# 安卓签名之密码自环境变数取之：
+# YUEZANG_KEYSTORE / YUEZANG_STORE_PASS / YUEZANG_KEY_PASS
+keys/
 *.jks
 *.keystore
+
+# ── 发布站生成物（node sutra-release/build.mjs 再生）──────
+# packages/ 为指向 dist/ 之符号链接（dist 不入库，链接随机器而变）
+sutra-release/packages/
+sutra-release/.sha256-cache.json
 
 # ── 系统 / 编辑器 ────────────────────────────────────────
 .DS_Store
@@ -57,5 +51,5 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-yuezang.jks
-
+*.p12
+*.jks

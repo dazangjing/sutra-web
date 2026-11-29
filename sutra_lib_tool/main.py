@@ -108,6 +108,7 @@ MD_COMMANDS = {
     "from-txt": ("txt → md 简版转换（换扩展名 + 加抬头）", "sutra.md.from_txt"),
     "subjects": ("专题生成、检索与校验", "sutra.md.subjects"),
     "appendix": ("《禅宗全书》目录附录条目链接化", "sutra.md.appendix"),
+    "verify": ("阅读版交付前校验（资源链接／正文非空／繁简配对）", "sutra.md.verify"),
 }
 
 LIB_COMMANDS = {

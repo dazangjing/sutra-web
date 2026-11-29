@@ -247,11 +247,13 @@ def plain_text(node):
     return ''.join(out).replace('\n', '').strip()
 
 
-def emit(children, sink, soft, skip=None, seen=None, dedupe=True):
+def emit(children, sink, soft, skip=None, seen=None, dedupe=True, split=True):
     """渲染一组同层节点。soft=True 表示处于块内，折行合并。
 
     seen：题署（byline）已出现过的内容集合。同一内容在卷首反复出现者，
           只留首次，余者略去，以免「无著菩萨造／…译」成串重复。
+    split：长段是否依语义切分（False 时 `<p>` 整段成行，
+          与 `md build` 之段落切分一致）。
     """
     prev, nxt = marker_flags(children)
     for i, n in enumerate(children):
@@ -284,7 +286,7 @@ def emit(children, sink, soft, skip=None, seen=None, dedupe=True):
         elif t == "space":
             sink.add(" " * space_quantity(n))
         elif t == "app":
-            emit(n.get("lemma", {}).get("children", []), sink, soft, None, seen, dedupe)
+            emit(n.get("lemma", {}).get("children", []), sink, soft, None, seen, dedupe, split)
         elif t == "choice":
             picked = None
             for pref in ("corr", "sic"):
@@ -294,111 +296,158 @@ def emit(children, sink, soft, skip=None, seen=None, dedupe=True):
                         break
                 if picked is not None:
                     break
-            emit([picked] if picked is not None else n.get("children", []), sink, soft, None, seen, dedupe)
+            emit([picked] if picked is not None else n.get("children", []), sink, soft, None, seen, dedupe, split)
         elif t in HEADING:
             sink.brk()
+            sub = Sink()
+            emit(n.get("children", []), sub, True, None, seen, dedupe, split)   # 标题内 -> 折行合并
+            hlines = sub.result()                     # 刷出未决之 cur
+            text = ''.join(hlines).strip()
+            if not text:
+                sink.brk()
+                sink.gap()
+                continue
+            # 目録条目与品题（mulu 与 head）同文相连者，CBETA 排印
+            # 只出一行 —— 去之，以免「隨心呪／隨心呪」成对重复
+            # （属内容删节，故与题署同受 dedupe 门控；
+            #   dedupe=False 之全量输出供内容校验，一字不删）。
+            if dedupe:
+                prev_text = next((x.strip() for x in reversed(sink.lines) if x.strip()), '')
+                if prev_text == text:
+                    sink.brk()
+                    continue
             sink.gap()                                  # 标题前留空行
-            emit(n.get("children", []), sink, True, None, seen, dedupe)   # 标题内 -> 折行合并
+            _start = len(sink.lines)
+            for ln in hlines:
+                sink.push(ln, False)
             sink.brk()
             sink.gap()                                  # 标号 NO./品名/卷名 各自成段
+            sink.spans.append(('heading', _start, len(sink.lines)))
         elif t in ('p', 'quote'):
             sink.brk()
             sub = Sink()
-            emit(n.get("children") or [], sub, True, None, seen, dedupe)   # 块内 -> 折行合并
-            for ln in sub.result():                    # 再依语义切段
-                for part in semantic_split(ln):
+            emit(n.get("children") or [], sub, True, None, seen, dedupe, split)   # 块内 -> 折行合并
+            for ln in sub.result():                    # 再依语义切段（split=False 时整段成行）
+                for part in ([ln] if not split else semantic_split(ln)):
                     sink.push(part, False)
             sink.brk()
         elif t == 'byline':
             sink.brk()
             tmp = Sink()
-            emit(n.get("children", []), tmp, True, None, seen, dedupe)
+            emit(n.get("children", []), tmp, True, None, seen, dedupe, split)
             tmp.result()
             key = ''.join(tmp.lines).strip()
             if key and dedupe and seen is not None:
                 if key in seen:
                     continue          # 题署在卷首反复出现者，只留首次
                 seen.add(key)
+            _start = len(sink.lines)
             sink.lines.extend(tmp.lines)
             sink.verse.extend(tmp.verse)
             sink.brk()
+            if len(sink.lines) > _start:
+                sink.spans.append(('byline', _start, len(sink.lines)))
         elif t in BLOCK:
             sink.brk()
             _start = len(sink.lines)
-            emit(n.get("children", []), sink, True, None, seen, dedupe)   # 块内 -> 折行合并
+            emit(n.get("children", []), sink, True, None, seen, dedupe, split)   # 块内 -> 折行合并
             sink.brk()
             if t == 'l':
                 sink.spans.append(('verse', _start, len(sink.lines)))
+            elif t == 'item':
+                # 目録／清单条目：CBETA 排印为相邻行（连排），重复出于文体本意
+                sink.spans.append(('item', _start, len(sink.lines)))
         else:
-            emit(n.get("children", []), sink, soft, None, seen, dedupe)
+            emit(n.get("children", []), sink, soft, None, seen, dedupe, split)
 
 
-def collapse_adjacent(lines, verse=None):
-    """反复合并至不再变化（合并后可能形成新的相邻重复）。"""
+def collapse_adjacent(lines, tags=None):
+    """反复合并至不再变化（合并后可能形成新的相邻重复）。
+
+    返回（行清单, 标记清单）；tags[i] ∈ {'v','b','i','h',None}。
+    """
     prev = None
     cur = list(lines)
-    v = list(verse) if verse else [False] * len(lines)
+    t = list(tags) if tags else [None] * len(lines)
     while cur != prev:
-        prev = cur
-        cur = _collapse_once(cur, v)
-    return cur
+        prev, prev_t = cur, t
+        cur, t = _collapse_once(cur, t)
+    return cur, t
 
 
-def _collapse_once(lines, verse):
+def _collapse_once(lines, tags):
     """消除同一文件内重复的相邻行。
 
     · 完全相同的相邻两行（A A）只留一行；
     · 两行一组的重复（A B A B）只留一组。
-    偈颂句不参与合并（其重复多出于文体本意）。
+    偈颂行（'v'）与清单条目（'i'）不参与合并（其重复多出于文体本意）。
     """
     if not lines:
-        return lines
-    verse = verse or [False] * len(lines)
-    out, vout = [], []
+        return lines, list(tags or [None] * len(lines))
+    tags = tags or [None] * len(lines)
+    protected = {'v', 'i'}
+    out, tout = [], []
     i, n = 0, len(lines)
     while i < n:
         # 一连串相同的行（A A A）只留一行
         r = 1
-        while i + r < n and lines[i + r] == lines[i] and not verse[i + r]:
+        while i + r < n and lines[i + r] == lines[i] and tags[i + r] not in protected:
             r += 1
         if r >= 2:
-            out.append(lines[i]); vout.append(False)
+            out.append(lines[i]); tout.append(None)
             i += r
             continue
         # 两行一组的重复（A B A B）只留一组
         if i + 3 < n and lines[i] == lines[i + 2] and lines[i + 1] == lines[i + 3] \
-                and not any(verse[i:i + 4]) and lines[i].strip() and lines[i + 1].strip():
-            out.append(lines[i]); vout.append(False)
-            out.append(lines[i + 1]); vout.append(False)
+                and not any(x in protected for x in tags[i:i + 4]) \
+                and lines[i].strip() and lines[i + 1].strip():
+            out.append(lines[i]); tout.append(None)
+            out.append(lines[i + 1]); tout.append(None)
             i += 4
             continue
-        out.append(lines[i]); vout.append(verse[i])
+        out.append(lines[i]); tout.append(tags[i])
         i += 1
-    return out
+    return out, tout
 
 
-def reflow_lines(doc, skip_ids=None, seen=None, collapse=True, dedupe=True):
-    """返回折叠硬换行后的行清单；skip_ids 中的节点不计入正文。
+def reflow_lines_verse(doc, skip_ids=None, seen=None, split=True,
+                       collapse=True, dedupe=True):
+    """返回折叠硬换行后的（行清单, 标记清单）；skip_ids 中的节点不计入正文。
 
+    tags[i] ∈ {'v','b','i','h',None}：'v'＝偈颂行（l 元素）、
+    'b'＝题署行、'i'＝清单项（item）、'h'＝标题行；
+    v／b／i 同标记相邻之行应连排（其间不插空行）。
+    split=False     长段不作语义切分（`<p>` 整段成行）
     collapse=False  不作相邻重复行合并
     dedupe=False    保留卷首反复出现的题署
-    （二者皆关闭时，所得文字与原 text 栏位逐字一致，供内容校验）
+    （collapse 与 dedupe 皆关闭时，所得文字与原 text 栏位逐字一致，
+      供内容校验；其 tags 全为 None）
     """
     sink = Sink()
     if seen is None:
         seen = set()
     for key in ('body', 'back'):
-        emit((doc.get(key) or {}).get('blocks') or [], sink, False, skip_ids, seen, dedupe)
+        emit((doc.get(key) or {}).get('blocks') or [], sink, False,
+             skip_ids, seen, dedupe, split)
     lines = sink.result()
     if not dedupe and not collapse:
-        return lines
-    # 题署（byline）重复者只留首次；偈颂行标记为 verse，不参与相邻重复合并
-    verse = [False] * len(lines)
+        return lines, [None] * len(lines)
+    # 偈颂 'v'／清单条目 'i' 不参与相邻重复合并（重复出于文体本意）；
+    # 题署 'b'、标题 'h' 供排版分组
+    tags = [None] * len(lines)
     for kind, a, b in sink.spans:
-        if kind == 'verse':
-            for i in range(a, min(b, len(lines))):
-                verse[i] = True
-    return collapse_adjacent(lines, verse) if collapse else lines
+        for i in range(a, min(b, len(lines))):
+            tags[i] = {'verse': 'v', 'item': 'i', 'byline': 'b'}.get(kind, 'h')
+    if collapse:
+        lines, tags = collapse_adjacent(lines, tags)
+    return lines, tags
+
+
+def reflow_lines(doc, skip_ids=None, seen=None, collapse=True, dedupe=True,
+                 split=True):
+    """返回折叠硬换行后的行清单（不带标记）。"""
+    lines, _ = reflow_lines_verse(doc, skip_ids, seen, split, collapse, dedupe)
+    return lines
 
 
 def byline_blocks(doc):

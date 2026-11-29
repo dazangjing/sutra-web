@@ -52,6 +52,7 @@
 import argparse
 import collections
 import json
+import os
 import pathlib
 import re
 import sys
@@ -472,6 +473,16 @@ def build(txt_path, item_id, meta, t2s_tbl=None, raw_text=None):
     nvol = sum(1 for b in blocks if b[0] == 'vol')
     npin = sum(1 for b in blocks if b[0] == 'pin')
 
+    # ── 抬头标签：繁体版（无 t2s 表）用繁体字（固定标签，不走繁简字表）────
+    if t2s_tbl is None:
+        L = dict(canon='藏經', vol='冊次', vol_unit='冊', no='編號', div='部類',
+                 extent='卷次', length='篇幅', byline='作者（譯者）',
+                 pin='譯者', toc='目録')
+    else:
+        L = dict(canon='藏经', vol='册次', vol_unit='册', no='编号', div='部类',
+                 extent='卷次', length='篇幅', byline='作者（译者）',
+                 pin='译者', toc='目录')
+
     # ── 目录锚点（同名标题依 GFM 规则加 -1、-2 后缀；据转换后之标题计算）─────
     seen = {}
     anchors = []
@@ -483,7 +494,7 @@ def build(txt_path, item_id, meta, t2s_tbl=None, raw_text=None):
 
     toc = []
     if blocks:                       # 无卷、无品者，目录为空，不显示
-        toc = ['## 目录', '']
+        toc = ['## ' + L['toc'], '']
         ai = 0
         for kind, text, _ in blocks:
             toc.append((f'- [{text}](#{anchors[ai]})' if kind == 'vol'
@@ -509,25 +520,25 @@ def build(txt_path, item_id, meta, t2s_tbl=None, raw_text=None):
             # 原始目次并入藏經一栏：藏经／册次／编号／部类／卷次／篇幅
             parts = [canon + (f'（{rec["short"]}）' if rec.get('short') else '')]
             if rec.get('vol_no'):
-                parts.append(f'**册次** 第 {rec["vol_no"]} 册'
+                parts.append(f'**{L["vol"]}** 第 {rec["vol_no"]} {L["vol_unit"]}'
                              + (f'（{rec["vol_id"]}）' if rec.get('vol_id') else ''))
             if no:
-                parts.append(f'**编号** No. {no}（{item_id}）')
+                parts.append(f'**{L["no"]}** No. {no}（{item_id}）')
             elif rec.get('number'):
-                parts.append(f'**编号** {rec["number"]}')
+                parts.append(f'**{L["no"]}** {rec["number"]}')
             if rec.get('division'):
-                parts.append(f'**部类** {rec["division"]}')
+                parts.append(f'**{L["div"]}** {rec["division"]}')
             if rec.get('extent'):
-                parts.append(f'**卷次** {rec["extent"]}')
+                parts.append(f'**{L["extent"]}** {rec["extent"]}')
             if rec.get('text_length'):
-                parts.append(f'**篇幅** {rec["text_length"]:,} 字')
-            quote.append('**藏经**：' + '　'.join(parts))
+                parts.append(f'**{L["length"]}** {rec["text_length"]:,} 字')
+            quote.append(f'**{L["canon"]}**：' + '　'.join(parts))
         if bylines:
             uniq = []
             for b in bylines:
                 if b not in uniq:
                     uniq.append(b)
-            quote.append(f'**作者（译者）**：{"、".join(uniq)}')
+            quote.append(f'**{L["byline"]}**：{"、".join(uniq)}')
         quote.append(f'**卷／品**：{nvol} 卷 · {npin} 品')
         out.extend('> ' + q for q in quote)
         out.append('')
@@ -559,7 +570,7 @@ def build(txt_path, item_id, meta, t2s_tbl=None, raw_text=None):
             out.append(f'## {vtitle}')
             out.append('')
             if byline:
-                out.append(f'**译者**：{byline}')
+                out.append(f'**{L["pin"]}**：{byline}')
                 out.append('')
             need_sep = False
             i += 1
@@ -685,10 +696,14 @@ def main(argv=None):
     if not ids:
         ap.error('请指定档号，或用 --all')
 
+    # `SUTRA_TXT_ROOT` 显式覆写者（如繁体版），正文自该目录之合并档取，
+    # 不走 cbeta-text 汇合之路（其分卷目录可能未随库保留）。
+    use_cbeta = (OUT / 'index.json').exists() and 'SUTRA_TXT_ROOT' not in os.environ
+
     for item_id in ids:
         raw_text = None
         src = None
-        if (OUT / 'index.json').exists():
+        if use_cbeta:
             # 新布局：自 cbeta-text/ 汇合分卷
             raw_text = cbeta_parts(item_id)
             if raw_text is None:

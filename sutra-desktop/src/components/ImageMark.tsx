@@ -1,4 +1,4 @@
-/** 含图标识：提示该篇正文内嵌有配图。形制与 Web 站 ImageMark.astro 一致。 */
+/** 含图标识：提示该篇正文内嵌有配图。两端（桌面／移动）形制一致。 */
 export default function ImageMark({ count = 1, size = 13 }: { count?: number; size?: number }) {
   const label = count > 1 ? `正文含图 ${count} 幅` : '正文含图';
   return (

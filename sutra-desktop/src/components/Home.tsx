@@ -305,6 +305,24 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
           </p>
         </section>
 
+        {/* ══ 藏经来源脉络 ══ */}
+        <section className="home-section">
+          <div className="home-section-head">
+            <h2>藏经来源脉络</h2>
+            <span className="home-section-rule" />
+            <span className="home-section-meta mono">实线＝承袭／底本　虚线＝增补／汇入</span>
+          </div>
+
+          <figure className="home-lineage">
+            <img
+              src="images/sutra-lineage.png"
+              alt="CBETA 藏经来源脉络图"
+              loading="lazy"
+              decoding="async"
+            />
+          </figure>
+        </section>
+
         {/* ══ 一级分类 ══ */}
         <section className="home-section">
           <div className="home-section-head">

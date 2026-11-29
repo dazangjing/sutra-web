@@ -98,6 +98,10 @@ body {
   line-height: 2.05;
   color: var(--yzj-ink);
   letter-spacing: 0.012em;
+  /* 正文文字可选中、可复制（桌面拖动、移动端长按；
+     勿被父级 user-select: none 所染 —— 目前仅标题栏禁选） */
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .prose-zen p {

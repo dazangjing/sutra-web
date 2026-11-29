@@ -27,11 +27,11 @@ manifest 恒依简体所建（繁体题名已入元数据），读者所读之�
 * **正文段落化**：保留标题层级（h2/h3）以便生成篇目目录，段落以
   `{"t": "text", "level": 2}` 形式存储，渲染时直接拼 HTML，
   无需运行时解析。
-* **资源相对路径改写**：Web 站正文中的图片指向 `/assets/...`，
-  桌面端改为 `asset://<相对路径>`，由 Rust 侧用自定义协议解析。
-* **倒排索引**：单字级索引，3,684 篇 × 平均 1.1 万字 ≈ 4,600 万字，
-  单字索引体积可接受（实测约 30–50 MB），换取毫秒级全文检索。
-  改用二元组索引可再省空间，但检索需做短语匹配，收益有限。
+* **资源相对路径改写**：阅读版正文中的图片指向 `../../assets/...`，
+  改为 `asset://<相对路径>`，由 Rust 侧用自定义协议解析。
+* **倒排索引**：单字级索引，4,849 篇 × 平均 5 万字 ≈ 2.4 亿字，
+  二进制格式（magic YZJI）实测约 97 MB，换取毫秒级全文检索。
+  格式与实现居共享层 `packages/sutra-shared/scripts/binary_index.py`。
 
 用法
 ----
@@ -51,17 +51,15 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-# ── 语料来源：共享层之语料库定位（三端共用）────────────────────────
+# ── 语料来源：共享层之语料库定位（两端共用）────────────────────────
 #
-# 桌面端之语料自 `sutra_lib_tool` 之结构化 Markdown 阅读版导入，
-# 不再自 Web 站之中间产物（`src/content/sutra/`）转手 ——
-# 后者本即由此工具产出，转手徒增损耗（标题已简体化、繁体题名与
-# 原始著录尽失）。工具链之产出目录由其 `config.json` 之
-# `md_root` 决定，桌面端沿用之。
+# 桌面端之语料自 `sutra_lib_tool` 之结构化 Markdown 阅读版导入
+# （早期曾自 Web 站之中间产物转手，徒增损耗，已废）。
+# 工具链之产出目录由其 `config.json` 之 `md_root` 决定，桌面端沿用之。
 #
 # 语料库目录名之约定：`sutra_md_zh`（简体）/ `sutra_md_tw`（繁体）。
 # 定位逻辑居共享层 `packages/sutra-shared/scripts/corpus_paths.py`，
-# 三端共用，改一处三端同变。
+# 两端共用，改一处两端同变。
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packages" / "sutra-shared" / "scripts"))
 from corpus_paths import (  # noqa: E402
     CORPUS_TW,
@@ -70,6 +68,9 @@ from corpus_paths import (  # noqa: E402
     resolve_corpus_root,
 )
 
+
+# 仓库根（脚本居 `sutra-desktop/scripts/`，故在其上二级）
+ROOT = Path(__file__).resolve().parents[2]
 
 SUTRA_LIB_ROOT = resolve_corpus_root(CORPUS_ZH)
 # 阅读版之 Markdown（txt → md 主转换之产出）
@@ -112,6 +113,77 @@ FRONT_MATTER_RE = re.compile(r'^---\n(.*?)\n---\n', re.S)
 GAIJI: dict[str, str] = {}
 # 由对照表编出之「生僻字」正则，载入后重建
 GAIJI_RE: re.Pattern = re.compile(r"(?!x)x")
+
+# ── 导读：手写之导读文章（共享层 `content/guide/`）────────────────
+#
+# 承 Web 站旧法：按**档号**显式映射，并入对应经典正文末尾（「义理提要」
+# 标题下）；同篇多篇导读者，后篇之各级标题冠以分节题。导读档案为
+# 手工维护之内容（非生成物），自 Web 站迁入共享层后由本脚本读取。
+GUIDE_DIR = ROOT / "packages" / "sutra-shared" / "content" / "guide"
+
+GUIDE_TO_CANON_ID: dict[str, str] = {
+    "xin-jing.md": "T0251",              # 般若波罗蜜多心经
+    "jin-gang-jing.md": "T0235",         # 金刚般若波罗蜜经
+    "a-mi-tuo-jing.md": "T0366",         # 佛说阿弥陀经
+    "fa-hua-pu-men-pin.md": "T0262",     # 妙法莲华经（普门品）
+    "di-zang-jing.md": "T0412",          # 地藏菩萨本愿经
+    "wei-mo-jing.md": "T0475",           # 维摩诘所说经
+    "da-zhi-du-lun.md": "T1509",         # 大智度论
+    "cheng-wei-shi-lun.md": "T1585",     # 成唯识论
+    "qi-xin-lun.md": "T1666",            # 大乘起信论
+    "tan-jing-xing-you.md": "T2008",     # 六祖大师法宝坛经·行由品
+    "tan-jing-ji-yuan.md": "T2008",      # 六祖大师法宝坛经·机缘品
+    "lin-ji-lu.md": "T1985",             # 镇州临济慧照禅师语录
+    "chuan-xin-fa-yao.md": "T2012A",     # 黄檗山断际禅师传心法要
+    "wu-men-guan.md": "T2005",           # 无门关
+    "chuan-deng-lu.md": "T2076",         # 景德传灯录
+    "wu-deng-hui-yuan.md": "X1565",      # 五灯会元
+}
+
+
+def guide_sections(path: Path) -> tuple[str, str]:
+    """取出导读之标题与提要正文（标题层级下沉一级；与旧导入器同法）。"""
+    text = path.read_text(encoding="utf-8")
+    if text.startswith("---"):
+        end = text.index("\n---", 3)
+        text = text[end + 4:]
+    body = text.strip()
+    m = re.search(r"^##\s+.*(义理提要|内容提要|提要).*$", body, re.M)
+    if m:
+        body = body[m.end():]
+    else:
+        body = re.sub(r"^#\s+.*\n+", "", body, count=1)
+        body = re.sub(r"^>\s+.*\n+", "", body, count=1)
+    body = re.sub(r"^(#{2,6})\s", lambda mm: "#" + mm.group(1) + " ", body, flags=re.M)
+    return path.stem, body.strip()
+
+
+def append_guides(body: str, canon_id: str) -> tuple[str, str]:
+    """将映射于此档号之导读并入正文末尾，返回（新正文、导读题串）。"""
+    files = [f for f, cid in GUIDE_TO_CANON_ID.items() if cid == canon_id]
+    if not files:
+        return body, ""
+    parts: list[str] = []
+    titles: list[str] = []
+    for n, gfile in enumerate(files):
+        gpath = GUIDE_DIR / gfile
+        if not gpath.is_file():
+            print(f"警告：导读档缺失 {gpath}", file=sys.stderr)
+            continue
+        gtitle, gbody = guide_sections(gpath)
+        if not gbody:
+            continue
+        if n > 0:
+            # 同篇第二篇起，标题冠以分节题（「·」后之题；无则取档名）
+            label = gtitle.split("·")[-1].strip() or gfile
+            gbody = re.sub(r"^(#{3,4})\s", lambda mm: f"{mm.group(1)} {label} · ",
+                           gbody, flags=re.M)
+        parts.append(gbody)
+        titles.append(gtitle)
+    if not parts:
+        return body, ""
+    merged = body.rstrip() + "\n\n## 义理提要（本站导读）\n\n" + "\n\n".join(parts) + "\n"
+    return merged, "、".join(titles)
 
 
 def load_gaiji(path: Path) -> None:
@@ -514,6 +586,7 @@ def build_doc(
     lang_dir: Path,
     used_assets: set[str],
     i: int,
+    lang: str = "zh",
 ) -> tuple[dict, str, int, int]:
     """
     解析单篇 Markdown，并于 `lang_dir/<id>/` 下写出分块正文
@@ -531,13 +604,26 @@ def build_doc(
         meta, body = parse_md_source(raw)
 
     doc_id = md.stem.lower()
+
+    # 导读并入正文末尾（按档号映射；仅简体版 —— 繁体为底本原貌不掺导读）
+    guide_titles = ""
+    if lang == "zh":
+        body, guide_titles = append_guides(body, md.stem.upper())
+
     paragraphs = markdown_to_paragraphs(body)
     # 供检索的纯文本
     plain = " ".join(p["t"] for p in paragraphs)
     # 去掉标签后的可搜文本
     plain = re.sub(r"<[^>]+>", "", plain)
 
-    used_assets.update(collect_assets(body))
+    # 本篇所引资源（`used_assets` 为简繁两版共用之并集，另留本篇一份）
+    doc_assets = collect_assets(body)
+    used_assets.update(doc_assets)
+    # 正文配图（figures）之幅数：旧式语料之元数据或载 `image_count`，
+    # 新式（标题后引用块）无此字段，故自本篇正文回算之 ——
+    # 含图标识（ImageMark）依此数而显；生僻字字形图于渲染期注入，
+    # 非正文配图，不计入。
+    figure_count = sum(1 for a in doc_assets if a.startswith("figures/"))
 
     # 繁体题名（自 index.json；简体题名已自 markdown 标题得之）
     idx_meta = sutra_index.get(md.stem.upper(), {})
@@ -556,12 +642,12 @@ def build_doc(
         "volume": meta.get("volume", ""),
         "juanCount": to_int(meta.get("juan_count")),
         "textLength": to_int(meta.get("text_length")),
-        "imageCount": to_int(meta.get("image_count")),
+        "imageCount": to_int(meta.get("image_count")) or figure_count,
         "summary": meta.get("summary", ""),
         "tags": meta.get("tags", []) if isinstance(meta.get("tags"), list) else [],
         "order": to_int(meta.get("order"), i),
-        # 导读：Web 站 front matter 之 `guide` 字段（首页「精选导读」用之）
-        "guide": meta.get("guide", ""),
+        # 导读：并入正文者之题名（首页「精选导读」以此为标记）
+        "guide": guide_titles or meta.get("guide", ""),
     }
 
     # 正文分块：各块一档，读者按需取之（首块之元数据随篇首档）
@@ -898,7 +984,7 @@ def main() -> int:
     args = ap.parse_args()
 
     # 路径皆相对于仓库根解析，故脚本可自任意工作目录调用
-    root = Path(__file__).resolve().parents[2]
+    root = ROOT
     sutra_dir = _resolve(root, args.sutra)
     assets_dir = _resolve(root, args.assets)
     out_dir = _resolve(root, args.out)
@@ -958,7 +1044,7 @@ def main() -> int:
     used_assets: set[str] = set()
 
     for i, md in enumerate(md_files):
-        doc, plain, n_paras, n_chunks = build_doc(md, sutra_index, zh_dir, used_assets, i)
+        doc, plain, n_paras, n_chunks = build_doc(md, sutra_index, zh_dir, used_assets, i, "zh")
         entries.append(
             {
                 "id": doc["id"],
@@ -991,11 +1077,34 @@ def main() -> int:
         if (i + 1) % 500 == 0:
             print(f"  … {i + 1}/{len(md_files)}")
 
+    # ── 零正文护栏（简体）────────────────────────────────────
+    # 读者开篇一屏皆空者即坏档 —— 此类问题曾于 Web 站以体量上限
+    # 静默略过逾千篇大档（如 T0848），故于构建端设闸：
+    # 任一简体篇目无正文段落，即构建失败而列明篇目。
+    empty_zh = [e["id"] for e in entries if e["paragraphCount"] == 0]
+    if empty_zh:
+        print(
+            f"错误：{len(empty_zh)} 篇简体正文为空：{', '.join(empty_zh[:20])}"
+            + ("…" if len(empty_zh) > 20 else ""),
+            file=sys.stderr,
+        )
+        return 1
+
     # ── 繁体正文（与简体并置；不入索引、不入 manifest）──────────
+    empty_tw: list[str] = []
     for i, md in enumerate(tw_files):
-        build_doc(md, tw_index, tw_dir, used_assets, i)
+        doc, _plain, n_paras, _n_chunks = build_doc(md, tw_index, tw_dir, used_assets, i, "tw")
+        if n_paras == 0:
+            empty_tw.append(doc["id"])
         if (i + 1) % 500 == 0:
             print(f"  繁体 … {i + 1}/{len(tw_files)}")
+    if empty_tw:
+        print(
+            f"错误：{len(empty_tw)} 篇繁体正文为空：{', '.join(empty_tw[:20])}"
+            + ("…" if len(empty_tw) > 20 else ""),
+            file=sys.stderr,
+        )
+        return 1
 
     # ── 倒排索引落盘 ──────────────────────────────────────────
     if not args.no_index:
@@ -1016,15 +1125,27 @@ def main() -> int:
         # 正文插图 + 生僻字字形图
         wanted = set(used_assets)
         wanted |= {rel for rel in GAIJI.values() if (assets_dir / rel).is_file()}
+        missing_assets: list[str] = []
         for rel in sorted(wanted):
             src = assets_dir / rel
             if not src.is_file():
+                missing_assets.append(rel)
                 continue
             dst = dest_assets / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied += 1
         print(f"资源：{copied:,} / {len(wanted):,} 个已复制")
+        # 缺档即裂图 —— 语料源之引用经 `md verify` 校验方可达此，
+        # 仍缺者（资源根与 md 根不一致等）于构建端设闸。
+        if missing_assets:
+            print(
+                f"错误：{len(missing_assets)} 个正文所引资源缺档"
+                f"（正文将现裂图）：{', '.join(missing_assets[:20])}"
+                + ("…" if len(missing_assets) > 20 else ""),
+                file=sys.stderr,
+            )
+            return 1
     else:
         print("跳过资源复制（--no-assets）")
 
