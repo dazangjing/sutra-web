@@ -115,10 +115,45 @@ function shOk(cmd, args) {
   return spawnSync(cmd, args, { cwd: repoRoot, stdio: 'ignore' }).status === 0;
 }
 
+/**
+ * 带重试之 shOut —— GitHub API 偶发瞬断（EOF／超时），
+ * 轮询与上传等幂等调用不应因一次网络抖动而中断发布。
+ */
+async function shOutRetry(fn, attempts = 6, baseMs = 10_000) {
+  let lastErr;
+  for (let i = 1; i <= attempts; i += 1) {
+    try {
+      return fn();
+    } catch (e) {
+      lastErr = e;
+      if (i === attempts) break;
+      const waitMs = baseMs * i;
+      console.log(`  ⚠ API 暂不可达（${i}/${attempts}），${waitMs / 1000}s 后重试…`);
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+  throw lastErr;
+}
+async function shRetry(fn, attempts = 6, baseMs = 10_000) {
+  let lastErr;
+  for (let i = 1; i <= attempts; i += 1) {
+    try {
+      return fn();
+    } catch (e) {
+      lastErr = e;
+      if (i === attempts) break;
+      const waitMs = baseMs * i;
+      console.log(`  ⚠ API 暂不可达（${i}/${attempts}），${waitMs / 1000}s 后重试…`);
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+  throw lastErr;
+}
+
 if (!shOk('gh', ['auth', 'status'])) {
   fail('gh 未登录（或无 repo／workflow 权限）—— 先跑 `gh auth login`');
 }
-const ghRepo = shOut('gh', ['repo', 'view', '--json', 'nameWithOwner']);
+const ghRepo = await shOutRetry(() => shOut('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']));
 const branch = shOut('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
 
 console.log(`\n═══ 发布阅藏经 ${VERSION}（tag ${tag} · 仓库 ${ghRepo} · 分支 ${branch}）═══`);
@@ -210,7 +245,7 @@ if (!NO_PUSH) {
     ? shOut('git', ['rev-parse', `refs/remotes/origin/${branch}`])
     : null;
   if (remoteSha !== localSha) {
-    sh('git', ['push', 'origin', `HEAD:refs/heads/${branch}`]);
+    await shRetry(() => sh('git', ['push', 'origin', `HEAD:refs/heads/${branch}`]));
     console.log(`  已推送 ${branch}（${localSha.slice(0, 7)}）`);
   } else {
     console.log(`  ${branch} 已与远端一致（${localSha.slice(0, 7)}）`);
@@ -218,14 +253,17 @@ if (!NO_PUSH) {
 }
 
 {
-  const ls = spawnSync('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`], { cwd: repoRoot, encoding: 'utf8' });
-  if (ls.status !== 0) fail('查询远端 tag 失败');
-  const sha = ls.stdout.trim().split(/\s+/)[0];
+  const lsRemote = () => {
+    const ls = spawnSync('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`], { cwd: repoRoot, encoding: 'utf8' });
+    if (ls.status !== 0) throw new Error('查询远端 tag 失败（git ls-remote）');
+    return ls.stdout.trim().split(/\s+/)[0];
+  };
+  const sha = await shOutRetry(lsRemote, 8);
   const head = shOut('git', ['rev-parse', 'HEAD']);
   if (!sha) {
     if (NO_PUSH) fail(`tag ${tag} 不存在于远端（--no-push 下不能创建）`);
     sh('git', ['tag', tag, 'HEAD']);
-    sh('git', ['push', 'origin', tag]);
+    await shRetry(() => sh('git', ['push', 'origin', tag]));
     console.log(`  已创建并推送 tag ${tag} → ${head.slice(0, 7)}`);
   } else if (sha === head) {
     console.log(`  tag ${tag} 已指向 HEAD（${sha.slice(0, 7)}）`);
@@ -238,7 +276,7 @@ if (!NO_PUSH) {
     }
     console.log(`  ⚠ tag ${tag} 现指向 ${sha.slice(0, 7)}，将移动至 ${head.slice(0, 7)}（${isAncestor ? '原指向为 HEAD 之祖先' : '--force-tag 强制'}）`);
     sh('git', ['tag', '-f', tag, 'HEAD']);
-    sh('git', ['push', 'origin', '--force', `refs/tags/${tag}`]);
+    await shRetry(() => sh('git', ['push', 'origin', '--force', `refs/tags/${tag}`]));
   }
 }
 
@@ -252,25 +290,27 @@ if (!NO_CI) {
   ]);
   if (!/^\d+$/.test(wfId)) fail('找不到工作流 release-app.yml');
 
-  // 复用进行中者（如已有同分支之 dispatch），免得并行两次
+  // 复用进行中者（如已有同分支之 dispatch），免得并行两次。
+  // 注：REST 之 `workflow_id` 查询参数实测被忽略（CodeQL／Pages 等运行
+  // 亦混入返回），故于客户端按运行之 `workflow_id` 字段过滤。
   const findRun = (status) => {
-    const out = shOut('gh', ['api', `repos/${ghRepo}/actions/runs?per_page=10&workflow_id=${wfId}&status=${status}`]);
+    const out = shOut('gh', ['api', `repos/${ghRepo}/actions/runs?per_page=30&status=${status}`]);
     const runs = JSON.parse(out).workflow_runs ?? [];
-    return runs.find((r) => r.head_branch === branch) ?? null;
+    return runs.find((r) => Number(r.workflow_id) === Number(wfId) && r.head_branch === branch) ?? null;
   };
-  let run = findRun('in_progress') ?? findRun('queued');
+  let run = await shOutRetry(() => findRun('in_progress') ?? findRun('queued'));
   let runUrl;
   if (run) {
     runUrl = run.html_url;
     console.log(`  复用进行中之运行：${runUrl}`);
   } else {
-    sh('gh', ['workflow', 'run', 'release-app.yml', '--ref', branch,
-      '-f', `release_tag=${tag}`, '-f', 'build_macos=false']);
+    await shRetry(() => sh('gh', ['workflow', 'run', 'release-app.yml', '--ref', branch,
+      '-f', `release_tag=${tag}`, '-f', 'build_macos=false']));
     console.log(`  已 dispatch（release_tag=${tag}, build_macos=false），等待新运行…`);
     const t0 = Date.now();
     for (;;) {
       await new Promise((r) => setTimeout(r, 10_000));
-      run = findRun('in_progress') ?? findRun('queued') ?? findRun('completed');
+      run = await shOutRetry(() => findRun('in_progress') ?? findRun('queued') ?? findRun('completed'));
       if (run && run.created_at > new Date(t0 - 30_000).toISOString()) break;
       if (Date.now() - t0 > 120_000) fail('dispatch 后 2 分钟仍未见新运行 —— 请查仓库 Actions');
     }
@@ -281,8 +321,8 @@ if (!NO_CI) {
   const LIMIT_MS = 90 * 60_000;
   for (;;) {
     await new Promise((r) => setTimeout(r, 30_000));
-    const r = JSON.parse(shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}`]));
-    const jobs = JSON.parse(shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}/jobs?per_page=20`])).jobs ?? [];
+    const r = JSON.parse(await shOutRetry(() => shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}`])));
+    const jobs = JSON.parse(await shOutRetry(() => shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}/jobs?per_page=20`]))).jobs ?? [];
     const brief = jobs.map((j) => `${j.name.replace('Build ', '').replace(' installers', '')}:${j.status === 'in_progress' ? '…' : j.conclusion ?? j.status}`).join('  ');
     console.log(`  [${Math.round((Date.now() - t0) / 60_000)} min] ${brief}`);
     if (r.status === 'completed') {
@@ -300,27 +340,40 @@ console.log(`\n── 5/7 上传本地产物（${localAssets.length} 件）`);
 const notesFile = join(tmpdir(), `sutra-release-notes-${tag.replace(/[^a-zA-Z0-9]/g, '')}.md`);
 writeFileSync(notesFile, releaseNotes());
 const name = `阅藏经 ${tag}`;
-const relCheck = spawnSync('gh', ['release', 'view', tag, '--repo', ghRepo, '--json', 'id'], { encoding: 'utf8' });
-if (relCheck.status === 0) {
-  sh('gh', ['release', 'upload', tag, '--repo', ghRepo, '--clobber', ...localAssets]);
+const releaseExists = () => {
+  const res = spawnSync('gh', ['release', 'view', tag, '--repo', ghRepo, '--json', 'id'], { encoding: 'utf8' });
+  if (res.status === 0) return true;
+  // 区分「release 不存在」（确凿）与网络抖动（应重试）
+  const out = `${res.stderr || ''}\n${res.stdout || ''}`;
+  if (!/not found|404/i.test(out)) throw new Error(`查询 release 失败（疑似网络抖动）：${out.trim()}`);
+  return false;
+};
+if (await shOutRetry(releaseExists, 8)) {
+  await shRetry(() => sh('gh', ['release', 'upload', tag, '--repo', ghRepo, '--clobber', ...localAssets]));
 } else {
-  sh('gh', ['release', 'create', tag, '--repo', ghRepo, '--draft',
-    '--title', name, '--notes-file', notesFile, ...localAssets]);
+  await shRetry(() => sh('gh', ['release', 'create', tag, '--repo', ghRepo, '--draft',
+    '--title', name, '--notes-file', notesFile, ...localAssets]));
   console.log('  release 原不存在 —— 已创建草稿并上传');
 }
 
 // ── 6. 定稿（正式发布）────────────────────────────────────────────────
 
 console.log(`\n── 6/7 定稿 release（${name}，转正式发布）`);
-const relId = JSON.parse(shOut('gh', ['release', 'view', tag, '--repo', ghRepo, '--json', 'id'])).id;
-sh('gh', ['api', '--method', 'PATCH', `repos/${ghRepo}/releases/${relId}`,
+// REST 之 PATCH 须**数字 id**（`gh release view --json id` 返回者乃 node id，
+// 用之必 404）；列表端点含草稿，故自其中取之
+const relId = await shOutRetry(() => shOut('gh', [
+  'api', `repos/${ghRepo}/releases?per_page=100`,
+  '--jq', `.[] | select(.tag_name == "${tag}") | .id`,
+]));
+if (!/^\d+$/.test(relId)) fail(`找不到 release ${tag} 之数字 id`);
+await shRetry(() => sh('gh', ['api', '--method', 'PATCH', `repos/${ghRepo}/releases/${relId}`,
   '-F', 'draft=false', '-F', 'prerelease=false',
-  '-f', `name=${name}`, '-f', `body=${readFileSync(notesFile, 'utf8')}`]);
+  '-f', `name=${name}`, '-f', `body=${readFileSync(notesFile, 'utf8')}`]));
 
 // ── 7. 发布站（GitHub Pages）──────────────────────────────────────────
 
 console.log(`\n── 7/7 重新部署发布站（${SKIP_PAGES ? '跳过（--skip-pages）' : 'pages.yml'}）`);
-if (!SKIP_PAGES) sh('gh', ['workflow', 'run', 'pages.yml', '--ref', branch]);
+if (!SKIP_PAGES) await shRetry(() => sh('gh', ['workflow', 'run', 'pages.yml', '--ref', branch]));
 
 console.log(`\n═══ 发布完成 ═══`);
 console.log(`release：https://github.com/${ghRepo}/releases/tag/${tag}`);

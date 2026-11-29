@@ -193,12 +193,13 @@ jobs:
             fi
           done
           gh release upload "$TAG" "$ASSET_DIR"/* --repo "$GITHUB_REPOSITORY" --clobber
-          release="repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
-          assets="$(gh api "$release" --jq '[.assets[].name] | sort | join("\n")')"
+          # REST 之 `releases/tags/{tag}` 不返回**草稿** release（404），
+          # 故资产与数字 id 俱自 gh CLI 取之（其可见草稿）
+          assets="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | sort | join("\n")')"
           for f in "${expected[@]}"; do
             grep -Fxq "$f" <<<"$assets"
           done
-          release_id="$(gh api "$release" --jq .id)"
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
             -F draft=false -F prerelease=false \
             -f "name=阅藏经 $TAG" \
