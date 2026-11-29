@@ -84,6 +84,12 @@ jobs:
           path: ${{ runner.temp }}/release-assets/sutra-macos-*-jk-v*.dmg
           if-no-files-found: error
 
+      - name: Upload macOS installer to draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/release-assets/sutra-macos-*-jk-v*.dmg --repo "$GITHUB_REPOSITORY" --clobber
+
   windows:
     if: ${{ always() && (needs.macos.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.build_macos == false && needs.macos.result == 'skipped')) }}
     name: Build Windows installers
@@ -151,12 +157,6 @@ jobs:
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:
-      - name: Download macOS installer
-        uses: actions/download-artifact@v4
-        with:
-          name: sutra-macos-installer
-          path: ${{ runner.temp }}/release-assets
-
       - name: Download Windows installers
         uses: actions/download-artifact@v4
         with:
@@ -172,7 +172,6 @@ jobs:
         run: |
           set -euo pipefail
           for expected in \
-            "sutra-macos-x64-jk-v0.2.0.dmg" \
             "sutra-windows-x64-jk-v0.2.0.msi" \
             "sutra-windows-x64-jk-v0.2.0.exe"; do
             if [[ ! -s "$ASSET_DIR/$expected" ]]; then
