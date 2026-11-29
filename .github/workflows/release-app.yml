@@ -120,7 +120,7 @@ jobs:
         run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build Windows installers
-        run: pnpm exec tauri build --bundles msi,nsis
+        run: pnpm exec tauri build --bundles msi nsis
         working-directory: sutra-desktop
 
       - name: Rename installers by convention
