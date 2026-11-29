@@ -630,7 +630,7 @@ async function buildAndroid() {
   // 环境变数 `YUEZANG_STORE_PASS` 可覆写。
   const defaultJks = join(repoRoot, 'keys', 'yuezang_android.jks');
   const keystore = env.YUEZANG_KEYSTORE ?? (existsSync(defaultJks) ? defaultJks : undefined);
-  const storePass = env.YUEZANG_STORE_PASS ?? 'yuezang_123';
+  let storePass = env.YUEZANG_STORE_PASS ?? 'yuezang_123';
   if (keystore && existsSync(keystore) && !storePass) {
     console.warn('keystore 既在而 YUEZANG_STORE_PASS 未设 —— 请设之（见 keys/keygen.md）。');
   }
@@ -657,20 +657,30 @@ async function buildAndroid() {
   if (!signed) {
     console.warn('未找到 keystore（keys/yuezang_android.jks）—— 将出未签名之 APK，可后以 apksigner 补签。');
   } else if (storePass) {
-    const kt = spawnSync(
-      'keytool',
-      ['-list', '-keystore', keystore, '-storepass', storePass],
-      { stdio: 'pipe' },
-    );
-    if (kt.status === null) {
+    const probe = (pass) =>
+      spawnSync('keytool', ['-list', '-keystore', keystore, '-storepass', pass], {
+        stdio: 'pipe',
+      }).status;
+    if (probe(storePass) === null) {
       console.warn('未找到 keytool —— 跳过 keystore 密码之预验（gradle 将复验之）。');
-    } else if (kt.status !== 0) {
-      throw new Error(
-        `无法开启 keystore ${keystore} —— YUEZANG_STORE_PASS 未设或误（默认值见 keys/keygen.md）`,
-      );
-    } else {
-      console.log(`✓ keystore 可用：${basename(keystore)}`);
+    } else if (probe(storePass) !== 0) {
+      // keys/keygen.md 所载默认有二（`yuezang_123` 或 `yuezang`）——
+      // 环境变数未显设时，以另一者回退；皆不能开启即败
+      if (!env.YUEZANG_STORE_PASS) {
+        for (const alt of ['yuezang', 'yuezang_123']) {
+          if (alt === storePass || probe(alt) !== 0) continue;
+          console.warn(`默认密码未开启 keystore —— 候选 '${alt}' 成功（可设 YUEZANG_STORE_PASS 固定）`);
+          storePass = alt;
+          break;
+        }
+      }
+      if (probe(storePass) !== 0) {
+        throw new Error(
+          `无法开启 keystore ${keystore} —— YUEZANG_STORE_PASS 未设或误（默认值见 keys/keygen.md）`,
+        );
+      }
     }
+    console.log(`✓ keystore 可用：${basename(keystore)}`);
   }
   // 签名材料注 gradle 之环境（app/build.gradle 自环境变数读之）
   if (signed) {
