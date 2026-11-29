@@ -17,8 +17,7 @@ node sutra-release/build.mjs
 ```
 
 自仓库根 `dist/` 扫描符合命名规范
-（`sutra-{平台}-{架构}-jk-v{版本}.{后缀}`，见根 `AGENTS.md`）之安装包，
-产出：
+（`sutra-{平台}-{架构}-jk-v{版本}.{后缀}`，见根 `AGENTS.md`）之安装包，产出：
 
 - `release.json` —— 机器可读清单（体积与 SHA-256 实测，哈希结果缓存于
   `.sha256-cache.json`，按「文件名＋体积＋修改时间」判键，不重复哈希）；
@@ -38,11 +37,14 @@ python3 -m http.server 8080 --directory sutra-release
 
 或直接 `open sutra-release/index.html`。
 
-## 部署注意
+## GitHub Pages 部署
 
-`packages/` 为符号链接：本地以 `http.server`／直接打开皆可用；
-上传部署时须解引用（如 `rsync -L`）或改用对象存储之 URL
-（届时于 `release.json` 之 `path` 字段改写即可，页面只读该字段）。
+`.github/workflows/pages.yml` 于 `main` 更新、release 发布或手动触发时部署本站。
+工作流从最新已发布的 GitHub Release 读取安装包资产，以正式下载 URL、体积及
+SHA-256 生成 `release.json`；安装包不复制进 Pages，避免超出 Pages 体积限制。
+`CNAME` 保留自定义域名 `yuezangjing.com`。本地生成的 `release.json` 与
+`release.js` 仅供预览，不作为线上版本清单；Pages 工作流在上传站点前会由同一
+发布资产信息重生两者。
 
 ## 素材来源
 

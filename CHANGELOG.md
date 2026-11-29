@@ -25,12 +25,11 @@
   遂永不出现。今自正文回算 figures 幅数（实测 515 篇含图），
   两端语料包已重建。
 
-### 重大变化 —— 删除 Web 站，仓库改为两端一体
+### 重大变化 —— 仓库改为两端一体
 
-- **删除 `sutra-web`**（Astro 静态站）及其 GitHub Pages 工作流；
-  仓库现仅存桌面端（Tauri 2）与移动端（Capacitor 7），完全离线。
-  GitHub 仓库更名与 Pages 停用须于 GitHub 界面操作（仓库名 `sutra-web`
-  系 Web 站时代遗留）。
+- **删除旧 Astro 阅读站**；仓库现以桌面端（Tauri 2）与移动端（Capacitor 7）
+  为主，皆完全离线。另以 `sutra-release/` 保留轻量发布下载页，
+  GitHub Pages 从最新已发布 Release 动态生成安装包清单。
 - **23 篇手写导读**迁入公共层 `packages/sutra-shared/content/guide/`，
   于构建期按档号并入相应经典正文末尾（「义理提要（本站导读）」）——
   桌面端首页「精选导读」原先因语料无 `guide` 字段而**恒空**，自此修复。
