@@ -60,6 +60,7 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI: 'true'
         with:
           projectPath: sutra-desktop
           tagName: ${{ inputs.release_tag || github.ref_name }}
