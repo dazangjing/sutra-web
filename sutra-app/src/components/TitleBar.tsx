@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   onOpenNotes: () => void;
   /** 开启纠错通览 */
   onOpenErrata: () => void;
+  /** 「导出我的」（设置下拉菜单项；可为异步） */
+  onExportMy: () => void | Promise<void>;
   shelfCount: number;
   /** 已读之篇数 */
   readCount: number;
@@ -38,12 +41,66 @@ export default function TitleBar({
   onOpenHot,
   onOpenNotes,
   onOpenErrata,
+  onExportMy,
   shelfCount,
   readCount,
   notesCount,
   errataCount,
   inputRef,
 }: Props) {
+  // ── 设置（齿轮）下拉 ──────────────────────────────────────
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** 导出进行中禁用导出项（防重复触发） */
+  const [exporting, setExporting] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  /** 点外部或按 Escape 时收起 */
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const runExport = async () => {
+    if (exporting) return;
+    setMenuOpen(false);
+    setExporting(true);
+    try {
+      await onExportMy();
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  /** 设置菜单项（可扩展之列表；现仅「导出我的」一项） */
+  const menuItems: {
+    key: string;
+    label: string;
+    desc?: string;
+    disabled?: boolean;
+    onClick: () => void;
+  }[] = [
+    {
+      key: 'export-my',
+      label: '导出我的',
+      desc: '书架、已读、大家热度、批注、纠错，导出为一个文件',
+      disabled: exporting,
+      onClick: runExport,
+    },
+  ];
+
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="titlebar-brand">
@@ -154,6 +211,47 @@ export default function TitleBar({
           </span>
         </div>
       )}
+
+      {/* 设置（齿轮）+ 下拉菜单：贴按钮下缘、右对齐（菜单结构可扩展） */}
+      <div
+        ref={menuRef}
+        className="titlebar-settings"
+        data-tauri-drag-region="false"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="titlebar-btn"
+          onClick={() => setMenuOpen((v) => !v)}
+          title="设置"
+          aria-label="设置"
+          aria-expanded={menuOpen}
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+            <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </g>
+          </svg>
+        </button>
+        {menuOpen && (
+          <div className="titlebar-settings-menu" role="menu">
+            {menuItems.map((it) => (
+              <button
+                key={it.key}
+                type="button"
+                role="menuitem"
+                className="settings-menu-item"
+                disabled={it.disabled}
+                onClick={it.onClick}
+              >
+                <span className="settings-menu-label">{it.label}</span>
+                {it.desc && <span className="settings-menu-desc">{it.desc}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <button
         type="button"

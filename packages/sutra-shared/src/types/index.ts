@@ -162,10 +162,12 @@ export interface LastRead {
   at: number;
 }
 
-/** 本地状态（书架 / 进度 / 批注 / 纠错） */
+/** 本地状态（书架 / 进度 / 热度 / 批注 / 纠错） */
 export interface LocalState {
   shelf: Record<string, number>;
   progress: Record<string, number>;
+  /** 热度：篇目 id → 本机阅读次数（『大家热度』之本机记录，上报通道既通后并入汇总） */
+  hot?: Record<string, number>;
   annotations: Record<string, Annotation[]>;
   /** 纠错：篇目 id → 纠错列表 */
   errata?: Record<string, Errata[]>;

@@ -71,6 +71,13 @@ export default function App() {
   /** 当前所读之篇（正文分块装载，见下） */
   const currentId = route.kind === 'doc' ? route.id : null;
 
+  // ── 热度：开启某篇正文时，本机阅读次数 +1 ──────────────
+  // 依「当前篇目 id 变化」记之（fire-and-forget，不阻塞阅读）。
+  useEffect(() => {
+    if (!currentId) return;
+    api.bumpHot(currentId).catch(() => {});
+  }, [currentId]);
+
   // ── 检索 ────────────────────────────────────────────────────
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -235,7 +242,7 @@ export default function App() {
       void toggleFullscreen();
     },
     onBigger: () => setReaderSize((n) => Math.min(26, n + 1)),
-    onSmaller: () => setReaderSize((n) => Math.max(13, n - 1)),
+    onSmaller: () => setReaderSize((n) => Math.max(10, n - 1)),
   });
 
   // ── 书架操作 ────────────────────────────────────────────────
@@ -308,6 +315,19 @@ export default function App() {
   const removeErrata = useCallback(async (id: string, errataId: string) => {
     const next = await api.removeErrata(id, errataId);
     setLocal(next);
+  }, []);
+
+  /** 「导出我的」—— 另存为对话框 → 五类记录（书架 / 进度 / 热度 / 批注 / 纠错）
+   *  写为单一 JSON；用户取消（path 为空）则静默返回。 */
+  const onExportMy = useCallback(async () => {
+    const { save } = await import('@tauri-apps/plugin-dialog');
+    const path = await save({
+      defaultPath: '阅藏经-我的数据.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (!path) return;
+    const res = await api.exportMy(path);
+    alert(`已导出 ${res.docs} 条（${(res.bytes / 1024).toFixed(1)} KB）\n${res.path}`);
   }, []);
 
   // ── 当前篇目的相邻篇目 ────────────────────────────────────
@@ -459,6 +479,7 @@ export default function App() {
         readCount={readCount}
         notesCount={notesCount}
         errataCount={errataCount}
+        onExportMy={onExportMy}
         inputRef={searchInputRef}
       />
 

@@ -343,3 +343,14 @@
 {"timestamp": "2026-11-29T04:39:49+0800", "command": "md", "argv": ["verify"], "exit_code": 0, "result": "成功", "elapsed_seconds": 17.646, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-11-29T04:52:00+0800", "command": "md", "argv": ["build", "--all", "--no-t2s", "--force", "--outdir", "../sutra_md_tw/sutra_md"], "exit_code": 0, "result": "成功", "elapsed_seconds": 51.944, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-11-29T04:52:36+0800", "command": "md", "argv": ["verify"], "exit_code": 0, "result": "成功", "elapsed_seconds": 16.962, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-11-29T12:01:15+0800", "command": "md", "argv": ["verify"], "exit_code": 0, "result": "成功", "elapsed_seconds": 19.131, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T16:06:38+0800", "command": "release", "argv": ["--help"], "exit_code": 0, "result": "成功", "elapsed_seconds": 0.0, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T16:11:58+0800", "command": "release", "argv": ["0.2.0", "--no-build"], "exit_code": 1, "result": "失败", "elapsed_seconds": 8.322, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T16:32:39+0800", "command": "release", "argv": ["0.2.0", "--no-build"], "exit_code": 1, "result": "失败", "elapsed_seconds": 684.908, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T16:50:02+0800", "command": "release", "argv": ["0.2.0", "--no-build"], "exit_code": 1, "result": "失败", "elapsed_seconds": 720.714, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T17:03:46+0800", "command": "release", "argv": ["0.2.0", "--no-build"], "exit_code": 1, "result": "失败", "elapsed_seconds": 374.693, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T17:27:32+0800", "command": "release", "argv": ["0.2.0", "--no-build"], "exit_code": 1, "result": "失败", "elapsed_seconds": 1254.429, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T17:32:25+0800", "command": "release", "argv": ["0.2.0", "--no-build", "--no-ci"], "exit_code": 1, "result": "失败", "elapsed_seconds": 5.286, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T17:45:58+0800", "command": "release", "argv": ["0.2.0", "--no-build", "--no-ci"], "exit_code": 1, "result": "失败", "elapsed_seconds": 645.089, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-29T20:12:46+0800", "command": "release", "argv": ["0.2.0", "--no-build", "--no-ci"], "exit_code": 0, "result": "成功", "elapsed_seconds": 1957.572, "detail": "", "host": "jk.local", "python": "3.15.2"}
+{"timestamp": "2026-11-30T09:40:29+0800", "command": "md", "argv": ["verify"], "exit_code": 0, "result": "成功", "elapsed_seconds": 17.56, "detail": "", "host": "jk.local", "python": "3.12.7"}

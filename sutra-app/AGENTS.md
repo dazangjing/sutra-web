@@ -38,18 +38,29 @@
   两端产出之 `index.bin` 字节完全一致。
 - **导出**：移动端无桌面端之「另存为」对话框，故导出后经
   Capacitor Share 唤起系统分享面板，由用户存入文件或发送。
-- **导出 PDF**：阅读页「导出」钮（与桌面端并行维护）。iOS 之
-  WKWebView 有系统打印接口 —— 取全文渲染打印版（`Reader.tsx` 之
-  `print-sheet`，`@media print` 显之，篇末附共享层 `exportCopyright`
-  版权声明）后 `window.print()`，于打印预览中保存 PDF。
-  **安卓／鸿蒙 WebView 无打印接口**（`window.print` 为空操作），
-  故按 UA 判定（`Android|OpenHarmon|OHOS`）回落 Markdown 分享。
+- **导出 PDF**：阅读页「导出」钮（与桌面端并行维护）。**不引打印** ——
+  三端 WebView 同一流程：取全文（分块合并，语言随当前模式）渲染屏外
+  `print-sheet`（`app.css` 之屏外定位真实布局，A4 宽 794px @96dpi，
+  篇末附共享层 `exportCopyright` 版权声明，默认附），配图先经
+  fetch → blob → dataURL 改写并待加载毕（超时 3 秒放行），
+  `html2canvas` 整幅取样（2 倍）后按 A4 纵向切片（页高 1123px、
+  上下边距约 60px）满版写入 `jsPDF`。PDF 字节转 base64 经
+  `api.writePdf` 落应用缓存目录（Capacitor Filesystem `writeFile`
+  不传 `encoding` 即按 base64 解码写二进制；鸿蒙端经
+  `yzjOhos.writeFileBase64` 桥，ETS 侧经 `util.Base64Helper` 之
+  `decodeSync` 解码落盘），再经既有 `shareText` 唤起系统分享
+  （同书架／批注导出之模式；PDF 之 UTD 取 `OCTET_STREAM`）。
+  旧打印路径（`window.print` 与 UA 回落 Markdown 分享）已删，勿复。
 - **图标**与桌面端同一形制（圆相闭环），由共享层脚本一并生成。
 - **鸿蒙原生桥**（`window.yzjOhos`，`ohos/entry/src/main/ets/pages/Index.ets`
   之 `javaScriptProxy`）：鸿蒙壳非 Capacitor 应用，无 Preferences／Share 插件 ——
   本地状态（书架 / 进度 / 批注 / 纠错）落于 localStorage（`api.ts` 之
   `stateStorage()`：原生端 Preferences，余者 localStorage）；
-  导出之落盘与系统分享经 `yzjOhos.writeFile`（写应用缓存目录）与
+  导出之落盘与系统分享经 `yzjOhos.writeFile`（写应用缓存目录）、
+  `yzjOhos.writeFileBase64`（base64 二进制落盘，PDF 导出；
+ETS 侧经 `util.Base64Helper` 之 `decodeSync` 解码 —— ArkTS 之 Buffer 无
+Node 风格 `toArrayBuffer`，`util.createBase64Helper` 工厂亦不存在
+（本 SDK 为 API 9+ 形态，`new util.Base64Helper()`））与
   `yzjOhos.share`（ShareKit 之 `ShareController.show`，API 26 新形；
   无 `showSharePanel`）。桥缺失则回落 Capacitor／Web 路径。
 

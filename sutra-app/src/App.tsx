@@ -72,6 +72,13 @@ export default function App() {
   /** 当前所读之篇（正文分块装载，见下） */
   const currentId = route.kind === 'doc' ? route.id : null;
 
+  // ── 热度：开启某篇正文时，本机阅读次数 +1 ──────────────
+  // 依「当前篇目 id 变化」记之（fire-and-forget，不阻塞阅读）。
+  useEffect(() => {
+    if (!currentId) return;
+    api.bumpHot(currentId).catch(() => {});
+  }, [currentId]);
+
   // ── 检索 ────────────────────────────────────────────────────
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -216,7 +223,7 @@ export default function App() {
   useMenuEvents({
     onSearch: focusSearch,
     onBigger: () => setReaderSize((n) => Math.min(26, n + 1)),
-    onSmaller: () => setReaderSize((n) => Math.max(13, n - 1)),
+    onSmaller: () => setReaderSize((n) => Math.max(10, n - 1)),
   });
 
   // ── 书架操作 ────────────────────────────────────────────────
@@ -289,6 +296,13 @@ export default function App() {
   const removeErrata = useCallback(async (id: string, errataId: string) => {
     const next = await api.removeErrata(id, errataId);
     setLocal(next);
+  }, []);
+
+  /** 「导出我的」—— 五类记录写为单一 JSON 后，
+   *  唤起系统分享面板（移动端无「另存为」对话框）。 */
+  const onExportMy = useCallback(async () => {
+    const res = await api.exportMy();
+    await shareText(`阅藏经 · 导出我的（${res.docs} 条）`, res.path);
   }, []);
 
   // ── 当前篇目的相邻篇目 ────────────────────────────────────
@@ -440,6 +454,7 @@ export default function App() {
         readCount={readCount}
         notesCount={notesCount}
         errataCount={errataCount}
+        onExportMy={onExportMy}
         inputRef={searchInputRef}
       />
 

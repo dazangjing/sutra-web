@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Collection } from '../lib/collections';
 import type { DocMeta } from '../lib/types';
+import { DIVISION_GROUP } from '../lib/stats';
 import ImageMark from './ImageMark';
 
 interface Props {
@@ -17,11 +18,15 @@ const PAGE = 20;
 const GROUP_PAGE = 20;
 /** 滚动距底多少像素之内即自动续载 */
 const NEAR_BOTTOM = 400;
+/** 五大归类之键序（DIVISION_GROUP 之值域），定部类 tab 次序 */
+const GROUP_ORDER = ['经', '律', '论', '注疏与史料', '近代撰述与其他'];
 
 export default function DocList({ docs, onOpenDoc, title, subtitle, collection }: Props) {
   const [shown, setShown] = useState(PAGE);
   const [filter, setFilter] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  /** 部类页签（仅 tripitaka）：空串 = 全部 */
+  const [division, setDivision] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
   /** 续载闸门：滚动事件高频触发，一次渲染未落定前不重复累加 */
   const pendingMore = useRef(false);
@@ -35,6 +40,11 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
     pendingMore.current = false;
   }, [shown]);
 
+  /** docs / 集合变化时，部类页签复位为「全部」 */
+  useEffect(() => {
+    setDivision('');
+  }, [docs, collection]);
+
   /** 滚动至近底自动续载一批（动态分页） */
   const onScroll = () => {
     const el = scrollRef.current;
@@ -45,10 +55,48 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
     }
   };
 
+  const isTripitaka = collection?.slug === 'tripitaka';
+
+  /** 部类页签（仅 tripitaka）：依 docs 实际出现之部类动态生成。
+   * 次序＝五大归类组、组内按 DIVISION_GROUP 键序；未收录于该映射者
+   * 附于末尾、按 docs 首见顺序；无 division 之篇归「未分部类」，有之则出该签。 */
+  const divisionTabs = useMemo(() => {
+    if (!isTripitaka) return null;
+    const counts = new Map<string, number>();
+    for (const d of docs) {
+      const name = d.division || '未分部类';
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    if (counts.size === 0) return null;
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    for (const group of GROUP_ORDER) {
+      for (const [name, g] of Object.entries(DIVISION_GROUP)) {
+        if (g === group && counts.has(name)) {
+          seen.add(name);
+          ordered.push(name);
+        }
+      }
+    }
+    for (const name of counts.keys()) {
+      if (!seen.has(name)) {
+        seen.add(name);
+        ordered.push(name);
+      }
+    }
+    return ordered.map((name) => ({ name, count: counts.get(name)! }));
+  }, [docs, isTripitaka]);
+
+  /** 先依部类页签取子集，再施文本过滤（先 tab 后过滤） */
+  const divisionFiltered = useMemo(() => {
+    if (!division) return docs;
+    return docs.filter((d) => (d.division || '未分部类') === division);
+  }, [docs, division]);
+
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return docs;
-    return docs.filter(
+    if (!q) return divisionFiltered;
+    return divisionFiltered.filter(
       (d) =>
         d.title.toLowerCase().includes(q) ||
         d.titleTrad.toLowerCase().includes(q) ||
@@ -56,7 +104,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
         d.canon.toLowerCase().includes(q) ||
         d.division.toLowerCase().includes(q),
     );
-  }, [docs, filter]);
+  }, [divisionFiltered, filter]);
 
   /** 按集合之部类分组；无部类者返回 null（平铺陈列） */
   const groups = useMemo(() => {
@@ -79,6 +127,12 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
   }, [collection, filtered]);
 
   const visible = filtered.slice(0, shown);
+
+  /** 切换部类页签，动态分页复位为首屏 */
+  const selectDivision = (name: string) => {
+    setDivision(name);
+    setShown(PAGE);
+  };
 
   const renderCard = (d: DocMeta, i: number) => (
     <button
@@ -108,6 +162,33 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
       <div className="panel-head">
         <div className="panel-title">{title}</div>
         <div className="panel-sub">{subtitle}</div>
+        {divisionTabs && (
+          <div className="division-tabs" role="tablist" aria-label="部类">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={division === ''}
+              className={division === '' ? 'division-tab is-active' : 'division-tab'}
+              onClick={() => selectDivision('')}
+            >
+              全部
+              <span className="division-tab-count">{docs.length.toLocaleString('en-US')}</span>
+            </button>
+            {divisionTabs.map((t) => (
+              <button
+                key={t.name}
+                type="button"
+                role="tab"
+                aria-selected={division === t.name}
+                className={division === t.name ? 'division-tab is-active' : 'division-tab'}
+                onClick={() => selectDivision(t.name)}
+              >
+                {t.name}
+                <span className="division-tab-count">{t.count.toLocaleString('en-US')}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="search-box" style={{ marginTop: 11 }}>
           <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" style={{ color: 'var(--yzj-ink-3)', flexShrink: 0 }}>
             <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />

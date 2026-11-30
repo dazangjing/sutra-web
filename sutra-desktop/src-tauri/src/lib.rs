@@ -18,7 +18,7 @@ use corpus::{search, snippet, Corpus, DocMeta};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager, State};
 
-// ── 本地状态（书架 / 进度 / 批注）──────────────────────────────
+// ── 本地状态（书架 / 进度 / 热度 / 批注 / 纠错）────────────────
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +29,10 @@ pub struct LocalState {
     /// 阅读进度：篇目 id → 已读段落序号
     #[serde(default)]
     pub progress: HashMap<String, u32>,
+    /// 热度：篇目 id → 本机阅读次数
+    /// （『大家热度』之本机记录，上报通道既通后并入汇总）
+    #[serde(default)]
+    pub hot: HashMap<String, i64>,
     /// 批注：篇目 id → 批注列表
     #[serde(default)]
     pub annotations: HashMap<String, Vec<Annotation>>,
@@ -260,6 +264,19 @@ fn toggle_shelf(id: String, state: State<'_, AppState>) -> Result<LocalState, St
                 .unwrap_or(0);
             local.shelf.insert(id, now);
         }
+    }
+    state.save_local()?;
+    Ok(state.local.lock().unwrap().clone())
+}
+
+/// 热度 +1：读者开启某篇正文时，本机阅读次数加一。
+///
+/// 『大家热度』之本机记录，上报通道既通后并入汇总。
+#[tauri::command]
+fn bump_hot(id: String, state: State<'_, AppState>) -> Result<LocalState, String> {
+    {
+        let mut local = state.local.lock().unwrap();
+        *local.hot.entry(id).or_insert(0) += 1;
     }
     state.save_local()?;
     Ok(state.local.lock().unwrap().clone())
@@ -501,31 +518,87 @@ fn export_annotations(
     })
 }
 
-/// 导出 PDF（macOS 专用之路径）：唤起系统打印面板。
+/// 「导出我的」文件之顶层：单一 JSON，按功能类别区分。
 ///
-/// macOS 之 WKWebView 无 `window.print()`（浏览器 API 于其上为空操作），
-/// 故须经 Tauri 之 `Webview::print()` —— 其下为
-/// `WKWebView.printOperationWithPrintInfo:`（macOS 11+），
-/// 以打印媒体渲染当前之网页内容并弹出系统打印面板，
-/// 用户于其中择「存储为 PDF」。面板为模态 —— 用户关闭之前不返回，
-/// 故前端须 `await` 本命令毕后方恢复界面（打印版方可撤除）。
+/// 即整个 `LocalState`（书架 / 进度 / 热度 / 批注 / 纠错 / 最后所读）
+/// 加头信息（`app`、`exportedAt`），一次写毕。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MyExport {
+    app: String,
+    exported_at: String,
+    shelf: HashMap<String, i64>,
+    progress: HashMap<String, u32>,
+    hot: HashMap<String, i64>,
+    annotations: HashMap<String, Vec<Annotation>>,
+    errata: HashMap<String, Vec<Errata>>,
+    last_read: Option<LastRead>,
+}
+
+/// Unix 秒 → ISO 8601（UTC，如 `2026-11-29T14:22:33Z`）。
 ///
-/// Windows / Linux 之 WebView 原生有 `window.print()`，
-/// 本命令于其上为空操作（前端自择平台）。
+/// 不引日期库，径以 civil-from-days 算法格式之（Howard Hinnant 之法）。
+fn iso_utc(secs: i64) -> String {
+    let days = secs.div_euclid(86400);
+    let rem = secs.rem_euclid(86400);
+    let (h, m, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
+    let yy = if mo <= 2 { y + 1 } else { y };
+    format!("{yy:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
+}
+
+/// Unix 秒（失败归零，不影响导出）。
+fn unix_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// 「导出我的」：五类本地记录（书架 / 进度 / 热度 / 批注 / 纠错）
+/// 连同最后所读，以单一 JSON 文件写入 `path`（顶层按功能类别区分）。
 #[tauri::command]
-fn print_webview(window: tauri::Window) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    {
-        let Some(webview) = window.webviews().into_iter().next() else {
-            return Err("未找到 webview".into());
-        };
-        return webview.print().map_err(|e| format!("唤起打印面板失败：{e}"));
-    }
-    #[allow(unreachable_code)]
-    {
-        let _ = window;
-        Ok(())
-    }
+fn export_my(path: String, state: State<'_, AppState>) -> Result<ExportResult, String> {
+    let local = state.local.lock().unwrap();
+    let ann_count: usize = local.annotations.values().map(Vec::len).sum();
+    let err_count: usize = local.errata.values().map(Vec::len).sum();
+    let payload = MyExport {
+        app: "阅藏经".into(),
+        exported_at: iso_utc(unix_secs()),
+        shelf: local.shelf.clone(),
+        progress: local.progress.clone(),
+        hot: local.hot.clone(),
+        annotations: local.annotations.clone(),
+        errata: local.errata.clone(),
+        last_read: local.last_read.clone(),
+    };
+    let out = serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?;
+    let bytes = out.len();
+    fs::write(&path, out).map_err(|e| format!("写入失败：{e}"))?;
+    Ok(ExportResult {
+        path,
+        bytes,
+        // 五类条目总数（last_read 为单一锚点，不计入）
+        docs: local.shelf.len() + local.progress.len() + local.hot.len() + ann_count + err_count,
+    })
+}
+
+/// 将 PDF 字节写入指定路径。
+///
+/// 导出 PDF 之落盘端：前端经 html2canvas + jsPDF 即时生成 PDF
+/// （不唤起系统打印面板），于「另存为」对话框选定路径后，
+/// 将字节交本命令写入 —— 与 `export_markdown` 诸命令同例。
+#[tauri::command]
+fn write_pdf(path: String, data: Vec<u8>) -> Result<(), String> {
+    fs::write(&path, data).map_err(|e| format!("写入失败：{e}"))
 }
 
 fn strip_tags(html: &str) -> String {
@@ -608,6 +681,7 @@ pub fn run() {
             get_local,
             set_local,
             toggle_shelf,
+            bump_hot,
             set_progress,
             add_annotation,
             remove_annotation,
@@ -616,7 +690,8 @@ pub fn run() {
             export_markdown,
             export_text,
             export_annotations,
-            print_webview,
+            export_my,
+            write_pdf,
         ])
         .on_menu_event(|app, event| on_menu_event(app, event))
         .setup(|app| {
@@ -666,6 +741,20 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ISO 时间戳格式（Unix 秒 → `YYYY-MM-DDTHH:MM:SSZ`）。
+    #[test]
+    fn test_iso_utc_known_values() {
+        // 历元
+        assert_eq!(iso_utc(0), "1970-01-01T00:00:00Z");
+        // 跨日进位
+        assert_eq!(iso_utc(86399), "1970-01-01T23:59:59Z");
+        assert_eq!(iso_utc(86400), "1970-01-02T00:00:00Z");
+        // 闰年 2 月（2024-02-29T00:00:00Z）
+        assert_eq!(iso_utc(1_709_164_800), "2024-02-29T00:00:00Z");
+        // 平年止于 2 月 28 日（2023-03-01T00:00:00Z）
+        assert_eq!(iso_utc(1_677_628_800), "2023-03-01T00:00:00Z");
+    }
 
     /// 进度**只增不减** —— 向上翻阅不得令进度后退。
     #[test]
