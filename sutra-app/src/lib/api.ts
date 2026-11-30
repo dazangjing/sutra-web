@@ -54,6 +54,8 @@ declare global {
     yzjOhos?: {
       /** 导出之文本写入应用缓存目录，回其文件绝对路径（失败回空串） */
       writeFile?: (name: string, content: string) => string;
+      /** base64 二进制写入应用缓存目录（PDF 导出），回其文件绝对路径（失败回空串） */
+      writeFileBase64?: (name: string, base64: string) => string;
       /** 唤起系统分享面板（uri 可为 file:// 或绝对路径） */
       share?: (title: string, uri: string) => void;
     };
@@ -63,7 +65,7 @@ declare global {
 // ── 本地状态 ─────────────────────────────────────────────────────
 
 function emptyState(): LocalState {
-  return { shelf: {}, progress: {}, annotations: {}, errata: {}, lastRead: null };
+  return { shelf: {}, progress: {}, hot: {}, annotations: {}, errata: {}, lastRead: null };
 }
 
 let stateCache: LocalState | null = null;
@@ -283,6 +285,14 @@ export async function toggleShelf(id: string): Promise<LocalState> {
  * **只增不减** —— 读者向上翻阅时，所记进度仍守其最高处，
  * 免得回翻几页便前功尽弃。
  */
+/** 热度 +1：读者开启某篇正文时，本机阅读次数加一（fire-and-forget，不阻塞阅读）。 */
+export async function bumpHot(id: string): Promise<LocalState> {
+  const local = { ...(await getLocal()) };
+  local.hot = { ...(local.hot ?? {}), [id]: (local.hot?.[id] ?? 0) + 1 };
+  await saveLocal(local);
+  return local;
+}
+
 export async function setProgress(id: string, paragraph: number): Promise<void> {
   const local = { ...(await getLocal()) };
   const prev = local.progress[id] ?? 0;
@@ -445,6 +455,79 @@ export async function exportAnnotations(_path: string): Promise<ExportResult> {
   return { path, bytes: out.length, docs: count };
 }
 
+/**
+ * 将 base64 二进制写入应用缓存目录，回其路径（或 URI）。
+ *
+ * PDF 导出之用：jsPDF 输出为二进制，Capacitor 7 Filesystem 之
+ * `writeFile` 于**不传 `encoding` 时即以 base64 解码写入**（类型定义：
+ * “If not provided, data is written as base64 encoded”），故 base64
+ * 径传。鸿蒙端经 `yzjOhos.writeFileBase64` 桥（ETS 侧 base64 解码
+ * 落盘）；Web 环境触发下载。
+ */
+export async function writePdf(name: string, base64: string): Promise<string> {
+  if (window.yzjOhos?.writeFileBase64) {
+    const p = window.yzjOhos.writeFileBase64(name, base64);
+    return p || name;
+  }
+  if (isNative()) {
+    const res = await Filesystem.writeFile({
+      path: name,
+      data: base64,
+      directory: Directory.Cache,
+      // 不传 encoding：原生端按 base64 解码写二进制（默认行为）
+    });
+    return res.uri;
+  }
+  // Web：触发下载
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+  return name;
+}
+
+/**
+ * 「导出我的」：五类本地记录（书架 / 进度 / 热度 / 批注 / 纠错）
+ * 连同最后所读，组为单一 JSON（顶层按功能类别区分，与桌面端
+ * `export_my` 同构），经 `writeFile` 落盘（应用缓存目录；
+ * 鸿蒙端经 `yzjOhos.writeFile` 桥），回其路径供系统分享。
+ */
+export async function exportMy(): Promise<ExportResult> {
+  const local = await getLocal();
+  const annCount = Object.values(local.annotations).reduce((n, l) => n + l.length, 0);
+  const errCount = Object.values(local.errata ?? {}).reduce((n, l) => n + l.length, 0);
+  const payload = {
+    app: '阅藏经',
+    exportedAt: new Date().toISOString(),
+    shelf: local.shelf,
+    progress: local.progress,
+    hot: local.hot ?? {},
+    annotations: local.annotations,
+    errata: local.errata ?? {},
+    lastRead: local.lastRead ?? null,
+  };
+  const out = JSON.stringify(payload, null, 2);
+  const name = `阅藏经-我的数据-${new Date().toISOString().slice(0, 10)}.json`;
+  const path = await writeFile(name, out);
+  // docs 为五类条目总数（lastRead 为单一锚点，不计入）
+  return {
+    path,
+    bytes: out.length,
+    docs:
+      Object.keys(local.shelf).length +
+      Object.keys(local.progress).length +
+      Object.keys(local.hot ?? {}).length +
+      annCount +
+      errCount,
+  };
+}
+
 // ── 统一出口（与桌面端 `api` 同形）────────────────────────────────
 
 export const api = {
@@ -458,6 +541,7 @@ export const api = {
   getLocal,
   setLocal,
   toggleShelf,
+  bumpHot,
   setProgress,
   addAnnotation,
   removeAnnotation,
@@ -466,6 +550,9 @@ export const api = {
   exportMarkdown,
   exportText,
   exportAnnotations,
+  exportMy,
+  /** PDF 导出落盘（base64 二进制写应用缓存目录，回其路径） */
+  writePdf,
 };
 
 export type { Paragraph, SearchHit };

@@ -10,11 +10,22 @@
 /* 公共设计令牌（墨夜 ↔ 素白双轨）—— 自 sutra-shared 引入。 */
 @import 'sutra-shared/styles/tokens.css';
 
+/* 无 data-theme 属性时（主题初始化前之一帧）之默认值：取墨夜。
+ * 仅补平台特有变量（--yzj-surface / --yzj-titlebar / --yzj-reader），
+ * 勿覆 --yzj-ink 等 —— :root 与 [data-theme='paper'] 同特异性（0,1,0），
+ * 且本块在源码上位于共享层之 paper 块之后，覆之即污染素白主题
+ * （浅灰白文字落白底，不可读）。余下变量此帧回落共享层 :root 之墨夜值。 */
 :root {
   /* 内容栏目：较整体底色略浅 */
   --yzj-surface: #333940;
   --yzj-titlebar: #24282d;
-  /* 移动端墨色较共享层略提亮，以适应原生窗口对比 */
+  --yzj-reader: #333940;
+}
+
+/* 墨夜：移动端墨色较共享层略提亮，以适应原生窗口对比 */
+[data-theme='ink'] {
+  --yzj-surface: #333940;
+  --yzj-titlebar: #24282d;
   --yzj-ink: #e6ece9;
   --yzj-ink-2: #b3bfbc;
   --yzj-panel: rgb(255 255 255 / 0.05);
@@ -24,6 +35,7 @@
   --yzj-reader: #333940;
 }
 
+/* 素白：仅补平台特有变量，--yzj-ink #16202b 等自共享层 paper 值取 */
 [data-theme='paper'] {
   /* 内容栏目：较整体底色略浅 */
   --yzj-surface: #ffffff;

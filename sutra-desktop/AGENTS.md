@@ -135,13 +135,20 @@
   （`<img class="gaiji">`）。对照表由 `sutra-desktop/scripts/build-gaiji.py`
   扫 XML 档头与语料源实际用字取交集生成；**字形图缺档者不收**
   （宁显原码位，勿出裂图）。语料源用字一变即须重跑之。
-- **导出 PDF**：阅读页工具条「导出」钮（全屏钮之后）。**不引 PDF 库** ——
-  取全文（`api.getDoc`，导出路径专用）渲染打印版（`Reader.tsx` 之
-  `print-sheet`，屏幕恒隐、`@media print` 显之，篇末附共享层
-  `config/info.ts` 之 `exportCopyright` 版权声明），唤起系统打印面板
-  由用户保存为 PDF（繁简字、配图、版式保真最全，零依赖）。
-  语言随当前模式（繁体模式取繁体，余取简体）；打印前待配图加载毕
-  （超时 3 秒放行）。移动端 `sutra-app` 之 `Reader.tsx` 与此并行维护。
+- **导出 PDF**：阅读页工具条「导出」钮（全屏钮之后）。**不引打印** ——
+  客户端即时生成 PDF 文件：取全文（`api.getDoc`，导出路径专用）渲染
+  屏外 `print-sheet`（`app.css` 之屏外定位真实布局，A4 宽 794px @96dpi，
+  版式即屏上基础样式，篇末附共享层 `config/info.ts` 之
+  `exportCopyright` 版权声明，默认附），配图先经 fetch → blob → dataURL
+  改写（`asset://` 跨源会污染画布）并待加载毕（超时 3 秒放行），
+  `html2canvas` 整幅取样（2 倍）后按 A4 纵向切片（页高 1123px、
+  上下边距约 60px）满版写入 `jsPDF`。经
+  `@tauri-apps/plugin-dialog` 之 `save()` 另存（默认名
+  `阅藏经-<题名>.pdf`，用户取消静默返回），字节交主进程
+  `write_pdf` 命令（`fs::write`）落盘；完成 `alert` 页数/字节/路径。
+  语言随当前模式（繁体模式取繁体，余取简体）。
+  旧打印路径（`window.print` 与 `print_webview` 命令）已删，勿复。
+  移动端 `sutra-app` 之 `Reader.tsx` 与此并行维护。
 - **续读**：应用启动**默认打开首页**（不自动续读）；
   阅读进度记于 `library.json`，并另记 `lastRead`，
   续读经侧栏「已读」入口（`ReadPanel` 列全部有进度之篇）

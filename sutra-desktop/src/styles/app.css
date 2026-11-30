@@ -83,6 +83,61 @@
   color: var(--yzj-jade);
 }
 
+/* ── 设置（齿轮）与下拉菜单 ─────────────────────────────────── */
+/* 包裹按钮与面板；面板贴按钮下缘、右对齐 */
+.titlebar-settings {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.titlebar-settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 100;
+  min-width: 232px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--yzj-surface);
+  border: 1px solid var(--yzj-line-2);
+  /* 阴影轻：以墨色之淡混成（双主题皆可读，不硬编码颜色） */
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--yzj-ink) 22%, transparent);
+  animation: fade-in 0.16s var(--yzj-ease);
+}
+
+.settings-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  text-align: left;
+  transition: background 0.15s var(--yzj-ease);
+}
+
+.settings-menu-item:hover:not(:disabled) {
+  background: var(--yzj-panel-2);
+}
+
+.settings-menu-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.settings-menu-label {
+  font-size: 13px;
+  color: var(--yzj-ink);
+}
+
+.settings-menu-desc {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--yzj-ink-2);
+}
+
 /* ── 主体两栏 ───────────────────────────────────────────────── */
 .app-body {
   display: grid;
@@ -394,6 +449,53 @@
   font-family: 'SF Mono', Menlo, monospace;
   font-size: 11px;
   color: var(--yzj-ink-3);
+}
+
+/* 部类页签（仅 tripitaka）：横滚胶囊页签，与 .chip 视觉一致 */
+.division-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 11px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.division-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.division-tab {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--yzj-line);
+  background: var(--yzj-panel);
+  font-size: 12.5px;
+  color: var(--yzj-ink-2);
+  white-space: nowrap;
+  transition: all 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.division-tab:hover {
+  color: var(--yzj-ink);
+  border-color: var(--yzj-line-2);
+}
+
+/* 选中态与 .chip.is-active 同系：jade 底；字色取 --yzj-bg
+ * （墨夜为深墨色、素白为纯白，与 jade 底双主题对比均 ≥4.5:1） */
+.division-tab.is-active {
+  background: var(--yzj-jade);
+  border-color: transparent;
+  color: var(--yzj-bg);
+  font-weight: 600;
+}
+
+.division-tab-count {
+  font-size: 10.5px;
+  font-weight: 400;
 }
 
 /* 篇目卡片 */
@@ -759,8 +861,9 @@
   font-weight: 500;
 }
 
-/* 工具条 */
+/* 工具条（position: relative —— 正文内搜索面板以其为定位基准） */
 .reader-toolbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -832,6 +935,78 @@
 
 .tool-spacer {
   flex: 1;
+}
+
+/* 正文内搜索面板：贴工具条下缘、靠右，z-index 高于正文与吸顶标题 */
+.doc-search {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 272px;
+  padding: 9px;
+  border-radius: 9px;
+  border: 1px solid var(--yzj-line);
+  background: var(--yzj-bg);
+  box-shadow: 0 22px 50px -30px rgb(0 0 0 / 0.95);
+}
+
+.doc-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doc-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--yzj-line-2);
+  background: var(--yzj-panel);
+  color: var(--yzj-ink);
+  font-size: 12.5px;
+}
+
+.doc-search-input::placeholder {
+  color: var(--yzj-ink-3);
+}
+
+.doc-search-input:focus {
+  border-color: var(--yzj-jade);
+}
+
+.doc-search-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  color: var(--yzj-ink-3);
+  transition: all 0.16s;
+}
+
+.doc-search-close:hover {
+  background: var(--yzj-panel-2);
+  color: var(--yzj-cinnabar);
+}
+
+/* 命中计数（等宽小字，如 3/42） */
+.doc-search-count {
+  flex: 1;
+  font-size: 11px;
+  color: var(--yzj-ink-3);
+}
+
+.doc-search-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
 }
 
 /* 篇目下拉 */
@@ -997,6 +1172,21 @@
   text-decoration-color: var(--yzj-gold);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
+}
+
+/* 正文内搜索高亮：金色系淡底，与正文既有 `.prose-zen mark` 同族而类名独立
+   （搜索以 `search-hit` 独立类名施于 DOM，不互相染指） */
+.prose-zen mark.search-hit {
+  background: color-mix(in srgb, var(--yzj-gold) 22%, transparent);
+  color: var(--yzj-ink);
+  border-radius: 2px;
+  padding: 0 0.08em;
+}
+
+/* 当前所处命中：朱砂系深底白字（双主题对比皆 ≥ 4.5:1） */
+.prose-zen mark.search-hit.is-active {
+  background: color-mix(in srgb, var(--yzj-cinnabar) 75%, #000);
+  color: #fff;
 }
 
 /* 繁简对照：正文区等分为两列（简体左、繁体右），随页面同滚 */
@@ -2823,11 +3013,92 @@
   }
 }
 
-/* ── 导出（PDF 打印版）──────────────────────────────────────────
-   屏幕恒隐；@media print 时只显此版 —— 取全文渲染，
-   篇末附版权声明。系统打印面板中择「保存为 PDF」得 PDF。 */
+/* ── 导出（PDF 渲染源）──────────────────────────────────────────
+   导出时取全文渲染屏外 print-sheet，由 html2canvas + jsPDF 即时
+   生成 PDF 文件（不唤起系统打印面板）。sheet 屏外定位但真实布局
+   （A4 宽 @96dpi ≈ 794px），下列版式为屏上生效之基础样式；
+   篇末附共享层 exportCopyright 版权声明。
+   @media print 残留规则无害，留之。 */
 .print-sheet {
-  display: none;
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 794px;
+  background: #fff;
+  color: #16202b;
+  font-size: 14px;
+  line-height: 2;
+}
+
+.print-title {
+  font-family: 'Songti SC', 'STSong', serif;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: center;
+  margin: 0 0 14px;
+}
+
+.print-byline {
+  text-align: center;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.print-dynasty {
+  color: #5b6b78;
+  font-size: 12px;
+}
+
+.print-meta {
+  text-align: center;
+  font-size: 12px;
+  color: #5b6b78;
+  margin-bottom: 28px;
+}
+
+.print-body .reader-para {
+  color: inherit;
+  margin: 0 0 0.9em;
+}
+
+.print-body h2 {
+  font-family: 'Songti SC', 'STSong', serif;
+  font-size: 20px;
+  font-weight: 600;
+  margin: 1.6em 0 0.8em;
+}
+
+.print-body h3,
+.print-body h4,
+.print-body h5 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 1.3em 0 0.6em;
+}
+
+.print-body blockquote {
+  color: #41505c;
+}
+
+.print-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.print-copyright {
+  margin-top: 36px;
+  padding-top: 14px;
+  border-top: 1px solid #d8dee4;
+  font-size: 12px;
+  line-height: 1.9;
+  color: #41505c;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.print-copyright p {
+  margin: 0 0 6px;
 }
 
 @media print {
@@ -2856,83 +3127,5 @@
     min-height: 0 !important;
     overflow: visible !important;
     background: #fff !important;
-  }
-
-  .print-sheet {
-    display: block;
-    color: #16202b;
-    font-size: 14px;
-    line-height: 2;
-  }
-
-  .print-title {
-    font-family: 'Songti SC', 'STSong', serif;
-    font-size: 26px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-align: center;
-    margin: 0 0 14px;
-  }
-
-  .print-byline {
-    text-align: center;
-    font-size: 14px;
-    margin-bottom: 6px;
-  }
-
-  .print-dynasty {
-    color: #5b6b78;
-    font-size: 12px;
-  }
-
-  .print-meta {
-    text-align: center;
-    font-size: 12px;
-    color: #5b6b78;
-    margin-bottom: 28px;
-  }
-
-  .print-body .reader-para {
-    color: inherit;
-    margin: 0 0 0.9em;
-  }
-
-  .print-body h2 {
-    font-family: 'Songti SC', 'STSong', serif;
-    font-size: 20px;
-    font-weight: 600;
-    margin: 1.6em 0 0.8em;
-  }
-
-  .print-body h3,
-  .print-body h4,
-  .print-body h5 {
-    font-size: 16px;
-    font-weight: 600;
-    margin: 1.3em 0 0.6em;
-  }
-
-  .print-body blockquote {
-    color: #41505c;
-  }
-
-  .print-body img {
-    max-width: 100%;
-    height: auto;
-  }
-
-  .print-copyright {
-    margin-top: 36px;
-    padding-top: 14px;
-    border-top: 1px solid #d8dee4;
-    font-size: 12px;
-    line-height: 1.9;
-    color: #41505c;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  .print-copyright p {
-    margin: 0 0 6px;
   }
 }

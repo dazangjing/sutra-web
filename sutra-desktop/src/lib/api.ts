@@ -32,6 +32,8 @@ export const api = {
   getLocal: () => invoke<LocalState>('get_local'),
   setLocal: (local: LocalState) => invoke<void>('set_local', { local }),
   toggleShelf: (id: string) => invoke<LocalState>('toggle_shelf', { id }),
+  /** 热度 +1（读者开启某篇正文时调用，fire-and-forget） */
+  bumpHot: (id: string) => invoke<LocalState>('bump_hot', { id }),
   setProgress: (id: string, paragraph: number) =>
     invoke<void>('set_progress', { id, paragraph }),
   addAnnotation: (id: string, annotation: unknown) =>
@@ -49,4 +51,9 @@ export const api = {
     invoke<ExportResult>('export_text', { ids, path }),
   exportAnnotations: (path: string) =>
     invoke<ExportResult>('export_annotations', { path }),
+  /** 「导出我的」：五类本地记录（书架 / 进度 / 热度 / 批注 / 纠错）写为单一 JSON */
+  exportMy: (path: string) => invoke<ExportResult>('export_my', { path }),
+  /** 将 PDF 字节写入指定路径（前端经 html2canvas + jsPDF 生成，主进程落盘） */
+  writePdf: (path: string, data: Uint8Array) =>
+    invoke<void>('write_pdf', { path, data }),
 };

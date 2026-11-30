@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { save } from '@tauri-apps/plugin-dialog';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { exportCopyright } from 'sutra-shared/config/info';
+import type { SutraLang } from 'sutra-shared/config/sutra';
 import type { Collection } from '../lib/collections';
 import { api } from '../lib/api';
 import { useChunkedDoc } from '../lib/chunked-doc';
@@ -10,9 +13,6 @@ import { toggleFullscreen } from '../hooks/useMenuEvents';
 
 /** 正文语言模式：`zh` 简体 / `tw` 繁体 / `side` 繁简对照（两列并排） */
 type DocMode = 'zh' | 'tw' | 'side';
-
-/** 是否 macOS（WKWebView 无 `window.print()`，导出 PDF 须走原生面板） */
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 interface Props {
   doc: Doc | null;
@@ -68,6 +68,12 @@ interface Selection {
   paragraph: number;
   x: number;
   y: number;
+}
+
+/** 正文内搜索之命中：`para` 为全文段落序号（与分块装载之 `data-para` 同一序列），`nth` 为段内第几次出现 */
+interface SearchHit {
+  para: number;
+  nth: number;
 }
 
 /** 浮层之态：划线／纠错／批注（null 则未择，浮层仅列三钮） */
@@ -158,66 +164,347 @@ export default function Reader({
     setMode(next === 'side' && mode === 'side' ? 'zh' : next);
   }, [mode]);
 
+  // ── 正文内搜索（工具条放大镜钮，面板贴工具条下缘弹出）──────────
+  /** 搜索面板之开合 */
+  const [searchOpen, setSearchOpen] = useState(false);
+  /** 输入文字（即时；约 300 ms 静默方触发检索） */
+  const [searchText, setSearchText] = useState('');
+  /** 已产出结果之查询（命中列表与之相应，免输入途中以新文裹旧果） */
+  const [searchQuery, setSearchQuery] = useState('');
+  /** 命中列表所系之篇目 id（免旧果误施于新篇之 DOM） */
+  const [searchDocId, setSearchDocId] = useState<string | null>(null);
+  /** 命中列表：依段落序、段内出现序排列 */
+  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
+  /** 当前所处命中之索引（于 `searchHits` 中，环形循环） */
+  const [searchIdx, setSearchIdx] = useState(0);
+  /** 等待未载之目标段落载入中（面板显「载入中」） */
+  const [searchBusy, setSearchBusy] = useState(false);
+
+  /** 全文缓存（键为篇目 id＋语言）—— 正文内搜索数据源（覆盖未载块），与阅读分块装载同源 */
+  const fullTextCache = useRef<Map<string, Paragraph[]>>(new Map());
+  /** 在途之全文取文（去重，防防抖每次输入重复取文） */
+  const fullTextInflight = useRef<Map<string, Promise<Paragraph[]>>>(new Map());
+  /** 检索代数（换篇／关面板／换查询时递增，作废旧在途之结果） */
+  const searchToken = useRef(0);
+  /** pendingJump：正续载之目标段落（带 400 次续载安全上限） */
+  const searchJump = useRef<{ para: number; tries: number } | null>(null);
+
+  /** 正文内搜索之语言：同取主栏（繁体模式取繁体，余取简体） */
+  const searchLang: SutraLang = mode === 'tw' ? 'tw' : 'zh';
+  /** 上一 effect 运行时所系之语言（换栏即作废旧命中，防旧查询裹入新栏 DOM） */
+  const searchLangPrev = useRef(searchLang);
+
+  /** 当前主栏已载段落数（判目标段落是否已载） */
+  const loadedCount = mode === 'tw' ? tw.paragraphs.length : (doc?.paragraphs.length ?? 0);
+
+  /** 各段落于命中列表之起始索引（命中依段落序、段内出现序排列） */
+  const searchParaStart = useMemo(() => {
+    const m = new Map<number, number>();
+    searchHits.forEach((h, i) => {
+      if (!m.has(h.para)) m.set(h.para, i);
+    });
+    return m;
+  }, [searchHits]);
+
+  /**
+   * 取某篇之全段落数组（带缓存；正文内搜索等需全文者专用，非阅读路径）。
+   *
+   * 桌面端循导出之取全文方式 `api.getDoc(id, lang)`（全量合并入口）；
+   * 结果缓存于 ref（键为篇目 id＋语言），防防抖之每次输入重复取文。
+   */
+  const fetchFullText = useCallback(
+    async (id: string, lang: SutraLang): Promise<Paragraph[]> => {
+      const key = `${id}:${lang}`;
+      const hit = fullTextCache.current.get(key);
+      if (hit) return hit;
+      let inflight = fullTextInflight.current.get(key);
+      if (!inflight) {
+        inflight = api
+          .getDoc(id, lang)
+          .then((d) => {
+            fullTextCache.current.set(key, d.paragraphs);
+            fullTextInflight.current.delete(key);
+            return d.paragraphs;
+          })
+          .catch((e) => {
+            fullTextInflight.current.delete(key);
+            throw e;
+          });
+        fullTextInflight.current.set(key, inflight);
+      }
+      return inflight;
+    },
+    [],
+  );
+
+  /** 关闭正文内搜索：清查询、清结果、复原全部高亮、收起面板 */
+  const closeSearch = useCallback(() => {
+    searchToken.current += 1;
+    searchJump.current = null;
+    setSearchOpen(false);
+    setSearchText('');
+    setSearchQuery('');
+    setSearchDocId(null);
+    setSearchHits([]);
+    setSearchIdx(0);
+    setSearchBusy(false);
+  }, []);
+
+  /** 「上一处／下一处」（于命中列表中环形循环） */
+  const stepSearch = useCallback(
+    (dir: 1 | -1) => {
+      if (searchHits.length === 0) return;
+      setSearchIdx((i) => (i + dir + searchHits.length) % searchHits.length);
+    },
+    [searchHits.length],
+  );
+
+  /** 换篇则复位正文内搜索：清查询、清结果、收起面板、清全文缓存 */
+  useEffect(() => {
+    searchToken.current += 1;
+    searchJump.current = null;
+    fullTextCache.current.clear();
+    fullTextInflight.current.clear();
+    setSearchOpen(false);
+    setSearchText('');
+    setSearchQuery('');
+    setSearchDocId(null);
+    setSearchHits([]);
+    setSearchIdx(0);
+    setSearchBusy(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id]);
+
+  /** 输入防抖 ~300 ms 触发检索（开面板、换语言亦以现文重检） */
+  useEffect(() => {
+    if (!searchOpen || !doc) return;
+    // 换语言（繁简切换）则即时作废旧命中 —— 旧查询系于旧栏，
+    // 段落序列两式不逐一对齐，勿以旧果裹新栏
+    if (searchLangPrev.current !== searchLang) {
+      searchLangPrev.current = searchLang;
+      searchToken.current += 1;
+      searchJump.current = null;
+      setSearchQuery('');
+      setSearchDocId(null);
+      setSearchHits([]);
+      setSearchIdx(0);
+      setSearchBusy(false);
+    }
+    const q = searchText.trim();
+    if (!q) {
+      searchToken.current += 1;
+      searchJump.current = null;
+      setSearchQuery('');
+      setSearchDocId(null);
+      setSearchHits([]);
+      setSearchIdx(0);
+      setSearchBusy(false);
+      return;
+    }
+    const token = ++searchToken.current;
+    const timer = window.setTimeout(async () => {
+      if (token !== searchToken.current) return;
+      try {
+        const full = await fetchFullText(doc.id, searchLang);
+        if (token !== searchToken.current) return;
+        // 逐段 stripTags 后子串匹配（中文子串即定，无须分词），收集全部命中
+        const hits: SearchHit[] = [];
+        for (let i = 0; i < full.length; i += 1) {
+          const text = stripTags(full[i].t);
+          let from = 0;
+          let nth = 0;
+          for (;;) {
+            const at = text.indexOf(q, from);
+            if (at < 0) break;
+            nth += 1;
+            hits.push({ para: i, nth });
+            from = at + q.length;
+          }
+        }
+        setSearchQuery(q);
+        setSearchDocId(doc.id);
+        setSearchHits(hits);
+        setSearchIdx(0);
+        searchJump.current = null;
+        if (hits.length === 0) setSearchBusy(false);
+      } catch {
+        if (token !== searchToken.current) return;
+        setSearchQuery(q);
+        setSearchDocId(doc.id);
+        setSearchHits([]);
+        setSearchIdx(0);
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchOpen, searchText, searchLang, doc?.id, fetchFullText]);
+
+  /**
+   * 施搜索高亮于正文。
+   *
+   * 以 `<mark class="search-hit">` 裹查询之**全部**出现（新助手
+   * `wrapAllSearchHits`；勿动划线所用之 `wrapOccurrence`）。先复原旧有之
+   * mark（解开、还子节点、合并相邻文本），再重施，免得每次渲染多裹一层
+   * —— 同既有划线「先复原旧有之 <u> 再重施」之模式；段落加载批次增加
+   * （`doc.paragraphs` 变化）而有当前查询者，此 effect 重跑而重施。
+   */
+  useEffect(() => {
+    const container = bodyRef.current;
+    if (!container) return;
+    // 复原：解开全部 search-hit 之 mark，合并相邻文本节点
+    // （先于守卫 —— 换篇帧中清去残留新篇 DOM 之旧 mark）
+    container.querySelectorAll('mark.search-hit').forEach((el) => {
+      const parent = el.parentNode;
+      if (!parent) return;
+      while (el.firstChild) parent.insertBefore(el.firstChild, el);
+      parent.removeChild(el);
+      parent.normalize();
+    });
+    if (searchDocId && doc && searchDocId !== doc.id) return; // 旧篇之果：新篇 DOM 初成，勿裹
+    if (!searchQuery || searchHits.length === 0) return;
+    for (const [para] of searchParaStart) {
+      const host = container.querySelector<HTMLElement>(`[data-para="${para}"]`);
+      if (!host) continue; // 目标段未载（定位 effect 续载，批次至后此 effect 重施）
+      wrapAllSearchHits(host, searchQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, searchHits, searchParaStart, searchDocId, doc?.id, mode, loadedCount]);
+
+  /**
+   * 定位当前命中。
+   *
+   * 目标段已载（`loadedCount > para`）或全篇既载（`docDone`／`tw.done`）则
+   * 滚至 is-active 之 mark（循既有滚动法：以容器为基准之 `container.scrollTo`
+   * ＋吸顶标题偏移）；未载则设 pendingJump 而调续载入口（`onLoadMore`／
+   * `tw.more`，其有取块闸门，重复调用安全）—— 段落每增一批此 effect
+   * 自动重跑，直至到位；设 400 次续载安全上限，逾则面板显「载入中」而中止。
+   */
+  useEffect(() => {
+    if (!searchOpen || searchDocId !== doc?.id || searchHits.length === 0) {
+      searchJump.current = null;
+      if (searchBusy) setSearchBusy(false);
+      return;
+    }
+    const container = bodyRef.current;
+    if (!container) return;
+
+    const para = searchHits[searchIdx].para;
+
+    // 切换 is-active 之 mark（高亮 effect 先于此 effect 声明，已裹毕全部命中）
+    container
+      .querySelectorAll('mark.search-hit.is-active')
+      .forEach((el) => el.classList.remove('is-active'));
+    const host = container.querySelector<HTMLElement>(`[data-para="${para}"]`);
+    if (host) {
+      const start = searchParaStart.get(para) ?? 0;
+      const marks = host.querySelectorAll<HTMLElement>('mark.search-hit');
+      marks[searchIdx - start]?.classList.add('is-active');
+    }
+
+    const loaded = loadedCount > para;
+    const done = mode === 'tw' ? tw.done : (docDone ?? false);
+    if (loaded || done) {
+      searchJump.current = null;
+      if (searchBusy) setSearchBusy(false);
+      if (!loaded) return; // 已载毕而段元素缺失（不应发生）：止于此
+      const scrollToHit = () => {
+        const el = container.querySelector('mark.search-hit.is-active');
+        if (!el) return;
+        // 以容器为基准换算，免受 offsetParent 差异所累；吸顶标题之高度：命中不可为其所蔽
+        const delta = el.getBoundingClientRect().top - container.getBoundingClientRect().top;
+        const head = stickyRef.current?.offsetHeight ?? 0;
+        container.scrollTo({ top: container.scrollTop + delta - head - 8 });
+      };
+      // 新载批次之后须待布局稳定方能量准；插图载入后再校正一次
+      const t1 = window.setTimeout(scrollToHit, 60);
+      const t2 = window.setTimeout(scrollToHit, 420);
+      return () => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
+    }
+
+    // 目标段未载：续载（换目标段则重置其计数）
+    if (searchJump.current?.para !== para) {
+      searchJump.current = { para, tries: 0 };
+    }
+    if (searchJump.current.tries >= 400) {
+      if (!searchBusy) setSearchBusy(true); // 逾上限：保持「载入中」而中止
+      return;
+    }
+    searchJump.current.tries += 1;
+    if (!searchBusy) setSearchBusy(true);
+    if (mode === 'tw') tw.more();
+    else onLoadMore?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    searchOpen,
+    searchDocId,
+    searchHits,
+    searchIdx,
+    loadedCount,
+    docDone,
+    mode,
+    tw.done,
+    tw.more,
+    onLoadMore,
+    doc?.id,
+  ]);
+
   // ── 导出（PDF）──────────────────────────────────────────────
-  /** 导出中之全文（打印版渲染用；`null` 即无导出在进行） */
-  const [printDoc, setPrintDoc] = useState<Doc | null>(null);
+  /** 导出中之全文（屏外渲染源用；`null` 即无导出在进行） */
+  const [exportDoc, setExportDoc] = useState<Doc | null>(null);
   const printSheetRef = useRef<HTMLDivElement>(null);
 
   /**
-   * 导出为 PDF：取全文渲染打印版，唤起系统打印面板，
-   * 于其中择「存储为 PDF」（macOS）／「Microsoft Print to PDF」（Windows）。
+   * 导出为 PDF：取全文渲染屏外 print-sheet，经 html2canvas + jsPDF
+   * 即时生成 PDF 文件 —— 不唤起系统打印面板（无 `window.print`、
+   * 无 `print_webview`）。
    *
-   * 不引 PDF 库自行排版 —— 系统打印对繁简字、配图与版式保真最全，
-   * 且零依赖。导出语言随当前模式（繁体模式取繁体，余取简体）。
-   *
-   * **macOS 之 WKWebView 无 `window.print()`**（浏览器 API 于其上为空操作，
-   * 点导出「没有反应」即由此来），故 macOS 走 Tauri 之 `print_webview`
-   * 命令（唤起 WKWebView 原生打印面板，模态，用户关闭后方返回）；
-   * Windows／Linux 之 WebView 原生有 `window.print()`，径用之。
+   * 渲染源即既有之 print-sheet（标题、题署、meta、正文、篇末
+   * 版权声明）；语言随当前模式（繁体模式取繁体，余取简体）。
+   * 桌面端经「另存为」对话框落盘（字节交主进程 `write_pdf` 写入）。
    */
   const handleExport = useCallback(async () => {
-    if (!doc || printDoc) return;
+    if (!doc || exportDoc) return;
     try {
       const full = await api.getDoc(doc.id, mode === 'tw' ? 'tw' : 'zh');
-      setPrintDoc(full);
-      // 待打印版渲染毕
+      setExportDoc(full);
+      // 待渲染源就位
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });
-      // 待正文配图加载毕（超时 3 秒放行，免个别图挂起整个打印）
       const sheet = printSheetRef.current;
-      if (sheet) {
-        const imgs = Array.from(sheet.querySelectorAll('img'));
-        await Promise.race([
-          Promise.all(
-            imgs.map(
-              (img) =>
-                img.complete
-                  ? Promise.resolve()
-                  : new Promise<void>((r) => {
-                      img.onload = () => r();
-                      img.onerror = () => r();
-                    }),
-            ),
-          ),
-          new Promise<void>((r) => setTimeout(r, 3000)),
-        ]);
-      }
-      // 系统打印面板：用户于其中保存为 PDF（或打印）
-      //
-      // macOS：`window.print()` 为空操作，须经原生打印面板 ——
-      // `print_webview` 为模态，用户关闭面板（打印或取消）后方返回。
-      // 浏览器走查（无 Tauri）时回落 `window.print()`。
-      const inTauri = Reflect.get(window, '__TAURI_INTERNALS__') !== undefined;
-      if (IS_MAC && inTauri) {
-        await invoke('print_webview');
-      } else {
-        window.print();
-      }
+      if (!sheet) throw new Error('PDF 渲染源未能就位');
+      // 配图改写为 dataURL 并待加载毕（超时 3 秒放行，免个别图挂起整个导出）
+      await prepareSheetImages(sheet);
+      // 整幅渲染（2 倍取样），按 A4 切片组页
+      const canvas = await html2canvas(sheet, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+      });
+      const pages = sliceToA4Pages(canvas);
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      pages.forEach((img, i) => {
+        if (i > 0) pdf.addPage('a4', 'portrait');
+        pdf.addImage(img, 'JPEG', 0, 0, 210, 297);
+      });
+      // 另存为：用户取消则静默返回
+      const target = await save({
+        defaultPath: `阅藏经-${full.title}.pdf`,
+        filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      });
+      if (!target) return;
+      const bytes = new Uint8Array(pdf.output('arraybuffer'));
+      await api.writePdf(target, bytes);
+      alert(`已导出 PDF（${pages.length} 页，${(bytes.byteLength / 1024).toFixed(1)} KB）\n${target}`);
+    } catch (e) {
+      alert(`导出 PDF 失败：${e instanceof Error ? e.message : String(e)}`);
     } finally {
-      setPrintDoc(null);
+      setExportDoc(null);
     }
-  }, [doc, mode, printDoc]);
+  }, [doc, mode, exportDoc]);
 
   /**
    * 段落元素之取用：一自 DOM 查询，不用 ref 数组。
@@ -790,7 +1077,7 @@ export default function Reader({
               <button
                 type="button"
                 className="tool-btn"
-                onClick={() => onReaderSize(Math.max(13, readerSize - 1))}
+                onClick={() => onReaderSize(Math.max(10, readerSize - 1))}
                 title="缩小字号"
                 aria-label="缩小字号"
               >
@@ -836,6 +1123,32 @@ export default function Reader({
                 </button>
               </span>
               <span className="tool-sep" />
+              <button
+                type="button"
+                className={`tool-btn${searchOpen ? ' is-active' : ''}`}
+                onClick={() => setSearchOpen((s) => !s)}
+                disabled={loading}
+                title="正文内搜索"
+                aria-label="正文内搜索"
+              >
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  <circle
+                    cx="7"
+                    cy="7"
+                    r="4.3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  />
+                  <path
+                    d="M10.5 10.5L14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
               <button
                 type="button"
                 className={`tool-btn${inShelf ? ' is-active' : ''}`}
@@ -892,8 +1205,8 @@ export default function Reader({
                 type="button"
                 className="tool-btn"
                 onClick={() => void handleExport()}
-                disabled={!!printDoc}
-                title="导出 PDF（唤起系统打印面板，择「保存为 PDF」）"
+                disabled={!!exportDoc}
+                title="导出 PDF（即时生成 PDF 文件）"
                 aria-label="导出 PDF"
               >
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
@@ -907,6 +1220,98 @@ export default function Reader({
                   />
                 </svg>
               </button>
+
+              {/* 正文内搜索面板：贴工具条下缘、靠右，z-index 高于正文 */}
+              {searchOpen && (
+                <div
+                  className="doc-search"
+                  role="search"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') closeSearch();
+                  }}
+                >
+                  <div className="doc-search-row">
+                    <input
+                      className="doc-search-input"
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          stepSearch(e.shiftKey ? -1 : 1);
+                        }
+                      }}
+                      placeholder="本篇内搜索"
+                      autoFocus
+                      aria-label="本篇内搜索"
+                    />
+                    <button
+                      type="button"
+                      className="doc-search-close"
+                      onClick={closeSearch}
+                      title="关闭正文内搜索"
+                      aria-label="关闭正文内搜索"
+                    >
+                      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                        <path
+                          d="M4 4l8 8M12 4l-8 8"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="doc-search-row">
+                    <span className="doc-search-count mono">
+                      {searchBusy
+                        ? '载入中…'
+                        : searchHits.length === 0
+                          ? '0/0'
+                          : `${searchIdx + 1}/${searchHits.length}`}
+                    </span>
+                    <button
+                      type="button"
+                      className="tool-btn doc-search-nav"
+                      onClick={() => stepSearch(-1)}
+                      disabled={searchHits.length === 0}
+                      title="上一处"
+                      aria-label="上一处"
+                    >
+                      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                        <path
+                          d="M4 10l4-4 4 4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="tool-btn doc-search-nav"
+                      onClick={() => stepSearch(1)}
+                      disabled={searchHits.length === 0}
+                      title="下一处"
+                      aria-label="下一处"
+                    >
+                      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                        <path
+                          d="M4 6l4 4 4-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <span className="tool-spacer" />
 
@@ -1190,25 +1595,25 @@ export default function Reader({
         </div>
       )}
 
-      {/* 打印版：仅于导出（PDF）时渲染 —— 屏幕隐藏，@media print 显之。
-          取全文（非分块所载），篇末附版权声明。 */}
-      {printDoc && (
+      {/* 导出渲染源：仅于导出（PDF）时渲染 —— 屏外定位（真实布局），
+          供 html2canvas 取样；取全文（非分块所载），篇末附版权声明。 */}
+      {exportDoc && (
         <div className="print-sheet" ref={printSheetRef}>
           <header className="print-head">
-            <h1 className="print-title">{printDoc.title}</h1>
-            {printDoc.byline && (
+            <h1 className="print-title">{exportDoc.title}</h1>
+            {exportDoc.byline && (
               <div className="print-byline">
-                <span>{printDoc.bylineLabel}：</span>
-                <span className="serif">{printDoc.byline}</span>
-                {printDoc.dynasty && <span className="print-dynasty">{printDoc.dynasty}</span>}
+                <span>{exportDoc.bylineLabel}：</span>
+                <span className="serif">{exportDoc.byline}</span>
+                {exportDoc.dynasty && <span className="print-dynasty">{exportDoc.dynasty}</span>}
               </div>
             )}
-            {(printDoc.canon || printDoc.division || printDoc.juanCount > 0) && (
+            {(exportDoc.canon || exportDoc.division || exportDoc.juanCount > 0) && (
               <div className="print-meta">
                 {[
-                  printDoc.canon ? `藏经 ${printDoc.canon}` : '',
-                  printDoc.division,
-                  printDoc.juanCount > 0 ? `${printDoc.juanCount} 卷` : '',
+                  exportDoc.canon ? `藏经 ${exportDoc.canon}` : '',
+                  exportDoc.division,
+                  exportDoc.juanCount > 0 ? `${exportDoc.juanCount} 卷` : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -1216,7 +1621,7 @@ export default function Reader({
             )}
           </header>
 
-          <div className="print-body">{renderParas(printDoc.paragraphs, false)}</div>
+          <div className="print-body">{renderParas(exportDoc.paragraphs, false)}</div>
 
           <footer className="print-copyright">
             {exportCopyright.map((line) => (
@@ -1349,9 +1754,216 @@ function wrapOccurrence(host: HTMLElement, quote: string): void {
   }
 }
 
+/**
+ * 于宿主元素中，将指定文字之**全部**出现裹以 <mark class="search-hit">（正文内搜索）。
+ *
+ * 与 `wrapOccurrence`（划线用、取首次出现）同技法而独立：正文段落中夹有
+ * <img> 等元素，文字散于多个文本节点，须跨节点拼接后再定位。此函先收全部
+ * 出现之偏移，再自末向前逐一处切节点而裹 —— 自后处理，前向出现之偏移不致
+ * 为后向切分所移位。返按文档序排列之 mark 列表。
+ */
+function wrapAllSearchHits(host: HTMLElement, query: string): HTMLElement[] {
+  if (!query) return [];
+
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => {
+      const p = node.parentElement;
+      if (!p) return NodeFilter.FILTER_REJECT;
+      if (p.closest('mark.search-hit')) return NodeFilter.FILTER_REJECT;
+      if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let full = '';
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    full += (n as Text).nodeValue ?? '';
+  }
+
+  // 全部出现之偏移（文档序、不重叠）
+  const at: number[] = [];
+  let from = 0;
+  for (;;) {
+    const i = full.indexOf(query, from);
+    if (i < 0) break;
+    at.push(i);
+    from = i + query.length;
+    if (at.length >= 10000) break; // 安全上限
+  }
+
+  const out: HTMLElement[] = [];
+  for (let k = at.length - 1; k >= 0; k -= 1) {
+    const mark = wrapRangeMark(host, at[k], at[k] + query.length);
+    if (mark) out.unshift(mark);
+  }
+  return out;
+}
+
+/**
+ * 将宿主元素全文之区间 [start, end) 裹以 <mark class="search-hit">。
+ *
+ * `wrapOccurrence` 切节点技法之推广：切起讫所在之文本节点，完全落于区间
+ * 之中间诸节点整体移入 mark。偏移以**已含**之 `mark.search-hit` 除外之
+ * 全文为基准（`wrapAllSearchHits` 自末向前处理，故前向出现之偏移恒准）。
+ */
+function wrapRangeMark(host: HTMLElement, start: number, end: number): HTMLElement | null {
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => {
+      const p = node.parentElement;
+      if (!p) return NodeFilter.FILTER_REJECT;
+      if (p.closest('mark.search-hit')) return NodeFilter.FILTER_REJECT;
+      if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+
+  // 逐节点切分，定位起讫所在之节点与偏移
+  let pos = 0;
+  let startNode: Text | null = null;
+  let startOff = 0;
+  let endNode: Text | null = null;
+  let endOff = 0;
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    const t = n as Text;
+    const len = (t.nodeValue ?? '').length;
+    if (startNode === null && pos + len > start) {
+      startNode = t;
+      startOff = start - pos;
+    }
+    if (pos + len >= end && endNode === null) {
+      endNode = t;
+      endOff = end - pos;
+      break;
+    }
+    pos += len;
+  }
+  if (!startNode || !endNode) return null;
+
+  const mark = document.createElement('mark');
+  mark.className = 'search-hit';
+
+  const startText = startNode.nodeValue ?? '';
+  const startParent = startNode.parentNode;
+  if (!startParent) return null;
+
+  const before = startText.slice(0, startOff);
+  const mid = startText.slice(startOff);
+
+  if (startNode === endNode) {
+    // 起讫同一节点
+    const after = mid.slice(end - start);
+    startNode.nodeValue = before;
+    mark.appendChild(document.createTextNode(mid.slice(0, end - start)));
+    startParent.insertBefore(mark, startNode.nextSibling);
+    if (after) startParent.insertBefore(document.createTextNode(after), mark.nextSibling);
+  } else {
+    // 起讫跨节点
+    const endText = endNode.nodeValue ?? '';
+    const after = endText.slice(endOff);
+
+    startNode.nodeValue = before;
+    mark.appendChild(document.createTextNode(mid));
+    startParent.insertBefore(mark, startNode.nextSibling);
+
+    // 中间诸节点移入 <mark> —— 自 mark 之下一兄弟起（startNode.nextSibling
+    // 插入后即 mark 本身，自之而取则 appendChild 自身，必抛 HierarchyRequestError）
+    let moving = mark.nextSibling;
+    while (moving && moving !== endNode) {
+      const next = moving.nextSibling;
+      mark.appendChild(moving);
+      moving = next;
+    }
+    // 末节点：取其区间内之字，余者归还原处
+    endNode.nodeValue = endText.slice(0, endOff);
+    mark.appendChild(endNode);
+    if (after) mark.parentNode?.insertBefore(document.createTextNode(after), mark.nextSibling);
+  }
+  return mark;
+}
+
 function container_add(el: HTMLElement | null, fn: () => void) {
   el?.addEventListener('scroll', fn, { passive: true });
 }
 function container_remove(el: HTMLElement | null, fn: () => void) {
   el?.removeEventListener('scroll', fn);
+}
+
+// ── 导出 PDF（html2canvas + jsPDF 即时渲染）────────────────────
+//
+// A4 纵向之几何（@96dpi）：宽 794px、高 1123px；
+// 上下各留约 60px 边距，每页内容高 1003px。
+
+const A4_WIDTH = 794;
+const A4_HEIGHT = 1123;
+const A4_MARGIN = 60;
+
+/**
+ * 将渲染源内之配图改写为 dataURL 并待其加载毕。
+ *
+ * 桌面端配图源为 `asset://` 协议，与页面跨源 —— 跨源图会污染画布
+ * （`toDataURL` 受限而画布不可用），故经 fetch → blob → dataURL
+ * 改写为同源。移动端配图源同源，同法无害，两端代码保持同构。
+ * 超时 3 秒放行，免个别图挂起整个导出。
+ */
+async function prepareSheetImages(sheet: HTMLElement): Promise<void> {
+  const imgs = Array.from(sheet.querySelectorAll('img'));
+  const ready = imgs.map(async (img) => {
+    const src = img.currentSrc || img.src;
+    if (src && !src.startsWith('data:')) {
+      try {
+        const res = await fetch(src);
+        if (res.ok) {
+          const blob = await res.blob();
+          img.src = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => resolve(src);
+            reader.readAsDataURL(blob);
+          });
+        }
+      } catch {
+        // fetch 失败则保留原 src
+      }
+    }
+    if (!img.complete) {
+      await new Promise<void>((resolve) => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+      });
+    }
+  });
+  await Promise.race([
+    Promise.all(ready),
+    new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+  ]);
+}
+
+/**
+ * 自整幅画布自上而下切 A4 页。
+ *
+ * 画布按 2 倍取样（`html2canvas` 之 `scale: 2`），故页高为
+ * `A4_HEIGHT * 2` 设备像素、页内边距为 `A4_MARGIN * 2`；
+ * 每页将一片内容绘入临时画布（上缘留页边距），余处填白
+ * —— 末页不足亦满版，留白即尾边距。各页输出 JPEG dataURL。
+ */
+function sliceToA4Pages(canvas: HTMLCanvasElement): string[] {
+  const scale = canvas.width / A4_WIDTH;
+  const pageH = Math.round(A4_HEIGHT * scale);
+  const marginH = Math.round(A4_MARGIN * scale);
+  const contentH = pageH - marginH * 2;
+  const out: string[] = [];
+  for (let y = 0; y < canvas.height; y += contentH) {
+    const sliceH = Math.min(contentH, canvas.height - y);
+    const page = document.createElement('canvas');
+    page.width = canvas.width;
+    page.height = pageH;
+    const ctx = page.getContext('2d');
+    if (!ctx) throw new Error('无法创建分页画布');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, page.width, pageH);
+    ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, marginH, canvas.width, sliceH);
+    out.push(page.toDataURL('image/jpeg', 0.92));
+  }
+  return out;
 }

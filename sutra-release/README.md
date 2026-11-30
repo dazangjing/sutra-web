@@ -46,6 +46,29 @@ SHA-256 生成 `release.json`；安装包不复制进 Pages，避免超出 Pages
 `release.js` 仅供预览，不作为线上版本清单；Pages 工作流在上传站点前会由同一
 发布资产信息重生两者。
 
+### 发起桌面端发布
+
+桌面端发布由 `.github/workflows/release-app.yml` 构建并发布，完成后自动触发 Pages。
+`sutra_lib_tool/scripts/release-desktop.sh` 会校验本地 `main` 与 GitHub `main` 一致、
+版本号、远端标签、目标草稿 Release 及对应语料快照，再触发该工作流；本地未提交
+文件不会被脚本修改或纳入发布。先在仓库根执行：
+
+```bash
+bash sutra_lib_tool/scripts/release-desktop.sh v0.2 --dry-run
+bash sutra_lib_tool/scripts/release-desktop.sh v0.2
+```
+
+完整重跑会构建 macOS 与 Windows 安装包。若 macOS 已成功、仅需重跑 Windows，
+须提供 macOS 构建成功且含 `sutra-macos-installer` artifact 的 Actions run ID：
+
+```bash
+bash sutra_lib_tool/scripts/release-desktop.sh v0.2 --windows-only <macOS-run-ID>
+```
+
+脚本不会创建或移动 Git 标签，不会直接上传／发布 Release，也不存放凭据；
+需先用 `gh auth login` 完成认证。通过 `gh run watch` 确认发布工作流成功后，
+再检查 Release 资产及 `https://yuezangjing.com/release.json`。
+
 ## 素材来源
 
 - `preview-home.jpg` / `preview-reading.jpg` / `sutra-lineage.png`：

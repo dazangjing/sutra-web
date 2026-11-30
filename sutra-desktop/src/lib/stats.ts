@@ -8,7 +8,7 @@ import type { DocMeta } from './types';
  */
 
 /** 部类 → 归类（经 / 律 / 论 / 注疏与史料 / 近代撰述与其他） */
-const DIVISION_GROUP: Record<string, string> = {
+export const DIVISION_GROUP: Record<string, string> = {
   阿含部: '经',
   本缘部: '经',
   般若部: '经',
