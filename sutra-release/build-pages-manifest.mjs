@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 function packageDetails(asset) {
   const modern = asset.name.match(
-    /^sutra-(macos|windows|android|ios|ohos)-(x64|arm64|universal)-jk-v(\d+\.\d+\.\d+)\.(dmg|msi|exe|apk|ipa|hap)$/
+    /^sutra-(macos|windows|android|ios|ohos)-(x64|arm64|universal)-jk-v(\d+\.\d+\.\d+)\.(dmg|msi|exe|apk|ipa|hap|app(?:\.zip)?)$/
   );
   if (modern) {
     const [, platform, arch, version, ext] = modern;
@@ -60,25 +61,27 @@ export function createManifest(release) {
   };
 }
 
-const [inputPath, outputPath] = process.argv.slice(2);
-if (!inputPath || !outputPath) {
-  throw new Error('Usage: node build-pages-manifest.mjs <github-release.json> <output.json>');
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const [inputPath, outputPath] = process.argv.slice(2);
+  if (!inputPath || !outputPath) {
+    throw new Error('Usage: node build-pages-manifest.mjs <github-release.json> <output.json>');
+  }
+  const releaseData = JSON.parse(await readFile(inputPath, 'utf8'));
+  const releases = Array.isArray(releaseData) ? releaseData : [releaseData];
+  const release = releases.find(
+    (candidate) =>
+      !candidate.draft &&
+      (candidate.assets || []).some((asset) => packageDetails(asset))
+  );
+  if (!release) {
+    throw new Error('No published release with recognized installer assets was found');
+  }
+  const manifest = createManifest(release);
+  await writeFile(outputPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const scriptPath = join(dirname(outputPath), 'release.js');
+  await writeFile(
+    scriptPath,
+    `/* Generated from GitHub release ${release.tag_name}. */\nwindow.RELEASE_MANIFEST = ${JSON.stringify(manifest)};\n`
+  );
+  console.log(`Generated ${outputPath} and ${scriptPath} from ${release.tag_name}: ${manifest.packageCount} packages`);
 }
-const releaseData = JSON.parse(await readFile(inputPath, 'utf8'));
-const releases = Array.isArray(releaseData) ? releaseData : [releaseData];
-const release = releases.find(
-  (candidate) =>
-    !candidate.draft &&
-    (candidate.assets || []).some((asset) => packageDetails(asset))
-);
-if (!release) {
-  throw new Error('No published release with recognized installer assets was found');
-}
-const manifest = createManifest(release);
-await writeFile(outputPath, `${JSON.stringify(manifest, null, 2)}\n`);
-const scriptPath = join(dirname(outputPath), 'release.js');
-await writeFile(
-  scriptPath,
-  `/* Generated from GitHub release ${release.tag_name}. */\nwindow.RELEASE_MANIFEST = ${JSON.stringify(manifest)};\n`
-);
-console.log(`Generated ${outputPath} and ${scriptPath} from ${release.tag_name}: ${manifest.packageCount} packages`);

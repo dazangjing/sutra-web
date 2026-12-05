@@ -7,28 +7,33 @@
 <https://yuezangjing.com>；站点依浏览器信息自动识别本机系统，直呈相应安装包。
 本 README 内容与站点「全部安装包」「大藏经概要」各节保持一致 —— 改其一须改其二。
 
-## 一、下载地址（当前版本 v0.2.0）
+## 一、下载地址（当前版本 v1.0.0）
 
-下表链接指向最新已发布之 GitHub Release（`v0.2`）资产；站点清单由 `pages.yml`
-自同一来源动态生成，线上以站点为准。发布新版本时同步更新本节。
+下表链接指向最新已发布之 [GitHub Release](https://github.com/dazangjing/sutra-web/releases/tag/v1.0.0)；
+站点清单由 `pages.yml` 自同一来源动态生成，线上以站点为准。发布新版本时同步更新本节。
 
 | 平台 | 安装包 | 架构 | 体积 | 下载 |
 | --- | --- | --- | --- | --- |
-| macOS | `sutra-macos-arm64-jk-v0.2.0.dmg` | arm64（Apple Silicon） | 768.0 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v0.2/sutra-macos-arm64-jk-v0.2.0.dmg) |
-| Windows | `sutra-windows-x64-jk-v0.2.0.exe` | x64（Intel） | 535.7 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v0.2/sutra-windows-x64-jk-v0.2.0.exe) |
-| 鸿蒙 | `sutra-ohos-universal-jk-v0.2.0.hap` | universal（不限架构） | 1.8 GB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v0.2/sutra-ohos-universal-jk-v0.2.0.hap) |
+| macOS | `sutra-macos-arm64-jk-v1.0.0.dmg` | arm64（Apple Silicon） | 770.9 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-macos-arm64-jk-v1.0.0.dmg) |
+| Windows | `sutra-windows-x64-jk-v1.0.0.exe` | x64（Intel） | 536.7 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-windows-x64-jk-v1.0.0.exe) |
+| Android | `sutra-android-universal-jk-v1.0.0.apk` | universal（不限架构） | 770.7 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-android-universal-jk-v1.0.0.apk) |
+| iOS | `sutra-ios-arm64-jk-v1.0.0.ipa` | arm64 | 771.8 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-ios-arm64-jk-v1.0.0.ipa) |
+| 鸿蒙 | `sutra-ohos-universal-jk-v1.0.0.app.zip` | universal（不限架构） | 834.6 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-ohos-universal-jk-v1.0.0.app.zip) |
 
-Android 与 iOS 本版本安装包尚未发布（本地 `dist/` 已出 Android 安装包，
-待上载 GitHub Release，见下文「站点运维」）。
+鸿蒙包下载后须先解压，再安装其中的 `.app`。iOS IPA 当前未签名，不能直接安装。
 
 SHA-256 校验（与站点清单所载一致）：
 
-- `sutra-macos-arm64-jk-v0.2.0.dmg`
-  `7a118dda0d6dbf531ba28e556e8416bfe10d095e1b636acbf26030958c6c413a`
-- `sutra-windows-x64-jk-v0.2.0.exe`
-  `9ea3146db14cefbf1bfdf452b0b3c96d19740562a64c369b5ac35207f8425b09`
-- `sutra-ohos-universal-jk-v0.2.0.hap`
-  `a75fe98b15872503db1c9c62d34c4c8b87560f3a237347872e6910f6ccafa418`
+- `sutra-macos-arm64-jk-v1.0.0.dmg`
+  `5712459ad92c80909105233c3369fc0052afd98aa1c4c2803fbec5a4f2c5447a`
+- `sutra-windows-x64-jk-v1.0.0.exe`
+  `d7e0e065f9c1458ec8e3c2941d2623dc4fad3c50ac2e90706d66d7dda82bc340`
+- `sutra-android-universal-jk-v1.0.0.apk`
+  `285da12ad1245302c3a108d3a044e9cb2e40674df6a32c197e25008bfd894643`
+- `sutra-ios-arm64-jk-v1.0.0.ipa`
+  `419199212a277e859fbc7aabd8be67b64a3a7d90ca591d519672d86d71469946`
+- `sutra-ohos-universal-jk-v1.0.0.app.zip`
+  `d741136ca7cdfa0d2c97df32f7ab0c59113bdd9ffe79eb44e0818a1b95029a30`
 
 ## 二、内容与统计
 
