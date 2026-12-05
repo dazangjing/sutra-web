@@ -3,7 +3,7 @@
   "type": "module",
   "version": "1.0.0",
   "private": true,
-  "description": "阅藏经 —— AI大藏经全集离线阅读（桌面端 / 移动端 两端一体，语料同源）",
+  "description": "阅藏 —— AI大藏经全集离线阅读（桌面端 / 移动端 两端一体，语料同源）",
   "license": "MIT",
   "scripts": {
     "build": "node sutra_lib_tool/scripts/build-dist.mjs desktop",
@@ -19,7 +19,8 @@
     "dev:app": "pnpm --filter sutra-app dev",
     "typecheck": "pnpm -r typecheck",
     "build:albums": "python3 sutra_lib_tool/scripts/build-albums.py --out packages/sutra-shared/src/config/albums.ts",
-    "icons": "python3 packages/sutra-shared/scripts/make-icons.py"
+    "icons": "python3 packages/sutra-shared/scripts/crop-icons.py",
+    "icons:draw": "python3 packages/sutra-shared/scripts/make-icons.py"
   },
   "engines": {
     "node": ">=22"

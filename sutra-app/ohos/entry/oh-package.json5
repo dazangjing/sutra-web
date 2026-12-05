@@ -1,9 +1,9 @@
 {
   "name": "entry",
-  "version": "0.2.0",
-  "description": "阅藏经 · 鸿蒙端主模块",
+  "version": "1.0.0",
+  "description": "阅藏 · 鸿蒙端主模块",
   "main": "",
-  "author": "阅藏经",
+  "author": "阅藏",
   "license": "MIT",
   "dependencies": {}
 }
