@@ -187,6 +187,11 @@ export interface ExportResult {
  *
  * 内容区可呈现任意内容：首页、集合列表页、正文页、检索结果、
  * 书架、批注与关于。左侧一级目录择定者，即为其路由。
+ *
+ * `suggest`（建议提交页）为**顶栏所启**之页，非左侧目录之项。
+ * 其生命周期随路由而定 —— 点「建议」则入此路由而开其页，
+ * 往他处（任何导航）则路由既变，其页自闭。故**无「返回」钮**：
+ * 返回即他往，往即闭也。
  */
 export type Route =
   | { kind: 'home' }
@@ -198,4 +203,22 @@ export type Route =
   | { kind: 'errata' }
   | { kind: 'read' }
   | { kind: 'hot' }
+  | { kind: 'suggest' }
   | { kind: 'about' };
+
+/**
+ * 两路由是否**同一页**（判据含其标识，非仅其种类）。
+ *
+ * 历史栈之「同页则不重复入栈」之判据。
+ *
+ * **不可仅判 `kind`** —— 集合页皆为 `kind: 'collection'`，唯 `slug` 异，
+ * 故仅判种类则自「大藏经」往「入门」皆被判为「同类」而遭弃，
+ * 点击遂无应（此坑已踩 —— 移动端顶栏「通览」平陈诸目录项，
+ * 读者连点两个集合而后者不现，即由此而来）。
+ */
+export function sameRoute(a: Route, b: Route): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'collection' && b.kind === 'collection') return a.slug === b.slug;
+  if (a.kind === 'doc' && b.kind === 'doc') return a.id === b.id;
+  return true;
+}

@@ -109,7 +109,7 @@ const version = packages.length
 
 const manifest = {
   name: 'sutra-release',
-  title: '阅藏经',
+  title: '阅藏',
   version,
   generatedAt: new Date().toISOString(),
   packageCount: packages.length,

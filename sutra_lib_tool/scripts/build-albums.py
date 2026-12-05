@@ -160,6 +160,41 @@ def ts_string(s: str) -> str:
     return json.dumps(s, ensure_ascii=False)
 
 
+def _corpus_link_prefixes() -> dict[str, str]:
+    """
+    语料库（简繁两版）之相对前缀 —— 自专题档目录（`sutra_subject/recipe/`）而起。
+
+    **以实际路径关系算出**（故两根之相对位置若变，前缀自随之变），
+    与 `sutra/md/subjects.py` 之 `LINK_PREFIX` 同法。
+
+    繁体读者自专题档入繁体版之路径，此前**无门**（专题档之链接恒指简体），
+    故于此并出 tw 前缀。
+    """
+    import os
+    subj = _default_subjects()
+    out: dict[str, str] = {}
+    for lang, env_key, name in (
+        ('zh', 'SUTRA_MD_ROOT', 'sutra_md_zh'),
+        ('tw', 'SUTRA_MD_ROOT_TW', 'sutra_md_tw'),
+    ):
+        root = os.environ.get(env_key)
+        if not root:
+            try:
+                sys.path.insert(
+                    0,
+                    str(pathlib.Path(__file__).resolve().parents[2]
+                        / 'packages' / 'sutra-shared' / 'scripts'),
+                )
+                from corpus_paths import resolve_corpus_root
+                root = str(resolve_corpus_root(name))
+            except Exception:
+                root = None
+        if not root:
+            continue
+        out[lang] = os.path.relpath(root, subj).replace(os.sep, '/')
+    return out
+
+
 def _default_subjects() -> pathlib.Path:
     """
     专题档目录之默认：共享层所定之 `sutra_subject/recipe/`。
@@ -198,6 +233,7 @@ def main(argv=None) -> int:
     if not subj.is_dir():
         raise SystemExit(f'✗ 未找到专题目录：{subj}')
 
+    prefixes = _corpus_link_prefixes()
     albums = []
     for name, meta in ALBUMS.items():
         f = subj / f'{name}.md'
@@ -214,6 +250,9 @@ def main(argv=None) -> int:
         '//',
         '// 专辑之篇目以**档号**为准，与资料库专题档一一相符；',
         '// 各端不复以题名关键词猜测归属。',
+        '//',
+        '// 另载 `corpusLinkPrefix` —— 语料库（简繁两版）之相对前缀，',
+        '// 供繁体读者自专题档入繁体版之路径。',
         '',
         'export type AlbumSection = {',
         '  title: string;',
@@ -234,6 +273,18 @@ def main(argv=None) -> int:
         '  /** 线索词（取自各节标题） */',
         '  keywords: string[];',
         '};',
+        '',
+        '/**',
+        ' * 语料库之相对前缀（自专题档所在目录 `sutra_subject/recipe/` 而起）',
+        ' *',
+        ' * 专题档内之典籍链接恒指**简体**（`sutra_md_zh`），',
+        ' * 故繁体读者自专题档入繁体版之路径亦备于此 ——',
+        ' * 前缀由工具链按实际路径关系算出，两根之相对位置若变则自随之变。',
+        ' */',
+        'export const corpusLinkPrefix = {',
+        f"  zh: {ts_string(prefixes.get('zh', '../../sutra_md_zh'))},",
+        f"  tw: {ts_string(prefixes.get('tw', '../../sutra_md_tw'))},",
+        '} as const;',
         '',
         'export const albums: Album[] = [',
     ]

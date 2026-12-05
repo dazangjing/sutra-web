@@ -2,6 +2,9 @@
 //
 // 专辑之篇目以**档号**为准，与资料库专题档一一相符；
 // 各端不复以题名关键词猜测归属。
+//
+// 另载 `corpusLinkPrefix` —— 语料库（简繁两版）之相对前缀，
+// 供繁体读者自专题档入繁体版之路径。
 
 export type AlbumSection = {
   title: string;
@@ -22,6 +25,18 @@ export type Album = {
   /** 线索词（取自各节标题） */
   keywords: string[];
 };
+
+/**
+ * 语料库之相对前缀（自专题档所在目录 `sutra_subject/recipe/` 而起）
+ *
+ * 专题档内之典籍链接恒指**简体**（`sutra_md_zh`），
+ * 故繁体读者自专题档入繁体版之路径亦备于此 ——
+ * 前缀由工具链按实际路径关系算出，两根之相对位置若变则自随之变。
+ */
+export const corpusLinkPrefix = {
+  zh: "../../sutra_md_zh",
+  tw: "../../sutra_md_tw",
+} as const;
 
 export const albums: Album[] = [
   {

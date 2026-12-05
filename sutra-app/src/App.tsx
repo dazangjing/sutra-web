@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, shareText } from './lib/api';
-import { useChunkedDoc } from './lib/chunked-doc';
+import { useChunkedDoc } from 'sutra-shared/lib/chunked-doc';
+import SuggestPanel from 'sutra-shared/components/SuggestPanel';
 import { collections } from './lib/collections';
-import { collectionBySlug } from './lib/nav';
+import { collectionBySlug } from 'sutra-shared/lib/nav';
 import type {
   AccentColor,
   CorpusInfo,
@@ -12,19 +13,24 @@ import type {
   Route,
   SearchHit,
 } from './lib/types';
-import Sidebar from './components/Sidebar';
+import { sameRoute } from 'sutra-shared/lib/types';
 import Reader from './components/Reader';
-import DocList from './components/DocList';
-import SearchPanel from './components/SearchPanel';
-import ShelfPanel from './components/ShelfPanel';
-import ReadPanel from './components/ReadPanel';
-import HotPanel from './components/HotPanel';
-import NotesPanel from './components/NotesPanel';
-import ErrataPanel from './components/ErrataPanel';
-import TitleBar from './components/TitleBar';
-import StatusBar from './components/StatusBar';
+import DocList from 'sutra-shared/components/DocList';
+import SearchPanel from 'sutra-shared/components/SearchPanel';
+import ShelfPanel from 'sutra-shared/components/ShelfPanel';
+import ReadPanel from 'sutra-shared/components/ReadPanel';
+import HotPanel from 'sutra-shared/components/HotPanel';
+import NotesPanel from 'sutra-shared/components/NotesPanel';
+import ErrataPanel from 'sutra-shared/components/ErrataPanel';
+import TitleBar from 'sutra-shared/components/TitleBar';
+import type { TitleBarNavItem } from 'sutra-shared/components/TitleBar';
+import StatusBar from 'sutra-shared/components/StatusBar';
+import UpdateDialog from 'sutra-shared/components/UpdateDialog';
+import AboutSoftwareDialog from 'sutra-shared/components/AboutSoftwareDialog';
+import { CURRENT_VERSION } from 'sutra-shared/lib/version';
+import { buildNav } from 'sutra-shared/lib/nav';
 import Home from './components/Home';
-import About from './components/About';
+import About from 'sutra-shared/components/About';
 import { useMenuEvents } from './hooks/useMenuEvents';
 
 const LS_THEME = 'yzj-theme';
@@ -65,10 +71,14 @@ export default function App() {
   const route = history[history.length - 1];
   /** 正文页所自之集合（回溯一级目录之高亮与面包屑） */
   const [lastCollection, setLastCollection] = useState<string | null>(null);
-  /** 展开侧栏专辑组之请求（自首页「专辑」入口触发） */
-  const [albumsPulse, setAlbumsPulse] = useState(0);
-  const expandAlbums = useCallback(() => setAlbumsPulse((n) => n + 1), []);
-
+  /**
+   * 开启顶栏「更多」下拉之请求（自首页「全部专辑」入口触发）。
+   *
+   * 移动端无左栏，专辑一组在「更多」下拉中，故点「全部专辑」
+   * 即开其下拉而往其处。
+   */
+  const [morePulse, setMorePulse] = useState(0);
+  const expandAlbums = useCallback(() => setMorePulse((n) => n + 1), []);
   /** 当前所读之篇（正文分块装载，见下） */
   const currentId = route.kind === 'doc' ? route.id : null;
 
@@ -93,6 +103,35 @@ export default function App() {
   const [pendingAnchor, setPendingAnchor] = useState<{ id: string; paragraph: number } | null>(
     null,
   );
+
+  /** 当前篇之卷品目录（供标题栏之目录框） */
+  const [toc, setToc] = useState<{ i: number; level: number; text: string }[]>([]);
+  /** 滚动至某段之函数（由阅读器注册，标题栏目录之点击用之） */
+  const scrollToParaRef = useRef<((index: number) => void) | null>(null);
+  /**
+   * 建议提交页**无「返回」钮** —— 离开即关闭。
+   *
+   * 故其开启与否**不另设状态**，而系于路由：点顶栏「建议」则往
+   * `suggest` 路由而开其页；往他处（任何导航）则路由既变，
+   * 其页自闭。故无须「关闭」之动作 —— 离开即是关闭也。
+   */
+  const showSuggest = route.kind === 'suggest';
+
+  /** 应用版本（附于建议 issue 之正文，便于追溯） */
+  const APP_VERSION = CURRENT_VERSION;
+
+  /**
+   * 应用之版本号。
+   *
+   * 移动端无 `@capacitor/app` 插件（未装），故取**构建期注入**之
+   * `VITE_APP_VERSION`（打包时由 `build-dist.mjs` 自 `tauri.conf.json`
+   * 读出注入），缺省则取共享层之缺省值。
+   */
+  const appVersion = CURRENT_VERSION;
+
+  // ── 弹窗：「检查更新」与「关于软件」 ──────────────────────
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [aboutSoftwareOpen, setAboutSoftwareOpen] = useState(false);
 
   const searchTimer = useRef<number | undefined>(undefined);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -125,9 +164,16 @@ export default function App() {
   const go = useCallback((r: Route) => {
     setHistory((prev) => {
       const top = prev[prev.length - 1];
+      // 建议页：开之则**累叠**（其下之页须存之，俾关闭后仍在其处）；
+      // 往他处则**弃之**（既已离开，闭矣，且不使「返回」可退回此页）。
+      if (r.kind === 'suggest') return [...prev, r];
+      if (top.kind === 'suggest') return [...prev.slice(0, -1), r];
       // 正文换篇：替换栈顶，不累叠
       if (top.kind === 'doc' && r.kind === 'doc') return [...prev.slice(0, -1), r];
-      if (top.kind === r.kind && r.kind !== 'doc') return prev;
+      // **同路由则不重复入栈** —— 判据须为**路由本身**（含其标识），
+      // 不可仅判其「种类」：否则自一集合往另一集合（如大藏经 → 入门）
+      // 皆被判为「同类」而遭弃，遂点击无应（此坑已踩）。
+      if (sameRoute(top, r)) return prev;
       return [...prev, r];
     });
     const from = routeRef.current;
@@ -170,22 +216,37 @@ export default function App() {
   );
 
   // ── 检索（防抖）────────────────────────────────────────────
+  /**
+   * 检索之请求序号 —— 每次检索递增，返归时校验。
+   *
+   * 检索非网络请求（进程内解析索引），无从 `abort`；且 140ms 防抖下
+   * 连续输入会并行多个检索。**若无序号校验，则慢者（旧词）返归时可
+   * 覆盖快者（新词）之结果** —— 读者所见遂与输入框之词不符。
+   * 故以序号判定：返归时序号已非最新，则弃其结果。
+   */
+  const searchSeq = useRef(0);
+
   const runSearch = useCallback(async (q: string) => {
+    const seq = ++searchSeq.current;
     if (!q.trim()) {
       setHits([]);
       setSearchTotal(0);
+      setSearching(false);
       return;
     }
     setSearching(true);
     try {
       const res = await api.search(q, 200);
+      if (seq !== searchSeq.current) return; // 已有更新之检索：弃此旧结果
       setHits(res.hits);
       setSearchTotal(res.total);
       setSearchMs(res.elapsedMs);
     } catch (err) {
+      if (seq !== searchSeq.current) return;
       console.error('检索失败', err);
     } finally {
-      setSearching(false);
+      // 唯有最新之检索方得清除「检索中」（否则旧检索返归即误清）
+      if (seq === searchSeq.current) setSearching(false);
     }
   }, []);
 
@@ -302,7 +363,7 @@ export default function App() {
    *  唤起系统分享面板（移动端无「另存为」对话框）。 */
   const onExportMy = useCallback(async () => {
     const res = await api.exportMy();
-    await shareText(`阅藏经 · 导出我的（${res.docs} 条）`, res.path);
+    await shareText(`阅藏 · 导出我的（${res.docs} 条）`, res.path);
   }, []);
 
   // ── 当前篇目的相邻篇目 ────────────────────────────────────
@@ -375,6 +436,45 @@ export default function App() {
   const notesCount = Object.values(local.annotations).reduce((n, l) => n + l.length, 0);
   const errataCount = Object.values(local.errata ?? {}).reduce((n, l) => n + l.length, 0);
 
+  /**
+   * 一级目录（自左侧菜单移至顶栏「更多」下拉）。
+   *
+   * 与桌面端之左栏同源（`buildNav()`），故两端目录恒同 ——
+   * 差异只在陈现之处：桌面在左，移动在顶栏之「更多」下拉中。
+   */
+  const navItems = useMemo<TitleBarNavItem[]>(() => {
+    return buildNav().map((item) =>
+      item.kind === 'leaf'
+        ? {
+            kind: 'leaf' as const,
+            key: item.key,
+            label: item.label,
+            glyph: item.glyph,
+            route: item.route,
+            accent: item.accent,
+            count:
+              item.route.kind === 'collection'
+                ? (counts.get(item.route.slug) ?? 0)
+                : undefined,
+          }
+        : {
+            kind: 'group' as const,
+            key: item.key,
+            label: item.label,
+            glyph: item.glyph,
+            children: item.children.map((c) => ({
+              kind: 'leaf' as const,
+              key: c.key,
+              label: c.label,
+              glyph: c.glyph,
+              route: c.route,
+              accent: c.accent,
+              count: c.route.kind === 'collection' ? (counts.get(c.route.slug) ?? 0) : undefined,
+            })),
+          },
+    );
+  }, [counts]);
+
   if (!ready) {
     return (
       <div className="boot">
@@ -441,7 +541,6 @@ export default function App() {
       <TitleBar
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'ink' ? 'paper' : 'ink'))}
-        corpus={corpus}
         query={query}
         onQueryChange={onQueryChange}
         onFocusSearch={focusSearch}
@@ -450,23 +549,29 @@ export default function App() {
         onOpenHot={() => go({ kind: 'hot' })}
         onOpenNotes={() => go({ kind: 'notes' })}
         onOpenErrata={() => go({ kind: 'errata' })}
+        onOpenSuggest={() => go({ kind: 'suggest' })}
         shelfCount={shelfCount}
         readCount={readCount}
         notesCount={notesCount}
         errataCount={errataCount}
         onExportMy={onExportMy}
+        onCheckUpdate={() => setUpdateOpen(true)}
+        onAboutSoftware={() => setAboutSoftwareOpen(true)}
         inputRef={searchInputRef}
+        toc={toc}
+        onTocSelect={(i) => scrollToParaRef.current?.(i)}
+        /* 窄屏（移动端）：一级目录与顶栏工具皆并入「更多」下拉，
+           左栏不复存在（故不渲染 Sidebar）。 */
+        compact
+        nav={navItems}
+        onNavigate={go}
+        routeKind={route.kind}
+        activeSlug={route.kind === 'collection' ? route.slug : lastCollection}
+        openMoreSignal={morePulse}
       />
 
       <div className="app-body">
-        {/* 左：一级目录 */}
-        <Sidebar
-          route={route}
-          onNavigate={go}
-          counts={counts}
-          activeSlug={route.kind === 'collection' ? route.slug : lastCollection}
-          albumsPulse={albumsPulse}
-        />
+        {/* 左：一级目录 —— 移动端已移至顶栏「更多」下拉，故不渲染 */}
 
         {/* 右：内容区 —— 可为首页、列表页、正文、检索、书架、批注与关于 */}
         <main className="app-main">
@@ -492,7 +597,15 @@ export default function App() {
             />
           )}
 
-          {route.kind === 'doc' && (
+          {showSuggest && (
+            <SuggestPanel
+              appVersion={APP_VERSION}
+              onCopy={(t) => api.copyText(t)}
+              onOpenUrl={(u) => void api.openUrl(u)}
+            />
+          )}
+
+          {route.kind === 'doc' && !showSuggest && (
             <Reader
               doc={currentDoc}
               loading={current.loading}
@@ -518,6 +631,10 @@ export default function App() {
               onAddErrata={addErrata}
               anchor={pendingAnchor}
               onAnchorDone={() => setPendingAnchor(null)}
+              onTocChange={setToc}
+              onScrollToRegister={(fn) => {
+                scrollToParaRef.current = fn;
+              }}
             />
           )}
 
@@ -530,6 +647,9 @@ export default function App() {
               searching={searching}
               onOpenDoc={openDoc}
               onFocusSearch={focusSearch}
+              /* 卡片滚入视口时按需取摘录（首屏 20 条已由 api.search 预取） */
+              onRequestSnippet={(id) => api.docSnippet(id, query)}
+              docCount={docs.length}
             />
           )}
 
@@ -539,11 +659,11 @@ export default function App() {
               local={local}
               onOpenDoc={openDoc}
               onRemove={toggleShelf}
-              onExport={async (ids) => {
+              onExport={async (ids: string[]) => {
                 // 移动端无桌面端之「另存为」对话框，故导出后经
                 // 系统分享面板交予用户
-                const res = await api.exportMarkdown(ids, '', '阅藏经 · 书架导出');
-                await shareText(`阅藏经 · 书架导出（${res.docs} 篇）`, res.path);
+                const res = await api.exportMarkdown(ids, '', '阅藏 · 书架导出');
+                await shareText(`阅藏 · 书架导出（${res.docs} 篇）`, res.path);
               }}
             />
           )}
@@ -564,7 +684,7 @@ export default function App() {
               onRemove={removeAnnotation}
               onExport={async () => {
                 const res = await api.exportAnnotations('');
-                await shareText(`阅藏经 · 批注导出（${res.docs} 条）`, res.path);
+                await shareText(`阅藏 · 批注导出（${res.docs} 条）`, res.path);
               }}
             />
           )}
@@ -586,7 +706,26 @@ export default function App() {
         corpus={corpus}
         currentDoc={currentDoc}
         progress={currentId ? local.progress[currentId] : undefined}
+        /* 窄屏：删除全部统计信息，仅陈题识一行 */
+        compact
       />
+
+      {/* 设置下拉所开之弹窗：检查更新、关于软件 */}
+      {updateOpen && (
+        <UpdateDialog
+          currentVersion={appVersion}
+          onOpenUrl={(u) => void api.openUrl(u)}
+          onClose={() => setUpdateOpen(false)}
+        />
+      )}
+      {aboutSoftwareOpen && (
+        <AboutSoftwareDialog
+          version={appVersion}
+          platform="移动端（Android / iOS / 鸿蒙）"
+          onOpenUrl={(u) => void api.openUrl(u)}
+          onClose={() => setAboutSoftwareOpen(false)}
+        />
+      )}
     </div>
   );
 }

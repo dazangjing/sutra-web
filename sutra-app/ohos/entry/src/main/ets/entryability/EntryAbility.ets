@@ -1,5 +1,5 @@
 /**
- * 阅藏经 · 鸿蒙端入口 Ability
+ * 阅藏 · 鸿蒙端入口 Ability
  *
  * 仅启 Web 容器；具体界面在 `pages/Index.ets`。
  */
@@ -12,7 +12,7 @@ const TAG = 'SutraOHOS';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    hilog.info(0x0000, TAG, '阅藏经 · 鸿蒙端启动');
+    hilog.info(0x0000, TAG, '阅藏 · 鸿蒙端启动');
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
@@ -26,6 +26,6 @@ export default class EntryAbility extends UIAbility {
   }
 
   onDestroy(): void {
-    hilog.info(0x0000, TAG, '阅藏经 · 鸿蒙端退出');
+    hilog.info(0x0000, TAG, '阅藏 · 鸿蒙端退出');
   }
 }

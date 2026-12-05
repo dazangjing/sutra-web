@@ -2,6 +2,40 @@
   app: {
     signingConfigs: [
       {
+        // 上架（AppGallery）之签名配置 —— **release 型**。
+        //
+        // **勿令其 `material` 之路径失效**，否则 hvigor 构建即报
+        // 「签名材料不存在」而中断。
+        //
+        // 材料之由来与安置：见仓库根 `keys/ohos/README.md`
+        // （自 AppGallery Connect 之「签名配置」下载之
+        //   release 密钥库 `.p12` 与发布证书 `.cer`，
+        //   连同 release profile `.p7b`，置于 `keys/ohos/`）。
+        //
+        // **版本须与 profile 一致**：profile 载 `version-name`，
+        // 与 `AppScope/app.json5` 之 `versionName` 不符者，
+        // 上架时报错 993「Profile文件非法」—— 此坑已踩，勿复。
+        name: 'release',
+        type: 'HarmonyOS',
+        material: {
+          certpath: '../../keys/ohos/yuezang_harmony_release.cer',
+          // 密钥库为 `keys/yuezang_harmony.p12` 之副本
+          // （发布证书正由此库之 CSR 签发，公钥已核一致）：
+          // 别名 `yuezang_harmony`，口令见 `keys/keygen.md`。
+          keyAlias: 'yuezang_harmony',
+          keyPassword: '00000031ce6c4113d8a6cf9969feae9595681657f3e443a26ab51debb1f095aa72ef54d4ce4cd50ea9e9ce503e90423a369f975656877e716c80093b4a9b7621c1',
+          profile: '../../keys/ohos/yuezang_harmonyRelease.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: '../../keys/ohos/yuezang_harmony_release.p12',
+          storePassword: '00000031ce6c4113d8a6cf9969feae9595681657f3e443a26ab51debb1f095aa72ef54d4ce4cd50ea9e9ce503e90423a369f975656877e716c80093b4a9b7621c1',
+        },
+      },
+      {
+        // 本地调试之签名配置 —— **debug 型**（带 UDID 白名单）。
+        //
+        // 由 DevEco Studio 自动生成于 `~/.ohos/config/`，
+        // 供 `hdc install` 侧载调试；**不可用于上架**
+        // （AppGallery 拒收 debug 型 profile，报错 993）。
         name: 'default',
         type: 'HarmonyOS',
         material: {
@@ -18,10 +52,63 @@
     products: [
       {
         name: 'default',
-        signingConfig: 'default',
-        compatibleSdkVersion: '26.0.1',
+        // 上架包用 release 签名配置（**勿改为 default** ——
+        // debug 型 profile 会被 AppGallery 拒收，报错 993）。
+        signingConfig: 'release',
+        // **API 版本须取 release 线，勿取 beta** ——
+        // AppGallery 之审核曰「应用使用了 HarmonyOS beta 版本的 API」，
+        // 拒收；须改用 release 版本之 API 方可上架（此坑已踩）。
+        //
+        // **本工程实际所需之 API 甚旧**：所用者皆 `@since 9/10/11` ——
+        // `util.Base64Helper`（@9）、`utd.UniformDataType`（@10）、
+        // `systemShare.SharedData`／`ShareController.show`（@11）、
+        // `webview.WebviewController`（@9）。故降至 **API 24**
+        // （HarmonyOS 6.1.1，release 线之末）毫无妨碍。
+        //
+        // 映射（自 SDK 之 `sdkApiVersionMap.json`）：
+        //   API 20 = HarmonyOS 6.0.0　API 24 = 6.1.1（release 之末）
+        //   API 26 = 26.0.x（**Beta**，不可用于上架）
+        // **格式**：API 10–25 须作 `'版本号(API号)'`（如 `'5.0.0(12)'`），
+        // API 26 及其后则作 `'版本号'`（如 `'26.0.0'`）——
+        // 否则 hvigor 报 00306042「Specification Limit Violation」。
+        //
+        // 映射（自 SDK 之 `sdkApiVersionMap.json`）：
+        //   API 20 = HarmonyOS 6.0.0　API 24 = 6.1.1（release 之末）
+        //   API 26 = 26.0.x（**Beta**，不可用于上架）
+        compatibleSdkVersion: '6.1.1(24)',
         runtimeOS: 'HarmonyOS',
-        targetSdkVersion: '26.0.1',
+        targetSdkVersion: '6.1.1(24)',
+        // **`compileSdkVersion` 须显式指定且指 release 版 SDK** ——
+        // 仅改 `compatibleSdkVersion`/`targetSdkVersion` 不足以消
+        // Beta1 戳：hvigor 默认以**已装最新 SDK** 编译，
+        // 纵 compatible/target 已降至 24，pack.info 之
+        // `apiVersion.releaseType` 仍为 **Beta1**（实测：00:11 所建
+        // v1.0.0.app 即如此，AGC 仍拒「使用了 beta 版本的 API」）。
+        // 现所装 SDK 为 **HarmonyOS 26.0.1.130（Release）**
+        // （`Contents/sdk/default`，2026-12-02 自 Beta1 .120 更新），
+        // 故 compileSdkVersion 指 `'26.0.1'`（API 26+ 格式：仅版本号，
+        // 无括注）；compatible/target 维持 `'6.1.1(24)'` 以广纳 6.x 设备。
+        compileSdkVersion: '26.0.1',
+        // **须置 `appWithSignedPkg: true`** —— 否则 `.app` 内之 `.hap`
+        // **无签名**（此坑已踩，勿复）。
+        //
+        // **原委**：hvigor 之 `PackageApp` 收集模块 HAP 时取的是
+        // **未签名**者（`getModuleTargetOutputFileName(name, false)`），
+        // 故 `.app` 内之 `.hap` 恒无签名块；
+        // 而 `SignPackagesFromApp`（负责解包→签名→重打包）之入口
+        // 有一句 `if (!appWithSignedPkg) return;` ——
+        // **未置此选项则该任务直接跳过**，签名遂不施于 `.app`。
+        // 置之，则其解 `.app`、逐一签名其内之 `.hap`、再重打包。
+        //
+        // **症状**：hvigor 日志言 `SignHap`/`SignApp` 皆「Finished」，
+        // 而所得之 `.app` 内之 `.hap` **查无签名块**
+        // （魔数 `cdfc8953c6c846e0`）——
+        // 上架 AppGallery 遂报 **993「Profile文件非法」**。
+        buildOption: {
+          packOptions: {
+            appWithSignedPkg: true,
+          },
+        },
       },
     ],
     buildModeSet: [

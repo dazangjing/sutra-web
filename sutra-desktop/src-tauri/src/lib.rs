@@ -1,4 +1,4 @@
-//! 阅藏经 · 桌面端主进程
+//! 阅藏 · 桌面端主进程
 //!
 //! 职责：
 //!   * 装载随包内置的语料（3,684 篇 / 1,338 幅配图）
@@ -8,6 +8,7 @@
 //!   * 导出（Markdown / 纯文本）
 
 pub mod corpus;
+pub mod export;
 
 use std::collections::HashMap;
 use std::fs;
@@ -398,44 +399,26 @@ fn export_markdown(
     title: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<ExportResult, String> {
-    let mut out = String::new();
-    if let Some(t) = &title {
-        out.push_str(&format!("# {t}\n\n"));
-    }
-    let mut count = 0usize;
+    // 格式经共享层之规范（实现于 `export.rs`，金标准见
+    // `packages/sutra-shared/src/lib/export.test.ts` 与
+    // `tests/export_test.rs`）—— 两端必同。
+    let mut docs = Vec::new();
     for id in &ids {
         let Ok(doc) = state.corpus.doc_full(id, corpus::LANG_ZH) else {
             continue;
         };
-        count += 1;
-        out.push_str(&format!("---\n\n# {}\n\n", doc.meta.title));
-        if !doc.meta.byline.is_empty() {
-            out.push_str(&format!(
-                "*{}：{}*\n\n",
-                doc.meta.byline_label, doc.meta.byline
-            ));
-        }
-        let mut meta = Vec::new();
-        if !doc.meta.canon.is_empty() {
-            meta.push(format!("藏经 {}", doc.meta.canon));
-        }
-        if !doc.meta.division.is_empty() {
-            meta.push(format!("部类 {}", doc.meta.division));
-        }
-        if doc.meta.juan_count > 0 {
-            meta.push(format!("{} 卷", doc.meta.juan_count));
-        }
-        if !meta.is_empty() {
-            out.push_str(&format!("> {}\n\n", meta.join(" · ")));
-        }
-        for para in &doc.paragraphs {
-            if para.level >= 2 && para.level <= 3 {
-                out.push_str(&format!("{} {}\n\n", "#".repeat(para.level as usize), strip_tags(&para.t)));
-            } else {
-                out.push_str(&format!("{}\n\n", strip_tags(&para.t)));
-            }
-        }
+        let paras = doc
+            .paragraphs
+            .iter()
+            .map(|p| export::Para {
+                t: p.t.clone(),
+                level: p.level,
+            })
+            .collect();
+        docs.push((doc.meta.clone(), paras));
     }
+    let count = docs.len();
+    let out = export::render_markdown(&docs, title.as_deref());
     let bytes = out.len();
     fs::write(&path, out).map_err(|e| format!("写入失败：{e}"))?;
     Ok(ExportResult {
@@ -452,19 +435,24 @@ fn export_text(
     path: String,
     state: State<'_, AppState>,
 ) -> Result<ExportResult, String> {
-    let mut out = String::new();
-    let mut count = 0usize;
+    // 格式经共享层之规范（实现于 `export.rs`）
+    let mut docs = Vec::new();
     for id in &ids {
         let Ok(doc) = state.corpus.doc_full(id, corpus::LANG_ZH) else {
             continue;
         };
-        count += 1;
-        out.push_str(&format!("{}\n{}\n\n", doc.meta.title, "=".repeat(doc.meta.title.chars().count())));
-        for para in &doc.paragraphs {
-            out.push_str(&strip_tags(&para.t));
-            out.push_str("\n\n");
-        }
+        let paras = doc
+            .paragraphs
+            .iter()
+            .map(|p| export::Para {
+                t: p.t.clone(),
+                level: p.level,
+            })
+            .collect();
+        docs.push((doc.meta.clone(), paras));
     }
+    let count = docs.len();
+    let out = export::render_text(&docs);
     let bytes = out.len();
     fs::write(&path, out).map_err(|e| format!("写入失败：{e}"))?;
     Ok(ExportResult {
@@ -481,7 +469,9 @@ fn export_annotations(
     state: State<'_, AppState>,
 ) -> Result<ExportResult, String> {
     let local = state.local.lock().unwrap();
-    let mut out = String::from("# 摘录与批注\n\n");
+    // 格式经共享层之规范（实现于 `export.rs`）—— 与移动端必同
+    // （此前移动端缺题署行，差异即重复实现所致，已修）。
+    let mut docs = Vec::new();
     let mut count = 0usize;
 
     // 依篇目顺序输出
@@ -492,23 +482,18 @@ fn export_annotations(
         if list.is_empty() {
             continue;
         }
-        out.push_str(&format!("## {}\n\n", meta.title));
-        if !meta.byline.is_empty() {
-            out.push_str(&format!("*{}：{}*\n\n", meta.byline_label, meta.byline));
-        }
-        for ann in list {
-            // 划线者以 <u> 记之（Markdown 通用下划线之记法）
-            if ann.underline {
-                out.push_str(&format!("> <u>{}</u>\n\n", ann.quote));
-            } else {
-                out.push_str(&format!("> {}\n\n", ann.quote));
-            }
-            if !ann.note.is_empty() {
-                out.push_str(&format!("{}\n\n", ann.note));
-            }
-        }
+        let anns = list
+            .iter()
+            .map(|a| export::Ann {
+                quote: a.quote.clone(),
+                note: a.note.clone(),
+                underline: a.underline,
+            })
+            .collect();
         count += list.len();
+        docs.push((meta.clone(), anns));
     }
+    let out = export::render_annotations(&docs);
     let bytes = out.len();
     fs::write(&path, out).map_err(|e| format!("写入失败：{e}"))?;
     Ok(ExportResult {
@@ -571,7 +556,7 @@ fn export_my(path: String, state: State<'_, AppState>) -> Result<ExportResult, S
     let ann_count: usize = local.annotations.values().map(Vec::len).sum();
     let err_count: usize = local.errata.values().map(Vec::len).sum();
     let payload = MyExport {
-        app: "阅藏经".into(),
+        app: "阅藏".into(),
         exported_at: iso_utc(unix_secs()),
         shelf: local.shelf.clone(),
         progress: local.progress.clone(),
@@ -601,23 +586,6 @@ fn write_pdf(path: String, data: Vec<u8>) -> Result<(), String> {
     fs::write(&path, data).map_err(|e| format!("写入失败：{e}"))
 }
 
-fn strip_tags(html: &str) -> String {
-    let mut out = String::with_capacity(html.len());
-    let mut in_tag = false;
-    for ch in html.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
-        }
-    }
-    out.replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-}
-
 // ── 入口 ──────────────────────────────────────────────────────────
 
 /// 应用菜单：桌面端的基本仪式感。
@@ -631,7 +599,7 @@ fn build_menu(app: &tauri::App) -> tauri::Result<()> {
     let bigger = MenuItem::with_id(app, "bigger", "放大字号", true, Some("CmdOrCtrl+Plus"))?;
     let smaller = MenuItem::with_id(app, "smaller", "缩小字号", true, Some("CmdOrCtrl+Minus"))?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let quit = PredefinedMenuItem::quit(app, Some("退出阅藏经"))?;
+    let quit = PredefinedMenuItem::quit(app, Some("退出阅藏"))?;
 
     // Tauri 2.12 的 with_items(app, text, enabled, items)。
     // 各菜单项类型不同（MenuItem / PredefinedMenuItem），

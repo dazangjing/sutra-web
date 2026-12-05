@@ -1,0 +1,177 @@
+/* ══════════════════════════════════════════════════════════════
+   阅藏 · 移动端平台层（于共享版式之后引入，可覆写）
+   移动特有：安全区（刘海屏／手势条）、系统栏、状态栏高度。
+   ══════════════════════════════════════════════════════════════ */
+
+/* 移动端墨色较共享层略提亮，以适应原生窗口对比 */
+[data-theme='ink'] {
+  --yzj-surface: #333940;
+  --yzj-titlebar: #24282d;
+  --yzj-ink: #e6ece9;
+  --yzj-ink-2: #b3bfbc;
+  --yzj-panel: rgb(255 255 255 / 0.05);
+  --yzj-panel-2: rgb(255 255 255 / 0.09);
+  --yzj-line: rgb(125 226 199 / 0.2);
+  --yzj-line-2: rgb(190 210 220 / 0.14);
+  --yzj-reader: #333940;
+}
+
+/* 素白：仅补平台特有变量，--yzj-ink #16202b 等自共享层 paper 值取 */
+[data-theme='paper'] {
+  /* 内容栏目：较整体底色略浅 */
+  --yzj-surface: #ffffff;
+  --yzj-titlebar: #f7f9fb;
+  --yzj-reader: #f7f9fb;
+}
+
+/* ── 安全区适配 ────────────────────────────────────────────────
+   刘海屏与手势条（home indicator）须避让，否则底栏与正文末行被遮。
+   `env()` 于不support之环境回落 0，故可安全使用。
+
+   注：此前移动端之 `app.css` 为桌面端之逐字拷贝，
+   `env(safe-area-inset-*)` 命中 0 处 —— 而 `tokens.css` 之注释
+   却声称「安全区、系统栏」，文档与实现不符（此坑已踩）。
+   故安全区适配今置于此**移动端平台层**。 */
+
+:root {
+  /* 安全区内边距（可覆） */
+  --yzj-safe-top: env(safe-area-inset-top, 0px);
+  --yzj-safe-right: env(safe-area-inset-right, 0px);
+  --yzj-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --yzj-safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* 标题栏：避让顶部刘海（状态栏区） */
+.titlebar {
+  padding-top: var(--yzj-safe-top);
+  height: calc(46px + var(--yzj-safe-top));
+}
+
+/* ── 品牌区「阅藏」二字：强制横排 ───────────────────────────────
+   LOGO（圆相闭环之徽）右侧之「阅藏」必横排 —— 不折作两行、
+   不竖排。共享层 `.titlebar-name` 已定 `writing-mode: horizontal-tb`
+   与 `white-space: nowrap`，此处再免其被顶栏其余部分挤压，
+   且于窄屏略收其字号与字距，以省顶栏之地。 */
+.titlebar-name {
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+  word-break: keep-all;
+  flex-shrink: 0;
+}
+
+/* ── 品牌之副题「遍阅大藏 · 云水禅心」：移动端一律不显 ────────────
+   顶栏须容一级目录之通览（七项），副题徒占其位。
+   **此非窄屏之限** —— 移动端之平板（>560px）亦不显，
+   故此规则置于媒体查询之外（桌面端则保留其副题，
+   见 `sutra-desktop/src/styles/platform.css` —— 桌面端无此条）。
+   注：底部通栏（状态栏）之题识「遍阅大藏 · 云水禅心」**仍存**
+   （`StatusBar` 之 `compact`），二者不同处，勿混。 */
+.titlebar-tag {
+  display: none;
+}
+
+/* ── 顶栏之窄屏适配（手机宽度）────────────────────────────────
+   手机之宽（360–430px）不足以容「品牌 + 检索 + 六钮 + 二钮」：
+   实测 390px 视口下顶栏之 scrollWidth 达 565px，工具组被挤至零宽，
+   其钮溢出视口右缘而为「设置／切换」二钮所掩 —— 故「建议」等钮
+   虽在 DOM 中却不可点（此坑已踩）。
+
+   今之制（窄屏重构）：
+   ① 左侧一级目录移至顶栏**通览**（`TitleBar` 之 `compact`）——
+      一级目录七项（首页、大藏经、入门、禅宗、专辑、近代著作、
+      关于）自左至右平陈于顶栏，**宽度不足者折入右侧「更多」下拉**
+      （折叠之界由 JS 实测各项目之实宽而定）；
+      故**左栏不复存在**（`App.tsx` 不渲染 `Sidebar`）；
+   ② 顶栏之六工具（热读／书架／已读／批注／纠错／建议）并入
+      「更多」下拉之「功能」组；
+   ③ 品牌之徽隐去，仅存「阅藏」（副题则移动端一律不显，见上）；
+   ④ **检索框默认收为 15px**（仅余放大镜之钮），聚焦方展开
+      （`TitleBar` 之 `is-compact`）；窄屏下快捷键提示与清空钮亦隐；
+   ⑤ 右侧二钮 + 「更多」钮固定，恒在视口之内。
+
+   宽屏（平板／桌面）不受此影响 —— 皆在媒体查询之内。 */
+@media (max-width: 560px) {
+  /* 品牌：隐徽，仅存名；且不换行、不压缩 */
+  .titlebar-seal {
+    display: none;
+  }
+
+  .titlebar-brand {
+    flex-shrink: 0;
+  }
+
+  .titlebar-name {
+    font-size: 14px;
+    letter-spacing: 0.06em;
+  }
+
+  .titlebar {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  /* 检索：窄屏收为 15px（放大镜之钮），聚焦方展开
+     —— 共享层 `.titlebar-search.is-compact` 已定其宽度与展开之动画，
+     此处只须免其夺取弹性空间（否则目录通览无地可陈）。 */
+  .titlebar-search.is-compact {
+    flex: 0 0 15px;
+    width: 15px;
+    min-width: 15px;
+  }
+
+  .titlebar-search.is-compact:focus-within {
+    flex: 0 0 140px;
+    width: 140px;
+    min-width: 140px;
+  }
+
+  /* 目录通览：弹性占满余宽；不足者由 JS 折入「更多」 */
+  .titlebar-nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* 右侧二钮 + 更多钮：固定，不为检索所挤 */
+  .titlebar-right {
+    flex-shrink: 0;
+  }
+
+  .titlebar-more {
+    flex-shrink: 0;
+  }
+}
+
+/* 侧栏：左侧避让（横屏刘海）
+   —— 移动端已无左栏（一级目录移至顶栏「更多」下拉），故此规则
+      在移动端不再生效；保留以备将来。 */
+.sidebar {
+  padding-left: var(--yzj-safe-left);
+}
+
+/* ── 主体：单栏 ────────────────────────────────────────────────
+   移动端无左栏 —— 一级目录（首页、大藏经、入门、禅宗、专辑、
+   近代著作、关于）移至顶栏「更多」下拉，故主体只余内容区。
+   共享层 `.app-body` 为两栏网格（auto + 1fr），于移动端改为
+   单栏（内容区独占）。 */
+.app-body {
+  display: block;
+}
+
+.app-main {
+  height: 100%;
+  /* 移动端：内容区左右各留 10px（共享层 `.app-main` 之 padding: 10px）
+     之外，更须避让横屏之刘海 */
+  padding-right: calc(10px + var(--yzj-safe-right));
+  padding-left: calc(10px + var(--yzj-safe-left));
+}
+
+/* 状态栏（底部）：避让手势条 */
+.statusbar {
+  padding-bottom: var(--yzj-safe-bottom);
+}
+
+/* 正文纸面：底部避让手势条，末行不致被遮 */
+.reader-paper {
+  padding-bottom: calc(30px + var(--yzj-safe-bottom));
+}

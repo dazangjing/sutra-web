@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { SUTRA_DOC_LANG, type SutraLang } from 'sutra-shared/config/sutra';
+import type { SutraApi } from 'sutra-shared/lib/api-contract';
 import type {
   CorpusInfo,
   Doc,
@@ -12,8 +13,10 @@ import type {
 } from './types';
 
 /** 主进程命令的薄封装。所有调用皆在本地完成，不经网络。 */
-
-export const api = {
+export const api: SutraApi & {
+  docSnippet: (id: string, query: string) => Promise<string>;
+  writePdf: (path: string, data: Uint8Array) => Promise<void>;
+} = {
   corpusInfo: () => invoke<CorpusInfo>('corpus_info'),
   allDocs: () => invoke<DocMeta[]>('all_docs'),
   getDoc: (id: string, lang: SutraLang = SUTRA_DOC_LANG) =>
@@ -56,4 +59,20 @@ export const api = {
   /** 将 PDF 字节写入指定路径（前端经 html2canvas + jsPDF 生成，主进程落盘） */
   writePdf: (path: string, data: Uint8Array) =>
     invoke<void>('write_pdf', { path, data }),
+
+  /** 打开外部链接（系统默认浏览器；经 Tauri 之 opener 插件） */
+  openUrl: async (url: string) => {
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
+    await openUrl(url);
+  },
+
+  /** 复制文本至剪贴板；回传是否成功 */
+  copyText: async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  },
 };

@@ -1,6 +1,6 @@
-# 阅藏经 · 移动端
+# 阅藏 · 移动端
 
-阅藏经的 Android / iOS / 鸿蒙（OHOS）移动应用。基于 **Capacitor 7 + React 18 + TypeScript**，
+阅藏的 Android / iOS / 鸿蒙（OHOS）移动应用。基于 **Capacitor 7 + React 18 + TypeScript**，
 复用桌面端之 React 界面与共享层之全局配置，内置 CBETA 大藏经全量语料，**完全离线可用**。
 
 ---

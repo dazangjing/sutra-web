@@ -85,6 +85,14 @@ def resolve_root(env_key: str, config_key: str, fallbacks) -> str:
 
     依此，三个工具群组（XML→JSON、资料库建置 ``lib``、阅读版 ``md``）
     之资料根目录皆可由设定档或环境变数覆写，不依赖程式码位置。
+
+    **语料库三类根（阅读版／专题／资源）另循共享层之定位**
+    （`packages/sutra-shared/scripts/corpus_paths.py`）——
+    该处为**单一真源**，本函数与之协同：
+    凡语料库之根（`sutra_md_zh`／`sutra_md_tw`／`sutra_subject`／
+    `sutra_assets`），皆先问共享层；共享层不可得（如工具链独立
+    发行时），方才回退本地之 env → config → 同级之序。
+    此前二者各有一套查找序，相左时遂生歧义 —— 故今统一。
     """
     env = os.environ.get(env_key)
     if env:
@@ -98,6 +106,67 @@ def resolve_root(env_key: str, config_key: str, fallbacks) -> str:
         if os.path.isdir(path):
             return path
     return cands[0] if cands else base
+
+
+#: 共享层之语料库定位模块（`packages/sutra-shared/scripts/corpus_paths.py`）
+#: —— **单一真源**；工具链独立发行时为 None。
+_shared_corpus_paths = None
+
+
+def _load_shared_corpus_paths():
+    """载入共享层之语料库定位模块（不可得则返回 None）。"""
+    global _shared_corpus_paths
+    if _shared_corpus_paths is not None:
+        return _shared_corpus_paths
+    # 工具链已迁入本仓库，故共享层在仓库之 `packages/sutra-shared/scripts/`
+    repo_root = os.path.dirname(TOOL_ROOT)
+    shared = os.path.join(repo_root, "packages", "sutra-shared", "scripts")
+    if os.path.isfile(os.path.join(shared, "corpus_paths.py")):
+        if shared not in sys.path:
+            sys.path.insert(0, shared)
+        try:
+            import corpus_paths  # type: ignore
+            _shared_corpus_paths = corpus_paths
+        except ImportError:
+            _shared_corpus_paths = None
+    return _shared_corpus_paths
+
+
+def resolve_corpus_root(dir_name: str) -> str:
+    """
+    定位语料库之根（阅读版／专题／资源）—— **单一真源**：
+
+    共享层 `packages/sutra-shared/scripts/corpus_paths.py`
+    之 `resolve_corpus_root()`（查找序：环境变数 → 仓库根 →
+    仓库内共享内容 → 工具链配置 → 平级资料库）。
+
+    工具链独立发行（不含共享层）时，回退至本地之
+    env → config → 同级之序。
+
+    :param dir_name: `sutra_md_zh`／`sutra_md_tw`／`sutra_subject`／`sutra_assets`
+    """
+    shared = _load_shared_corpus_paths()
+    if shared is not None:
+        return str(shared.resolve_corpus_root(dir_name))
+    # 回退：本地之 env → config → 同级
+    env_key = {
+        "sutra_md_zh": "SUTRA_MD_ROOT",
+        "sutra_md_tw": "SUTRA_MD_ROOT_TW",
+        "sutra_subject": "SUTRA_SUBJECT_ROOT",
+        "sutra_assets": "SUTRA_ASSETS_ROOT",
+    }.get(dir_name)
+    if env_key:
+        env = os.environ.get(env_key)
+        if env:
+            return os.path.abspath(env)
+    cfg_key = {
+        "sutra_md_zh": "md_root",
+        "sutra_subject": "subject_root",
+        "sutra_assets": "assets_root",
+    }.get(dir_name)
+    if cfg_key and _CONFIG.get(cfg_key):
+        return os.path.abspath(_CONFIG[cfg_key])
+    return os.path.abspath(os.path.join(os.path.dirname(TOOL_ROOT), dir_name))
 
 # 沿用的旧别名（供外部程式码相容）
 DEFAULT_SRC = SRC_ROOT

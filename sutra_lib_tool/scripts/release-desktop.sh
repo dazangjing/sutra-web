@@ -148,7 +148,7 @@ if [[ "$build_macos" == false ]]; then
   fi
 fi
 
-echo "前置校验通过：${release_tag}（阅藏经 ${release_version}），语料源 ${corpus_tag}"
+echo "前置校验通过：${release_tag}（阅藏 ${release_version}），语料源 ${corpus_tag}"
 if [[ "$dry_run" == true ]]; then
   echo "Dry run：未触发 GitHub Actions。"
   exit 0

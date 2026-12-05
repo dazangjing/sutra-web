@@ -4,70 +4,13 @@
  * 两端同源，单处维护 —— 改文案于此即可。
  */
 
-/** 年运行成本（元） */
-export const annualCosts = [
-  {
-    item: '站点托管与流量',
-    amount: 1820,
-    note: '静态站点托管、CDN 分发与带宽年费',
-  },
-  {
-    item: '大模型 API（Token）',
-    amount: 1600,
-    note: '语料整理、导读撰写与义理提要生成之模型调用费',
-  },
-] as const;
-
-export const annualCostTotal = annualCosts.reduce((s, c) => s + c.amount, 0);
-
-export interface Donor {
-  name: string;
-  /** 部分脱敏的来源账号，供捐赠者核对 */
-  account: string;
-  amount: number;
-  date: string;
-}
-
-export const donors: Donor[] = [
-  { name: '示例·居士', account: 'z***@example.com', amount: 0, date: '2026-11-17' },
-];
-
-export const donatedTotal = donors.reduce((s, d) => s + d.amount, 0);
-
-/** 成本与捐助之差：正数为未覆盖缺口（由维护者自补），负数为结余 */
-export const balance = donatedTotal - annualCostTotal;
-
-/** 运营模式 */
-export const operationPrinciples = [
-  {
-    title: '完全公益',
-    detail:
-      '本站对一切读者免费开放：不设付费墙、不设会员、不投放广告、不要求注册、不向任何阅读行为收费。全部经文、导读、统计与工具皆免费取用，桌面端亦然 —— 应用本身完全离线可用，不联网、不上传、不追踪。',
-  },
-  {
-    title: '开放为公',
-    detail:
-      '站点源码与构建流程公开于 GitHub，任何人可检视、可复制、可自行部署。正文依 CBETA 中華電子佛典協會整理本录入，学习与研究自由引用，引用时请核对原典。',
-  },
-  {
-    title: '成本自担',
-    detail:
-      '当前是居士烧token完成初版, 后续维护成本再看',
-  },
-] as const;
-
-/** 捐助去向 */
-export const fundUsage = [
-  { item: '软件开发', note: '提供Android版本、iOS版本、华为鸿蒙版本, 不再提供Web网站和小程序' },
-] as const;
-
 /** 关于页之章节 */
 export const aboutSections = [
   {
     title: '缘起',
     body: [
-      '佛经自第一次结集至今，历朝历代、东西国别，皆有整理与翻译。阅藏经把这些散落在各藏各本中的典籍，按经、律、论与近现代著述分门别类，录为可逐篇翻阅之文本；纸质大藏经一套数万元，须独立书架安置，于普通读者不甚亲切。',
-      '大藏经浩瀚，起于一枚巴梨陀、共诵之结集，终于宋元明清数千卷之雕版、印本。其量之大，非一目可尽；其义之深，非一读可穷。阅藏经取三事为纲：以统计为骨，让读者先见其大体；以原典为肉，逐篇录入正文，可读可校；以目录学与近代教史为睛，为旧典开出新的读法。',
+      '佛经自第一次结集至今，历朝历代、东西国别，皆有整理与翻译。阅藏把这些散落在各藏各本中的典籍，按经、律、论与近现代著述分门别类，录为可逐篇翻阅之文本；纸质大藏经一套数万元，须独立书架安置，于普通读者不甚亲切。',
+      '大藏经浩瀚，起于一枚巴梨陀、共诵之结集，终于宋元明清数千卷之雕版、印本。其量之大，非一目可尽；其义之深，非一读可穷。阅藏取三事为纲：以统计为骨，让读者先见其大体；以原典为肉，逐篇录入正文，可读可校；以目录学与近代教史为睛，为旧典开出新的读法。',
     ],
   },
   {

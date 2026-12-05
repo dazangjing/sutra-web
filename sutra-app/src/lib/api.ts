@@ -32,12 +32,31 @@ import type {
   SearchResult,
 } from 'sutra-shared/types';
 import { SUTRA_DOC_LANG, type SutraLang } from 'sutra-shared/config/sutra';
+import type { SutraApi } from 'sutra-shared/lib/api-contract';
+import { renderAnnotations, renderMarkdown, renderText } from 'sutra-shared/lib/export';
+import { buildSnippet } from 'sutra-shared/lib/snippet';
+import { LruCache } from 'sutra-shared/lib/lru';
 import { searchIndex } from './search.ts';
 import { readCorpusJson } from './corpus-io.ts';
 import { assetPrefix } from './assets.ts';
 
 /** 本地状态之键 */
 const STATE_KEY = 'yzj.local.state';
+
+/**
+ * 全文缓存之条目上限（篇）。
+ *
+ * 语料最长一篇 231,651 段，全文缓存无上限则读者翻阅愈久内存愈涨，
+ * 移动端 WebView 终至 OOM（此坑已踩）。故以 LRU 限为 50 篇。
+ */
+const DOC_CACHE_MAX = 50;
+
+/**
+ * 块组缓存之条目上限（组，每组 `CHUNKS_PER_FILE` = 20 块）。
+ *
+ * 分块装载只前向读取，故淘汰旧组不致阅读中途重取。
+ */
+const GROUP_CACHE_MAX = 50;
 
 const isNative = (): boolean => {
   const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -58,6 +77,8 @@ declare global {
       writeFileBase64?: (name: string, base64: string) => string;
       /** 唤起系统分享面板（uri 可为 file:// 或绝对路径） */
       share?: (title: string, uri: string) => void;
+      /** 唤起系统浏览器打开链接（建议提交之 issue 链接） */
+      openUrl?: (url: string) => void;
     };
   }
 }
@@ -154,8 +175,8 @@ export async function allDocs(): Promise<DocMeta[]> {
   return (await loadManifest()).docs;
 }
 
-/** 语料正文之缓存（按篇目 id） */
-const docCache = new Map<string, Doc>();
+/** 语料正文之缓存（按篇目 id）—— 有界（LRU），免无限增长致 OOM */
+const docCache = new LruCache<string, Doc>(DOC_CACHE_MAX);
 
 /**
  * 取单篇之篇首档（元数据、块数、标题目次）。
@@ -170,13 +191,17 @@ export async function getDocHead(id: string, lang: SutraLang = SUTRA_DOC_LANG): 
   return raw;
 }
 
-// 每档 g<k>.json 所含块数 —— **须与 sutra-app/scripts/build-corpus.py 之
-// CHUNKS_PER_FILE 一致**（改一处必改另一处）。移动端语料诸块按此归组，
-// 以避 APK／HAP 之 zip 条目上限（65,535）。
-const CHUNKS_PER_FILE = 20;
+// 每档 g<k>.json 所含块数 —— 取自共享层 `corpus-constants.ts`（单一真源）。
+// 移动端语料诸块按此归组，以避 APK／HAP 之 zip 条目上限（65,535）。
+// 此前此常数于构建脚本与此处各存一份，「改一处必改另一处」，故已上提。
+import { CHUNKS_PER_FILE } from 'sutra-shared/lib/corpus-constants';
 
-/** 已取之块组缓存：`<lang>/<id>/<k>` → 该组诸块（段落数组之数组）。 */
-const groupCache = new Map<string, Paragraph[][]>();
+/** 已取之块组缓存：`<lang>/<id>/<k>` → 该组诸块（段落数组之数组）。
+ *
+ * 有界（LRU）—— 分块装载**只前向读取**（块 0,1,2…），故淘汰旧组
+ * 不致阅读中途重取；唯换篇重返或 `getDoc()` 重取全文时方重读。
+ */
+const groupCache = new LruCache<string, Paragraph[][]>(GROUP_CACHE_MAX);
 
 /** 取某篇第 k 组块（带缓存）。 */
 async function getChunkGroup(
@@ -229,25 +254,57 @@ export async function getDocChunk(
 /**
  * 取单篇正文（全量，兼容旧调用；大篇甚重，勿常用）。
  */
-export async function getDoc(id: string): Promise<Doc> {
-  const hit = docCache.get(id);
+/**
+ * 取单篇之全部正文（段落化，全量合并）。
+ *
+ * **仅供导出等需全文者**，勿用于阅读路径（阅读路径走分块取文）。
+ *
+ * 繁体（`lang: 'tw'`）亦由此并入 —— 故取全文时**必传语言**，
+ * 否则所得恒为简体（此坑已踩：桌面端之 `getDoc` 带 `lang` 参数，
+ * 移动端曾无之，遂于导出繁体时误得简体）。
+ */
+export async function getDoc(id: string, lang: SutraLang = SUTRA_DOC_LANG): Promise<Doc> {
+  const key = `${lang}/${id}`;
+  const hit = docCache.get(key);
   if (hit) return hit;
-  const head = await getDocHead(id);
+  const head = await getDocHead(id, lang);
   const paragraphs: Paragraph[] = [];
   for (let i = 0; i < head.chunks; i += 1) {
-    paragraphs.push(...(await getDocChunk(id, i)));
+    paragraphs.push(...(await getDocChunk(id, i, lang)));
   }
   const raw = { ...head, paragraphs } as Doc;
 
-  docCache.set(id, raw);
+  docCache.set(key, raw);
   return raw;
 }
 
 // ── 检索 ─────────────────────────────────────────────────────────
 
+/**
+ * 检索时**预取**摘录之条数。
+ *
+ * 摘录须取全文而后寻命中处（`buildDocSnippet` → `getDoc`），代价高昂：
+ * 实测 200 条命中各取全文，须下载 **73 MB**、耗时 **8 秒**。
+ * 故仅为首屏可见之 20 条预取；其余由 `SearchPanel` 于卡片**滚入视口时**
+ * 按需索取（`docSnippet`）。读者所见者方取之。
+ */
+const SNIPPET_EAGER = 20;
+
 export async function search(query: string, limit = 50): Promise<SearchResult> {
   const t0 = performance.now();
-  const hits = await searchIndex(query, limit);
+  // 篇目元数据取自 manifest 缓存（与索引同源同序）—— 不另载
+  // `docs-index.json`（其与 manifest 之 `docs` 完全重复，昔者两度解析）。
+  const { docs } = await loadManifest();
+  const hits = await searchIndex(query, limit, docs);
+  // 补摘录 —— 与桌面端 Rust 侧同法。
+  // 此前移动端恒返空摘录（`snippet: ''`），而检索面板两端同渲染
+  // `hit.snippet`，故移动端之结果恒无摘要（此坑已踩）。
+  // 今为首屏之若干条**并行**预取（`Promise.all`，非逐篇串行）。
+  await Promise.all(
+    hits.slice(0, SNIPPET_EAGER).map(async (hit) => {
+      hit.snippet = await buildDocSnippet(hit.id, query);
+    }),
+  );
   return {
     hits,
     total: hits.length,
@@ -255,13 +312,18 @@ export async function search(query: string, limit = 50): Promise<SearchResult> {
   };
 }
 
+/** 取某篇之摘录（命中词高亮；经共享层 `snippet.ts`，与桌面端同法） */
+async function buildDocSnippet(id: string, query: string): Promise<string> {
+  try {
+    const doc = await getDoc(id);
+    return buildSnippet(doc.paragraphs, query, 40);
+  } catch {
+    return '';
+  }
+}
+
 export async function docSnippet(id: string, query: string): Promise<string> {
-  const doc = await getDoc(id);
-  const plain = doc.paragraphs.map((p) => p.t).join('\n');
-  const at = plain.indexOf(query);
-  if (at < 0) return '';
-  const from = Math.max(0, at - 40);
-  return (from > 0 ? '…' : '') + plain.slice(from, at + query.length + 40) + '…';
+  return buildDocSnippet(id, query);
 }
 
 // ── 本地状态之操作 ───────────────────────────────────────────────
@@ -361,11 +423,6 @@ export async function shareText(title: string, uri: string): Promise<void> {
   }
 }
 
-/** 将正文之 HTML 剥为纯文本 */
-function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-}
-
 async function writeFile(name: string, content: string): Promise<string> {
   if (window.yzjOhos?.writeFile) {
     const p = window.yzjOhos.writeFile(name, content);
@@ -396,61 +453,43 @@ export async function exportMarkdown(
   _path: string,
   title?: string
 ): Promise<ExportResult> {
-  let out = '';
-  if (title) out += `# ${title}\n\n`;
-  let count = 0;
+  // 格式经共享层 `export.ts` 之 `renderMarkdown()`（与桌面端 Rust 侧同）
+  const docs = [];
   for (const id of ids) {
     const doc = await getDoc(id);
-    count += 1;
-    out += `---\n\n# ${doc.title}\n\n`;
-    if (doc.byline) out += `*${doc.bylineLabel}：${doc.byline}*\n\n`;
-    const meta: string[] = [];
-    if (doc.canon) meta.push(`藏经 ${doc.canon}`);
-    if (doc.division) meta.push(`部类 ${doc.division}`);
-    if (doc.juanCount > 0) meta.push(`${doc.juanCount} 卷`);
-    if (meta.length) out += `> ${meta.join(' · ')}\n\n`;
-    for (const para of doc.paragraphs) {
-      if (para.level >= 2 && para.level <= 3) {
-        out += `${'#'.repeat(para.level)} ${stripTags(para.t)}\n\n`;
-      } else {
-        out += `${stripTags(para.t)}\n\n`;
-      }
-    }
+    docs.push({ meta: doc, paragraphs: doc.paragraphs });
   }
-  const name = `阅藏经-导出-${new Date().toISOString().slice(0, 10)}.md`;
+  const out = renderMarkdown(docs, title);
+  const name = `阅藏-导出-${new Date().toISOString().slice(0, 10)}.md`;
   const path = await writeFile(name, out);
-  return { path, bytes: out.length, docs: count };
+  return { path, bytes: out.length, docs: docs.length };
 }
 
 export async function exportText(ids: string[], _path: string): Promise<ExportResult> {
-  let out = '';
-  let count = 0;
+  // 格式经共享层 `export.ts` 之 `renderText()`（与桌面端 Rust 侧同）
+  const docs = [];
   for (const id of ids) {
     const doc = await getDoc(id);
-    count += 1;
-    out += `${doc.title}\n${'='.repeat(doc.title.length)}\n\n`;
-    for (const para of doc.paragraphs) out += `${stripTags(para.t)}\n\n`;
+    docs.push({ meta: doc, paragraphs: doc.paragraphs });
   }
-  const name = `阅藏经-导出-${new Date().toISOString().slice(0, 10)}.txt`;
+  const out = renderText(docs);
+  const count = docs.length;
+  const name = `阅藏-导出-${new Date().toISOString().slice(0, 10)}.txt`;
   const path = await writeFile(name, out);
   return { path, bytes: out.length, docs: count };
 }
 
 export async function exportAnnotations(_path: string): Promise<ExportResult> {
   const local = await getLocal();
-  let out = '# 摘录与批注\n\n';
-  let count = 0;
-  for (const meta of await allDocs()) {
-    const list = local.annotations[meta.id];
-    if (!list?.length) continue;
-    out += `## ${meta.title}\n\n`;
-    for (const ann of list) {
-      out += ann.underline ? `> <u>${ann.quote}</u>\n\n` : `> ${ann.quote}\n\n`;
-      if (ann.note) out += `${ann.note}\n\n`;
-    }
-    count += list.length;
-  }
-  const name = `阅藏经-批注-${new Date().toISOString().slice(0, 10)}.md`;
+  const metas = await allDocs();
+  // 依篇目顺序输出 —— 格式经共享层 `export.ts` 之 `renderAnnotations()`
+  // （此前移动端缺题署行，与桌面端不一致 —— 重复实现所致之差异，已修）
+  const docs = metas
+    .map((meta) => ({ meta, list: local.annotations[meta.id] ?? [] }))
+    .filter((d) => d.list.length > 0);
+  const out = renderAnnotations(docs);
+  const count = docs.reduce((n, d) => n + d.list.length, 0);
+  const name = `阅藏-批注-${new Date().toISOString().slice(0, 10)}.md`;
   const path = await writeFile(name, out);
   return { path, bytes: out.length, docs: count };
 }
@@ -503,7 +542,7 @@ export async function exportMy(): Promise<ExportResult> {
   const annCount = Object.values(local.annotations).reduce((n, l) => n + l.length, 0);
   const errCount = Object.values(local.errata ?? {}).reduce((n, l) => n + l.length, 0);
   const payload = {
-    app: '阅藏经',
+    app: '阅藏',
     exportedAt: new Date().toISOString(),
     shelf: local.shelf,
     progress: local.progress,
@@ -513,7 +552,7 @@ export async function exportMy(): Promise<ExportResult> {
     lastRead: local.lastRead ?? null,
   };
   const out = JSON.stringify(payload, null, 2);
-  const name = `阅藏经-我的数据-${new Date().toISOString().slice(0, 10)}.json`;
+  const name = `阅藏-我的数据-${new Date().toISOString().slice(0, 10)}.json`;
   const path = await writeFile(name, out);
   // docs 为五类条目总数（lastRead 为单一锚点，不计入）
   return {
@@ -530,7 +569,10 @@ export async function exportMy(): Promise<ExportResult> {
 
 // ── 统一出口（与桌面端 `api` 同形）────────────────────────────────
 
-export const api = {
+export const api: SutraApi & {
+  docSnippet: (id: string, query: string) => Promise<string>;
+  writePdf: (name: string, base64: string) => Promise<string>;
+} = {
   corpusInfo,
   allDocs,
   getDoc,
@@ -553,6 +595,53 @@ export const api = {
   exportMy,
   /** PDF 导出落盘（base64 二进制写应用缓存目录，回其路径） */
   writePdf,
+
+  /**
+   * 打开外部链接。
+   *
+   * 移动端无 Browser 插件，故：鸿蒙经 `yzjOhos` 之桥（原生唤起浏览器）；
+   * Capacitor 经 Share 插件（系统分享面板中以浏览器打开）；
+   * Web 环境经 `window.open`。皆不成则静默。
+   */
+  openUrl: async (url: string) => {
+    if (window.yzjOhos?.openUrl) {
+      window.yzjOhos.openUrl(url);
+      return;
+    }
+    try {
+      const { Share } = await import('@capacitor/share');
+      await Share.share({ title: url, text: url, url, dialogTitle: url });
+    } catch {
+      // 回落 Web 之 window.open
+      try {
+        window.open(url, '_blank');
+      } catch {
+        // 皆不成则静默
+      }
+    }
+  },
+
+  /** 复制文本至剪贴板；回传是否成功（非安全源如鸿蒙 `resource://` 则回落 execCommand） */
+  copyText: async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+  },
 };
 
 export type { Paragraph, SearchHit };

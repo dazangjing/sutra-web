@@ -1,4 +1,4 @@
-name: Deploy 阅藏经发布站 to GitHub Pages
+name: Deploy 阅藏发布站 to GitHub Pages
 
 on:
   push:

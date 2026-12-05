@@ -1,8 +1,8 @@
 [package]
 name = "yuezangjing-desktop"
 version = "0.2.0"
-description = "阅藏经 · 桌面端"
-authors = ["阅藏经"]
+description = "阅藏 · 桌面端"
+authors = ["阅藏"]
 edition = "2021"
 rust-version = "1.77"
 

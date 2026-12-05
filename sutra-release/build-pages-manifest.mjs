@@ -52,7 +52,7 @@ export function createManifest(release) {
 
   return {
     name: 'sutra-release',
-    title: '阅藏经',
+    title: '阅藏',
     version: versions[0],
     generatedAt: new Date().toISOString(),
     packageCount: packages.length,

@@ -1,4 +1,4 @@
-name: Release 阅藏经 桌面端（macOS / Windows）
+name: Release 阅藏 桌面端（macOS / Windows）
 
 # 仅由 workflow_dispatch 触发（tag 之推送不再触发本工作流）——
 # 发布之编排居 `sutra_lib_tool/scripts/release.mjs`（sutra-tool release）：
@@ -67,14 +67,14 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")"
-          app="sutra-desktop/src-tauri/target/release/bundle/macos/阅藏经.app"
+          app="sutra-desktop/src-tauri/target/release/bundle/macos/阅藏.app"
           stage="$RUNNER_TEMP/sutra-dmg"
           output="$RUNNER_TEMP/sutra-macos-x64-jk-v$version.dmg"
           test -d "$app"
           mkdir -p "$stage"
-          ditto "$app" "$stage/阅藏经.app"
+          ditto "$app" "$stage/阅藏.app"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname "阅藏经" -srcfolder "$stage" -ov -format UDZO "$output"
+          hdiutil create -volname "阅藏" -srcfolder "$stage" -ov -format UDZO "$output"
           mkdir -p "$RUNNER_TEMP/release-assets"
           mv "$output" "$RUNNER_TEMP/release-assets/"
 
@@ -202,6 +202,6 @@ jobs:
           release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
             -F draft=false -F prerelease=false \
-            -f "name=阅藏经 $TAG" \
-            -f "body=阅藏经 $TAG。安装包内置全量语料，可离线阅读与检索。"
+            -f "name=阅藏 $TAG" \
+            -f "body=阅藏 $TAG。安装包内置全量语料，可离线阅读与检索。"
           gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"

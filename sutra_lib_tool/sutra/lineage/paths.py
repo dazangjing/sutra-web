@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import os
 
-from sutra.common import resolve_root
+from sutra.common import resolve_corpus_root
 from sutra.md.paths import MD_ROOT
 
 #: 阅读版根（`sutra_md_zh`）
@@ -35,8 +35,7 @@ ROOT = MD_ROOT
 #: 阅读版正文（`sutra_md/`）
 SUTRA = os.path.join(ROOT, "sutra_md")
 #: 专题根（`sutra_subject/`）
-SUBJECT_ROOT = resolve_root("SUTRA_SUBJECT_ROOT", "subject_root",
-                            ("sutra_subject",))
+SUBJECT_ROOT = resolve_corpus_root("sutra_subject")
 #: 专题目录（`sutra_subject/recipe/`）
 SUBJ = os.path.join(SUBJECT_ROOT, "recipe")
 #: 本子包之资料目录（谱系之中间产物，随包散发）
