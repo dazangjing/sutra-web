@@ -1,4 +1,4 @@
-# 阅藏经 · 公共层（sutra-shared）
+# 阅藏 · 公共层（sutra-shared）
 
 两端（`sutra-desktop` / `sutra-app`）共用之内容。
 **改此处一处，两端同变** —— 一级目录因之恒同，
@@ -48,7 +48,8 @@
 |---|---|
 | `corpus_paths.py` | 语料库之定位（两端共用） |
 | `binary_index.py` | 二进制倒排索引之写入与读取（桌面端与移动端共用） |
-| `make-icons.py` | 两端同一图标（圆相闭环） |
+| `corpus_fingerprint.py` | 语料库之内容指纹（MD5）—— 语料包新鲜度之判据 |
+| `crop-icons.py` | 自源图裁剪生成两端各平台之全尺寸图标 |
 
 ### `corpus_paths.py`
 
@@ -64,6 +65,26 @@ sutra_assets/    配图、生僻字字形图、字体
 
 环境变数 `SUTRA_MD_ROOT` / `SUTRA_MD_ROOT_TW` / `SUTRA_SUBJECT_ROOT` /
 `SUTRA_ASSETS_ROOT` 可覆写之。
+
+### `corpus_fingerprint.py`
+
+对语料根下 `sutra_md/` 之全部 `*.md` 取 **MD5**（相对路径＋内容），
+得一内容指纹。打包时据此判语料包之新鲜度：
+
+- 内容不变 → 指纹不变 → **复用**语料包（省两端各约 16–20 分钟）；
+- 内容变 → 指纹变 → 重建。
+
+**为何不用 mtime**：mtime 非内容之真相 —— 重新 checkout、复制、解压、
+备份还原皆可改之而内容不变，遂误判为「已变更」，白白重跑。
+（实测算 1.5 GB 之指纹约 5 秒。）
+
+两端 `build-corpus.py` 将指纹写入 `manifest.json` 之 `sourceFingerprint`，
+打包工具 `build-dist.mjs` 校验之 —— **此脚本为唯一实现**，勿于别处另写。
+
+```bash
+python3 packages/sutra-shared/scripts/corpus_fingerprint.py \
+    sutra_md_zh/sutra_md sutra_md_tw/sutra_md
+```
 
 ### `binary_index.py`
 
@@ -89,11 +110,29 @@ dict_len : 4B  u32
 但**标识类**词（藏经编号如 `T0235`）天生只命中一篇，
 一经滤去，「检 T0235」便查不到，故一律保留。
 
-### `make-icons.py`
+### `crop-icons.py`（图标生成之正途）
+
+自**源图** `sutra-app/public/icon.png`（512×512，美术所定之形制）
+自动裁剪 + 缩放，产出两端各平台之全尺寸图标：
+
+- 桌面端 Tauri 全套 —— `32x32.png` / `128x128.png` / `128x128@2x.png` /
+  `icon.png` / `icon.icns`（内嵌 16–1024 七档）/ `icon.ico`（内嵌 16–256 七档）；
+- 移动端通用源图（512）、Android 五档密度（launcher / round / foreground）、
+  iOS 图标集（`Icon-1024.png` 去 alpha，以合 App Store 之校验）、
+  鸿蒙图标（216）。
+
+```bash
+python3 packages/sutra-shared/scripts/crop-icons.py   # 亦作 pnpm icons
+```
+
+两端之源图标**逐字节相同**（同一 sha256），故改一端即两端同变。
+
+### `make-icons.py`（以代码绘制图标）
 
 以「圆相 + 阅字」为形制 —— 一笔周而复始，唯留交叠处为接。
-一并产出：Tauri 全套（`icns` / `ico` / `png`）、Android 密度档、
-iOS 图标集、鸿蒙图标。
+以代码**绘制**（非裁剪），产出同 `crop-icons.py` 之全套。
+形制若已定（已有源图），则用 `crop-icons.py` 即可；此脚本乃
+「无源图时自绘一份」之备。
 
 ```bash
 python3 packages/sutra-shared/scripts/make-icons.py

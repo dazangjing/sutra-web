@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
-import { collections } from '../lib/collections';
-import { computeDivisionRows, computeGroupStats } from '../lib/stats';
-import type { CorpusInfo, DocMeta, Route } from '../lib/types';
-import ImageMark from './ImageMark';
+import { useMemo, useRef } from 'react';
+import { collections } from 'sutra-shared/lib/collections';
+import { useSpacePaging } from 'sutra-shared/lib/space-paging';
+import { computeDivisionRows, computeGroupStats } from 'sutra-shared/lib/stats';
+import type { CorpusInfo, DocMeta, Route } from 'sutra-shared/lib/types';
+import ImageMark from 'sutra-shared/components/ImageMark';
 
 interface Props {
   corpus: CorpusInfo | null;
@@ -39,6 +40,10 @@ const ACCENT: Record<string, string> = {
 };
 
 export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums }: Props) {
+  const pageRef = useRef<HTMLDivElement>(null);
+  // 空格＝首页向下翻一页（一屏），Shift+空格 向上（见 space-paging.ts）
+  useSpacePaging(pageRef);
+
   const rows = useMemo(() => computeDivisionRows(docs), [docs]);
   const groups = useMemo(() => computeGroupStats(rows), [rows]);
   const totalChars = rows.reduce((s, r) => s + r.chars, 0);
@@ -57,7 +62,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
   const openDoc = (id: string) => onNavigate({ kind: 'doc', id });
 
   return (
-    <div className="page-scroll">
+    <div className="page-scroll" ref={pageRef}>
       <div className="home">
         {/* ══ HERO ══ */}
         <section className="home-hero">
@@ -68,14 +73,11 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
             </p>
 
             <h1 className="home-title">
-              {'阅藏经'.split('').map((ch, i) => (
+              {'阅藏'.split('').map((ch, i) => (
                 <span key={i} className="home-title-char" style={{ animationDelay: `${0.05 + i * 0.11}s` }}>
                   {ch}
                 </span>
               ))}
-              <span className="home-seal serif" style={{ animationDelay: '0.42s' }}>
-                阅
-              </span>
             </h1>
 
             <p className="home-motto serif">行到水穷处，坐看云起时</p>
@@ -315,10 +317,12 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
 
           <figure className="home-lineage">
             <img
-              src="images/sutra-lineage.png"
+              src="images/sutra-lineage.webp"
               alt="CBETA 藏经来源脉络图"
               loading="lazy"
               decoding="async"
+              width={2560}
+              height={1277}
             />
           </figure>
         </section>

@@ -22,9 +22,9 @@
  *     sutra-windows-x64-jk-v1.0.0.msi
  *     sutra-android-arm64-jk-v1.0.0.apk
  *     sutra-ios-arm64-jk-v1.0.0.ipa
- *     sutra-ohos-arm64-jk-v1.0.0.hap
+ *     sutra-ohos-universal-jk-v1.0.0.app
  *
- * 「jk」者，「阅藏经」之简（jiàng zàng jīng —— 取其声母 j/j/j，
+ * 「jk」者，「阅藏」之简（jiàng zàng jīng —— 取其声母 j/j/j，
  * 简作 jk 之两音节，亦谐「静看」「经卷」）。
  * 架构缩写：x64（Intel）、arm64（Apple Silicon／ARM）、universal（双架构）。
  *
@@ -146,7 +146,7 @@ function readVersion() {
  *
  * @param platform 平台键（macos／windows／android／ios／ohos）
  * @param arch 架构缩写（x64／arm64／universal）
- * @param ext 后缀（dmg／msi／apk／ipa／hap）
+ * @param ext 后缀（dmg／msi／apk／ipa／app）
  * @param version 版本号（形如 `1.0.0`）
  */
 export function packageName(platform, arch, ext, version) {
@@ -226,7 +226,10 @@ function cargoEnv() {
   const home = process.env.HOME ?? '';
   const rustupHome = process.env.RUSTUP_HOME ?? join(home, '.rustup');
 
-  const env = {};
+  // **含令牌** —— Windows 目标亦以 `tauri build` 构建，
+  // 其 `beforeBuildCommand` 会在其环境内重跑前端构建，
+  // 故令牌须随之注入（见 `macosEnv()` 之注）。
+  const env = { ...githubTokenEnv() };
   // 工具链设定所在 —— HOME 改向时指回真实之处
   if (!process.env.RUSTUP_HOME) {
     const real = '/Users/jk/.rustup';
@@ -253,7 +256,10 @@ function cargoEnv() {
  * 而应用实例驻留镜像卷，致 `hdiutil detach` 报「资源忙」（此坑已踩）。
  */
 function macosEnv() {
-  return { ...cargoEnv(), ...xcodeEnv(), CI: 'true' };
+  // **含令牌** —— `tauri build` 之 `beforeBuildCommand`（`npm run build`）
+  // 会在其环境内重跑前端构建，故令牌须随之注入，
+  // 否则安装包内之「建议提交」功能无令牌可用（此坑已踩）。
+  return { ...githubTokenEnv(), ...cargoEnv(), ...xcodeEnv(), CI: 'true' };
 }
 
 /** 本机可用之 pnpm（含 DSH 运行时之内置者） */
@@ -329,7 +335,7 @@ async function dirSize(dir) {
  * 归集**安装包**并依规范命名。
  *
  * 打包工具（tauri／gradle／xcodebuild／hvigor）所出之档名各异
- * （如 `阅藏经_0.1.0_aarch64.dmg`、`app-release-unsigned.apk`），
+ * （如 `阅藏_0.1.0_aarch64.dmg`、`app-release-unsigned.apk`），
  * 故归集之后**一律改名为** `sutra-{平台}-{架构}-jk-v{版本}.{后缀}`，
  * 以便发行与归档。
  *
@@ -337,7 +343,7 @@ async function dirSize(dir) {
  * @param destDir 目标目录（`dist/<平台>/`）
  * @param platform 平台键
  * @param arch 架构缩写
- * @param ext 后缀（dmg／msi／apk／ipa／hap）
+ * @param ext 后缀（dmg／msi／apk／ipa／app）
  * @param version 版本号
  * @returns 归集之件数
  */
@@ -400,12 +406,46 @@ async function collectAllPackages(srcDir, destDir, platform, arch, exts, version
 
 // ── 各平台之构建 ────────────────────────────────────────────────
 
+/**
+ * 读建议功能之 GitHub 令牌（构建期注入前端产物）。
+ *
+ * 令牌本体居 `keys/github-token.txt`（**不入版本库** —— `keys/` 已列入
+ * `.gitignore`）；环境变数 `YUEZANG_GITHUB_TOKEN` 优先之（CI 自 secrets 供给）。
+ * 详见 `keys/github-token.md`。
+ *
+ * 未设令牌者，**构建仍成** —— 惟建议提交之功能不可用
+ * （提交时提示手动提交之网址）。
+ */
+function githubTokenEnv() {
+  const env = { ...process.env };
+  const fromFile = join(repoRoot, 'keys', 'github-token.txt');
+  let token = env.YUEZANG_GITHUB_TOKEN ?? '';
+  if (!token && existsSync(fromFile)) {
+    try {
+      token = readFileSync(fromFile, 'utf8').trim();
+    } catch {
+      token = '';
+    }
+  }
+  if (token) {
+    env.VITE_GITHUB_TOKEN = token;
+  } else if (!env.YUEZANG_GITHUB_TOKEN) {
+    console.warn(
+      '未找到 GitHub 令牌（keys/github-token.txt 或 YUEZANG_GITHUB_TOKEN）—— ' +
+        '建议提交之功能将不可用（见 keys/github-token.md）。',
+    );
+  }
+  // 应用版本号（注入前端产物，供「关于软件」与「检查更新」显示）
+  env.VITE_APP_VERSION = readVersion();
+  return env;
+}
+
 /** 桌面端前端（Vite） */
 async function buildDesktop() {
   // 先清旧产物（语料逾两万小档，vite 之 emptyDir 偶现 ENOTEMPTY 竞态）
   await rmrf(join(distRoot, PLATFORM_DIRS.desktop));
   const { cmd, prefix } = pnpmCmd();
-  run(cmd, [...prefix, '--filter', 'sutra-desktop', 'build']);
+  run(cmd, [...prefix, '--filter', 'sutra-desktop', 'build'], repoRoot, githubTokenEnv());
 }
 
 /** 移动端前端（Vite） */
@@ -413,7 +453,7 @@ async function buildApp() {
   // 先清旧产物（语料逾两万小档，vite 之 emptyDir 偶现 ENOTEMPTY 竞态）
   await rmrf(join(distRoot, PLATFORM_DIRS.app));
   const { cmd, prefix } = pnpmCmd();
-  run(cmd, [...prefix, '--filter', 'sutra-app', 'build']);
+  run(cmd, [...prefix, '--filter', 'sutra-app', 'build'], repoRoot, githubTokenEnv());
 }
 
 // ── 语料包预置（安装器目标打包前必走）────────────────────────────
@@ -449,7 +489,44 @@ const CORPUS_OUTS = {
 };
 
 /** 简繁阅读版之所在（环境变数 → 工具链配置 → 仓库根，与共享层同序） */
+/**
+ * 语料库根之定位 —— **单一真源**：
+ * 共享层 `packages/sutra-shared/scripts/corpus_paths.py`。
+ *
+ * 查找序（与 Python 侧同）：环境变数 → 仓库根 → 仓库内共享内容
+ * → 工具链配置 → 平级资料库。
+ *
+ * **为何不自建一套**：此前此函数、工具链之 `common.resolve_root()`
+ * 与共享层之 `resolve_corpus_root()` 三处各有一套查找序，
+ * 相左时遂生歧义（打包时找到之语料与构建时找到者可能不同）。
+ * 故今皆归共享层。此处经 Python 取之（单一实现，
+ * 免 JS／Python 两套实现再度相左）。
+ */
 function findMdRoots() {
+  const shared = join(repoRoot, 'packages', 'sutra-shared', 'scripts', 'corpus_paths.py');
+  if (existsSync(shared)) {
+    const out = spawnSync(
+      'python3',
+      ['-c', [
+        'import sys, json',
+        `sys.path.insert(0, ${JSON.stringify(dirname(shared))})`,
+        'import corpus_paths',
+        'zh = str(corpus_paths.resolve_corpus_root(corpus_paths.CORPUS_ZH))',
+        'tw = str(corpus_paths.resolve_corpus_root(corpus_paths.CORPUS_TW))',
+        'print(json.dumps({"zh": zh, "tw": tw}))',
+      ].join('\n')],
+      { encoding: 'utf8' },
+    );
+    if (out.status === 0) {
+      try {
+        const parsed = JSON.parse(out.stdout);
+        if (parsed.zh && parsed.tw) return parsed;
+      } catch {
+        // 解析失败则回退至本地之序
+      }
+    }
+  }
+  // 回退（共享层不可得时）：环境变数 → 工具链配置 → 仓库根
   const cfgPath = join(repoRoot, 'sutra_lib_tool', 'config.json');
   let cfgZh = null;
   if (existsSync(cfgPath)) {
@@ -463,6 +540,22 @@ function findMdRoots() {
   const zh = process.env.SUTRA_MD_ROOT ?? cfgZh ?? join(repoRoot, 'sutra_md_zh');
   const tw = process.env.SUTRA_MD_ROOT_TW ?? (cfgZh ? join(dirname(zh), 'sutra_md_tw') : join(repoRoot, 'sutra_md_tw'));
   return { zh, tw };
+}
+
+/**
+ * 语料之 **md 内容目录**（简繁两式）—— 指纹计算之对象。
+ *
+ * **与语料根之别**：`findMdRoots()` 返语料库之**根**（`sutra_md_zh` /
+ * `sutra_md_tw`），而正文之 md 在其下之 `sutra_md/` 子目录
+ * （根下另有 `assets/` 符号链接、`sutra_meta.json` 等）。
+ *
+ * **须与构建脚本一致**：`build-corpus.py` 之 `--sutra` 默认值为
+ * `<语料根>/sutra_md`，故指纹亦须取此目录 —— 取根则指纹永不相符，
+ * 遂每次皆重建（此坑已踩，勿复）。
+ */
+function findMdContentDirs() {
+  const { zh, tw } = findMdRoots();
+  return { zh: join(zh, 'sutra_md'), tw: join(tw, 'sutra_md') };
 }
 
 /** 目录（递归）内 `*.md` 之最新 mtime（秒；目录缺失为 0） */
@@ -480,16 +573,67 @@ async function newestMd(dir) {
   return newest;
 }
 
+// ── 语料源之内容指纹 ────────────────────────────────────────────
+//
+// 语料包之新鲜度，旧以 **mtime** 判之（最新 md 之时间戳 vs manifest 之
+// 时间戳）。然 mtime 非内容之真相：重新 checkout、复制、解压、备份还原
+// 皆可改之而内容不变 —— 遂误判为「已变更」，白白重跑语料构建
+// （两端各约 16–20 分钟）。
+//
+// 故改以**内容指纹**：对简繁两式之全部 md 取 MD5（路径＋内容），
+// 指纹不变则内容必不变，语料包直接复用。
+//
+// 指纹之算法居共享层 `packages/sutra-shared/scripts/corpus_fingerprint.py`
+// —— **单一真源**：`build-corpus.py`（写指纹入 manifest）与此处
+// （校验指纹）皆取之，勿于 JS 另写一份（两处实现易相左，此坑已踩）。
+
+/** 简繁两式语料源之内容指纹（经共享层 Python 模块计算） */
+function corpusFingerprint(zh, tw) {
+  const shared = join(repoRoot, 'packages', 'sutra-shared', 'scripts', 'corpus_fingerprint.py');
+  if (!existsSync(shared)) return null;
+  const out = spawnSync(
+    'python3',
+    [shared, zh, tw],
+    { encoding: 'utf8', maxBuffer: 1 << 20 },
+  );
+  if (out.status !== 0) return null;
+  const fp = (out.stdout || '').trim();
+  return fp || null;
+}
+
+/** 自 manifest.json 取其所记之源指纹（旧 manifest 无此字段则返 null） */
+function manifestFingerprint(manifestPath) {
+  try {
+    const data = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const fp = data?.sourceFingerprint;
+    return typeof fp === 'string' && fp ? fp : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 校验（必要时重建）某端之语料包，导入简繁两式。
  *
  * @param end 'desktop' | 'app'
  * @param force 为真时无视新鲜度一律重建
+ *
+ * **两端之关系**：两端之正文与倒排索引**完全相同**（同自一份 md 源、
+ * 同用一份解析与分词逻辑、同用一份生僻字表），故移动端不再重跑解析，
+ * 而自桌面端语料包**派生**（`build-corpus.py --from-desktop`：
+ * 复制正文、资源、索引，再做移动端特有之归组与 docs-index.json）。
+ * 如此两端各构建一次之重复劳动遂免 —— 实测省去约 39 分钟。
+ *
+ * 故 `app` 端之流程为：
+ *   1. 确保**桌面端**语料包为最新（正文与索引之真正来源）；
+ *   2. 自之派生移动端包（桌面端不可复用时，则先构建之）。
  */
 async function ensureCorpus(end, force = false) {
   const { manifest, scripts, pkg } = CORPUS_OUTS[end];
   const manifestPath = join(repoRoot, manifest);
   const { zh, tw } = findMdRoots();
+  // 指纹取**md 内容目录**（语料根下之 `sutra_md/`）—— 与构建脚本一致
+  const mdDirs = findMdContentDirs();
 
   for (const [label, dir] of [['简体', zh], ['繁体', tw]]) {
     if (!existsSync(dir)) {
@@ -499,26 +643,120 @@ async function ensureCorpus(end, force = false) {
       );
     }
   }
-
-  if (!force && existsSync(manifestPath)) {
-    const m = (await stat(manifestPath)).mtimeMs / 1000;
-    const inputs = [
-      await newestMd(zh),
-      await newestMd(tw),
-      // 手写导读并入正文，故同为输入
-      await newestMd(join(repoRoot, 'packages', 'sutra-shared', 'content', 'guide')),
-    ];
-    for (const s of scripts) {
-      inputs.push((await stat(join(repoRoot, s))).mtimeMs / 1000);
+  for (const [label, dir] of [['简体', mdDirs.zh], ['繁体', mdDirs.tw]]) {
+    if (!existsSync(dir)) {
+      throw new Error(`找不到${label}语料正文目录 ${dir} —— 打包须导入 sutra_md_zh/sutra_md 与 sutra_md_tw/sutra_md`);
     }
-    if (!inputs.some((t) => t > m)) {
-      console.log(`语料（${pkg}）已为最新 —— 复用 ${manifest}`);
-      return;
+  }
+
+  const py = process.platform === 'win32' ? 'python' : 'python3';
+
+  // ── 移动端：自桌面端语料包派生 ──────────────────────────────
+  if (end === 'app') {
+    // 桌面端语料包为正文与索引之来源 —— 须先确保其为最新
+    const desktop = CORPUS_OUTS.desktop;
+    const desktopManifest = join(repoRoot, desktop.manifest);
+    await ensureCorpus('desktop', force);
+
+    // 移动端自身之输入（归组规则之来源）：
+    //   · 移动端脚本 —— 归组与 docs-index 之逻辑在此
+    // 桌面端脚本与生僻字表之新鲜度，已由上一步之 `ensureCorpus('desktop')` 判定
+    // （正文与索引之源）；此处不再重复判之，否则桌面端一改即误重建移动端
+    // （实为正确，然移动端包可由新桌面端包派生，无须先行重跑）。
+    //
+    // **指纹之判**：移动端包自桌面端包派生，故其 manifest 之
+    // `sourceFingerprint` 即桌面端者。若桌面端包方经重建（源内容已变），
+    // 则移动端包之指纹与当前源不符 —— 纵移动端脚本未改，亦须重新派生。
+    // 故此处以**当前源指纹**与移动端 manifest 所记者相较。
+    if (!force && existsSync(manifestPath)) {
+      const recorded = manifestFingerprint(manifestPath);
+      const current = corpusFingerprint(mdDirs.zh, mdDirs.tw);
+      if (!recorded || !current) {
+        console.log(
+          `语料（${pkg}）无可用之源指纹（manifest 旧版或指纹计算失败）—— 重新派生以生指纹`,
+        );
+      } else if (recorded !== current) {
+        console.log(`语料（${pkg}）之源内容已变（指纹 ${recorded} → ${current}）—— 重新派生`);
+      } else {
+        // 内容未变 —— 再校移动端归组逻辑是否变动
+        const m = (await stat(manifestPath)).mtimeMs / 1000;
+        const inputs = [
+          (await stat(join(repoRoot, 'sutra-app', 'scripts', 'build-corpus.py'))).mtimeMs / 1000,
+        ];
+        if (!inputs.some((t) => t > m)) {
+          console.log(
+            `语料（${pkg}）已为最新 —— 复用 ${manifest}（源指纹 ${current} 未变）`,
+          );
+          return;
+        }
+        console.log(`语料（${pkg}）之归组逻辑已变 —— 重新派生`);
+      }
+    }
+
+    console.log(
+      `派生语料（${pkg}）：复用桌面端语料包（${desktop.manifest}）…`,
+    );
+    run(
+      py,
+      [
+        join(repoRoot, scripts[0]),
+        '--from-desktop',
+        // **传目录**，非 manifest 之路径 —— `build_from_desktop()` 自
+        // 此目录取 `manifest.json` 与 `index.bin`（`--from-desktop`
+        // 之 help 亦云「桌面端语料包目录」）。旧法传 manifest 之路径，
+        // 遂致其寻 `<manifest路径>/manifest.json` 而不得，
+        // 报「桌面端语料包不完整」—— 此坑已踩，勿复。
+        dirname(desktopManifest),
+      ],
+      repoRoot,
+    );
+    return;
+  }
+
+  // ── 桌面端：构建正文与倒排索引 ──────────────────────────────
+  //
+  // 新鲜度之判有二，二者皆须过，方可复用：
+  //
+  //   ① **语料内容指纹**（主判）：简繁两式之 md 内容指纹，与 manifest
+  //      所记者相符即内容未变 —— 复用，不重跑（16–20 分钟之省）。
+  //      指纹之算须遍历全库 md（1.5 GB，实测约 5 秒），
+  //      远快于重建语料。
+  //   ② **解析逻辑之版本**（辅判）：构建脚本、生僻字表、手写导读
+  //      一改，语料包虽内容相符亦须重建（正文与索引之产出方式已变）。
+  //      此判仍以 mtime 为之 —— 脚本变动本不频繁，且改脚本时
+  //      本就该重建一次。
+  if (!force && existsSync(manifestPath)) {
+    const recorded = manifestFingerprint(manifestPath);
+    const current = corpusFingerprint(mdDirs.zh, mdDirs.tw);
+
+    // 旧 manifest（未记指纹者）无从判定 —— 重建一次后即有指纹。
+    if (!recorded || !current) {
+      console.log(
+        `语料（${pkg}）无可用之源指纹（manifest 旧版或指纹计算失败）—— 重建以生指纹`,
+      );
+    } else if (recorded !== current) {
+      console.log(`语料（${pkg}）之源内容已变（指纹 ${recorded} → ${current}）—— 重建`);
+    } else {
+      // 内容未变 —— 再校解析逻辑之输入是否变动
+      const m = (await stat(manifestPath)).mtimeMs / 1000;
+      const inputs = [
+        // 手写导读并入正文，故同为输入
+        await newestMd(join(repoRoot, 'packages', 'sutra-shared', 'content', 'guide')),
+      ];
+      for (const s of scripts) {
+        inputs.push((await stat(join(repoRoot, s))).mtimeMs / 1000);
+      }
+      if (!inputs.some((t) => t > m)) {
+        console.log(
+          `语料（${pkg}）已为最新 —— 复用 ${manifest}（源指纹 ${current} 未变）`,
+        );
+        return;
+      }
+      console.log(`语料（${pkg}）之解析逻辑已变（脚本／导读）—— 重建`);
     }
   }
 
   console.log(`构建语料（${pkg}）：导入简繁两式（${zh} + ${tw}）…`);
-  const py = process.platform === 'win32' ? 'python' : 'python3';
   // 各端之入口脚本居其 scripts 清单之首（余为输入依赖）
   run(py, [join(repoRoot, scripts[0])], repoRoot);
 }
@@ -606,7 +844,7 @@ async function buildWindows() {
 async function buildAndroid() {
   await ensureCorpus('app');
   const { cmd, prefix } = pnpmCmd();
-  run(cmd, [...prefix, '--filter', 'sutra-app', 'build']);
+  run(cmd, [...prefix, '--filter', 'sutra-app', 'build'], repoRoot, githubTokenEnv());
   run(cmd, [...prefix, '--filter', 'sutra-app', 'exec', 'cap', 'sync', 'android'], join(repoRoot, 'sutra-app'));
 
   const androidDir = join(repoRoot, 'sutra-app', 'android');
@@ -753,7 +991,7 @@ async function verifyApkSignature(apkDir, sdkHome) {
 async function buildIos() {
   await ensureCorpus('app');
   const { cmd, prefix } = pnpmCmd();
-  run(cmd, [...prefix, '--filter', 'sutra-app', 'build']);
+  run(cmd, [...prefix, '--filter', 'sutra-app', 'build'], repoRoot, githubTokenEnv());
   run(cmd, [...prefix, '--filter', 'sutra-app', 'exec', 'cap', 'sync', 'ios'], join(repoRoot, 'sutra-app'), xcodeEnv());
 
   const iosApp = join(repoRoot, 'sutra-app', 'ios', 'App');
@@ -800,7 +1038,7 @@ async function buildIos() {
  *
  *     <名>.ipa
  *     └── Payload/
- *         └── 阅藏经.app/…
+ *         └── 阅藏.app/…
  *
  * @param srcDir `Release-iphoneos` 目录（含 `.app`）
  * @param destDir 目标目录
@@ -840,7 +1078,7 @@ async function collectIpa(srcDir, destDir, arch, version) {
 async function buildOhos() {
   await ensureCorpus('app');
   const { cmd, prefix } = pnpmCmd();
-  run(cmd, [...prefix, '--filter', 'sutra-app', 'build']);
+  run(cmd, [...prefix, '--filter', 'sutra-app', 'build'], repoRoot, githubTokenEnv());
   const script = join(repoRoot, 'sutra-app', 'scripts', 'build-ohos.mjs');
   run('node', [script, '--build'], repoRoot);
 }

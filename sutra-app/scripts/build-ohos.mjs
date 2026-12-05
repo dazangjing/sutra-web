@@ -5,22 +5,55 @@
  * 鸿蒙无 Capacitor 官方支持，故径以 DevEco Studio 之 hvigor 工程打包：
  *
  *   1. 将 `dist/sutra-app` 之 Web 产物同步入 `ohos/entry/src/main/resources/rawfile/web`；
- *   2. 调用 hvigorw 之 assembleHap，产出 `.hap`；
+ *   2. 调用 hvigor 之 **assembleApp**，产出 `.app`（应用包，AppGallery 之格式）；
  *   3. 汇入全仓之 `dist/sutra-ohos`。
+ *
+ * **`.app` 而非 `.hap`** —— 二者之别：
+ *   · `.hap`（Harmony Ability Package）—— 单模块包，供**侧载**
+ *     （`hdc install`）与本地调试；
+ *   · `.app`（应用包）—— 多模块之聚合包，内含 `pack.info`、`pac.json`
+ *     与各模块之 `.hap`，为**上架 AppGallery 之格式**
+ *     （应用市场要求 `.app`）。
+ *   本工程为单模块（`entry`），故 `.app` 内即一个 `entry-default.hap`。
+ *
+ * **签名**：
+ *   · **release** —— 上架 AppGallery 所用。签名配置名 `release`
+ *     （`build-profile.json5` 之 `products[0].signingConfig`），
+ *     其材料须自 AppGallery Connect 下载而置于 `keys/ohos/`
+ *     （详见 `keys/ohos/README.md`）。
+ *   · **debug** —— 本地侧载调试所用（profile 带 UDID 白名单）。
+ *     **AppGallery 拒收 debug 型 profile**（报错 993「Profile文件非法」）。
+ *
+ *   故：release 材料齐备则用之，否则回落 debug 并**警告**
+ *   （所得包仅可侧载，不可上架）。
  *
  * 用法：
  *
  *   node scripts/build-ohos.mjs            # 仅同步产物
- *   node scripts/build-ohos.mjs --build    # 同步并调用 hvigor 打包
+ *   node scripts/build-ohos.mjs --build    # 同步并调用 hvigor 打包（产 `.app`）
+ *   node scripts/build-ohos.mjs --build --hap   # 改产 `.hap`（侧载调试用）
+ *   node scripts/build-ohos.mjs --build --debug-sign  # 强制用 debug 签名
  *
- * 依赖：DevEco Studio（其自带 Node 与 hvigorw）。
+ * 依赖：DevEco Studio（其自带 Node 与 hvigor 工具链）。
  */
 
 import { cp, mkdir, rm, writeFile, readdir } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  fstatSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import JSON5 from 'json5';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(here, '..');
@@ -45,7 +78,7 @@ export function hostArch() {
 /**
  * 某平台之架构缩写。
  *
- * **鸿蒙恒为 `universal`** —— 本应用之 `.hap` 不含原生库
+ * **鸿蒙恒为 `universal`** —— 本应用之 `.app`／`.hap` 不含原生库
  * （纯 WebView 之壳），故不受 ABI 限制 —— 标 `arm64` 则名不副实。
  */
 export function platformArch(platform) {
@@ -56,7 +89,7 @@ export function platformArch(platform) {
 /**
  * 安装包之命名：`sutra-{平台}-{架构}-jk-v{版本}.{后缀}`。
  *
- * 「jk」者，「阅藏经」之简（取其声母 j/j/j）。
+ * 「jk」者，「阅藏」之简（取其声母 j/j/j）。
  */
 export function packageName(platform, arch, ext, version) {
   const tag = PLATFORM_TAGS[platform] ?? platform;
@@ -101,22 +134,170 @@ async function writeManifest() {
   console.log(`已写 manifest：${manifest.name} ${manifest.version}`);
 }
 
-/** 调用 hvigor 打包 .hap */
-function buildHap() {
-  const hvigorw = join(OHOS_ROOT, 'hvigorw');
-  if (existsSync(hvigorw)) {
-    const res = spawnSync(hvigorw, ['assembleHap', '--mode', 'module', '-p', 'product=default'], {
-      cwd: OHOS_ROOT,
-      stdio: 'inherit',
-    });
-    return res.status === 0;
-  }
+/**
+ * release 签名材料是否齐备。
+ *
+ * 齐备则用 release 签名配置（上架可用）；否则回落 debug
+ * （仅可侧载 —— AppGallery 拒收，报错 993）。
+ *
+ * **三者皆须在位**（缺一则回落 debug）：
+ *   · `keys/ohos/yuezang_harmony_release.p12` —— 发布密钥库（含私钥）
+ *   · `keys/ohos/yuezang_harmony_release.cer` —— 发布证书
+ *   · `keys/ohos/yuezang_harmonyRelease.p7b` —— release profile
+ *
+ * **勿忘 .cer 与 .p12** —— 仅置 `.p7b`（profile）**不足以**签名：
+ * 签名须**证书＋私钥**成对（`.cer` 与 `.p12`），
+ * profile 仅授权「可签发何物」。二者缺一，hvigor 遂签不出，
+ * 而其 `*-signed.*` 档**照样生成**（内之 .hap 与 unsigned 者逐字节相同）
+ * —— 上架遂报 993（此坑已踩，勿复）。
+ */
+function releaseMaterialReady() {
+  const keys = join(repoRoot, 'keys', 'ohos');
+  const cer = join(keys, 'yuezang_harmony_release.cer');
+  const p12 = join(keys, 'yuezang_harmony_release.p12');
+  const p7b = join(keys, 'yuezang_harmonyRelease.p7b');
+  return existsSync(cer) && existsSync(p12) && existsSync(p7b);
+}
 
-  // 工程内无 hvigorw 时，尝试 DevEco Studio 之自带工具链
+/** 择签名配置（release 材料齐备则 release，否则 debug） */
+function pickSigningConfig(forceDebug) {
+  if (!forceDebug && releaseMaterialReady()) return 'release';
+  if (!forceDebug) {
+    const keys = join(repoRoot, 'keys', 'ohos');
+    const missing = [
+      ['keys/ohos/yuezang_harmony_release.p12', existsSync(join(keys, 'yuezang_harmony_release.p12'))],
+      ['keys/ohos/yuezang_harmony_release.cer', existsSync(join(keys, 'yuezang_harmony_release.cer'))],
+      ['keys/ohos/yuezang_harmonyRelease.p7b', existsSync(join(keys, 'yuezang_harmonyRelease.p7b'))],
+    ]
+      .filter(([, ok]) => !ok)
+      .map(([p]) => p);
+    console.warn(
+      'release 签名材料不全 —— 改用 debug 签名。\n' +
+        (missing.length ? `  缺：\n${missing.map((p) => `    · ${p}`).join('\n')}\n` : '') +
+        '  ⚠ debug 型 profile 会被 AppGallery 拒收（报错 993「Profile文件非法」），\n' +
+        '    故所得之 .app 仅可侧载，不可上架。\n' +
+        '  上架请见 keys/ohos/README.md。',
+    );
+  }
+  return 'default';
+}
+
+/**
+ * 校签名配置之口令长度（**DevEco 要求 ≥ 32 字符**）。
+ *
+ * hvigor 于此不满足时报 **00303116 Configuration Error**
+ * （「The length of the storePassword or keyPassword field in the
+ * signature configuration is less than 32」）——
+ * 于 `SignHap` 阶段方现，而此时语料已构建（十余分钟），
+ *  wastes 甚多。故于构建**之前**校之，先行报错。
+ *
+ * @param {string} signingConfig 签名配置之名
+ * @returns {string[]} 问题之述（空则无问题）
+ */
+function checkPasswordLength(signingConfig) {
+  const profilePath = join(OHOS_ROOT, 'build-profile.json5');
+  let parsed;
+  try {
+    parsed = JSON5.parse(readFileSync(profilePath, 'utf8'));
+  } catch {
+    return []; // 解析失败交由 hvigor 自行报错
+  }
+  const cfg = (parsed.app?.signingConfigs ?? []).find((c) => c.name === signingConfig);
+  if (!cfg) return [];
+
+  const problems = [];
+  for (const field of ['keyPassword', 'storePassword']) {
+    const v = cfg.material?.[field];
+    // DevEco 之内建 debug 口令为 85 字符；不足 32 即被拒
+    if (typeof v === 'string' && v.length > 0 && v.length < 32) {
+      problems.push(
+        `${signingConfig}.material.${field} 仅 ${v.length} 字符（须 ≥ 32，否则 hvigor 报 00303116）`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * 生成**有效之** `build-profile.json5`（临时改写，构建后还原）。
+ *
+ * **为何须如此**：hvigor 会校验 `signingConfigs` 中**全部**配置之材料
+ * —— 故即便以 `default`（debug）构建，只若 `release` 配置内之
+ * `.p12` 不存在，构建亦报「Invalid storeFile value」而中断
+ * （此坑已踩）。
+ *
+ * 故：择定签名配置后，**只留所需之配置**，
+ * 余者剔除 —— 如此 debug 构建不须 release 材料，release 构建亦然。
+ */
+function applyEffectiveProfile(signingConfig) {
+  const profilePath = join(OHOS_ROOT, 'build-profile.json5');
+  const backup = join(OHOS_ROOT, 'build-profile.json5.bak');
+  // 上次构建若中途崩溃而未及还原，.bak 即真原件（当前文件或为过滤版）
+  // —— 以 .bak 为准，免得将过滤版当原件备份，真原件遂失。
+  const original = existsSync(backup)
+    ? readFileSync(backup, 'utf8')
+    : readFileSync(profilePath, 'utf8');
+  writeFileSync(backup, original, 'utf8');
+  try {
+    // 逐配置剔除：保留所择者，删其余
+    const parsed = JSON5.parse(original);
+    const configs = parsed.app?.signingConfigs ?? [];
+    const kept = configs.filter((c) => c.name === signingConfig);
+    if (!kept.length) throw new Error(`build-profile.json5 中无签名配置：${signingConfig}`);
+    parsed.app.signingConfigs = kept;
+    for (const product of parsed.app.products ?? []) {
+      product.signingConfig = signingConfig;
+    }
+    writeFileSync(profilePath, JSON.stringify(parsed, null, 2), 'utf8');
+    console.log(`已生成有效签名配置：${signingConfig}`);
+  } catch (e) {
+    // 解析失败则还原，仍以原文件构建（由 hvigor 自行报错）
+    console.warn(`生成有效签名配置失败：${e.message ?? e}`);
+    return () => writeFileSync(profilePath, original, 'utf8');
+  }
+  return () => {
+    try {
+      writeFileSync(profilePath, original, 'utf8');
+      rmSync(backup, { force: true });
+    } catch (e) {
+      // 还原失败则留 .bak 供人工复原（勿静默 —— 此前还原失败而无迹可循）
+      console.warn(`⚠ 还原 build-profile.json5 失败（.bak 已留存）：${e.message ?? e}`);
+    }
+  };
+}
+
+
+/** 寻得 DevEco Studio 之目录 */
+function findDevEco() {
+  const candidates = [
+    '/Applications/DevEco-Studio.app/Contents',
+    '/Applications/DevEco Studio.app/Contents',
+    join(process.env.HOME ?? '', 'Applications', 'DevEco-Studio.app', 'Contents'),
+  ];
+  for (const c of candidates) {
+    if (existsSync(c)) return c;
+  }
+  return null;
+}
+
+/**
+ * 调用 hvigor 打包。
+ *
+ * **任务之别**：
+ *   · `assembleApp` —— **根级**任务，产 `.app`（应用包，AppGallery 之格式）。
+ *     不可加 `--mode module`（那是模块级，`assembleApp` 不在其列，
+ *     加之则报「Task not found in the project」—— 此坑已踩）。
+ *   · `assembleHap` —— 模块级任务，产 `.hap`（侧载调试用）。
+ *
+ * **SDK 路径**：家于 `Contents/sdk`（all-in-one 布局，实测之取值；
+ * 指 `sdk/default` 则报 00303312「Cannot find the corresponding SDK version」）。
+ */
+function buildPackage(kind /* 'app' | 'hap' */, signingConfig) {
+  const task = kind === 'app' ? 'assembleApp' : 'assembleHap';
   const deveco = findDevEco();
   if (!deveco) {
     console.warn(
-      '未找到 hvigorw —— 请在 DevEco Studio 中打开 ohos/ 工程并同步 hvigor 工具链。\n' +
+      '未找到 DevEco Studio —— 请先安装之（其自带 Node 与 hvigor 工具链）。\n' +
         '产物已同步至 rawfile，可直接在 DevEco Studio 中运行。',
     );
     return false;
@@ -133,80 +314,355 @@ function buildHap() {
     return false;
   }
 
-  // SDK 家于 `Contents/sdk`（all-in-one 布局，实测之取值；
-  // 指 `sdk/default` 则报 00303312「Cannot find the corresponding SDK version」）
   const sdkHome = join(deveco, 'sdk');
+  // `-p signingConfig=<名>` —— 择签名配置（release／default 即 debug）
+  const args = [
+    hvigorwJs,
+    task,
+    ...(kind === 'app' ? [] : ['--mode', 'module']),
+    '-p', 'product=default',
+    '-p', `signingConfig=${signingConfig}`,
+  ];
   const res = spawnSync(
     existsSync(node) ? node : 'node',
-    [hvigorwJs, 'assembleHap', '--mode', 'module', '-p', 'product=default'],
+    args,
     {
       cwd: OHOS_ROOT,
       stdio: 'inherit',
       env: { ...process.env, DEVECO_SDK_HOME: existsSync(sdkHome) ? sdkHome : deveco },
     },
   );
-  return res.status === 0;
+  // hvigor 失败须掷错（勿仅返 false）—— 否则与「无工具链」之优雅回落
+  // 混为一途，管线照常 EXIT=0，dist/ 旧包仍在，极易误发（此坑已踩）。
+  if (res.status !== 0) {
+    throw new Error(`hvigor ${task} 失败（exit ${res.status}）—— 详见上方日志。`);
+  }
+  return true;
 }
 
-/** 寻得 DevEco Studio 之目录 */
-function findDevEco() {
-  const candidates = [
-    '/Applications/DevEco-Studio.app/Contents',
-    '/Applications/DevEco Studio.app/Contents',
-    join(process.env.HOME ?? '', 'Applications', 'DevEco-Studio.app', 'Contents'),
-  ];
-  for (const c of candidates) {
-    if (existsSync(c)) return c;
+/**
+ * 华为签名块（CodeSignBlock）之魔数。
+ *
+ * 鸿蒙之签名**非** zip 内之条目（如 `META-INF/`），而是**附于 zip 中央
+ * 目录之后、EOCD 之前**之一段「额外数据块」，其首部以 8 字节魔数起首。
+ * 魔数取自 DevEco 之 `hap-sign-tool.jar` 内
+ * `CodeSignBlockHeader.MAGIC_NUM`（`0xCDFC8953C6C846E0`，小端）。
+ *
+ * （旁证：`hap-sign-tool.jar verify-app` 报
+ * 「can not find codesign block」者，即无签名。）
+ */
+const CODE_SIGN_BLOCK_MAGIC = Buffer.from('cdfc8953c6c846e0', 'hex');
+
+/**
+ * 产物**是否已签名**。
+ *
+ * **为何须验**：hvigor 之 `assembleApp` 恒同时产出 `*-signed.app` 与
+ * `*-unsigned.app` 两个档 —— **即便签名材料缺失**，前者亦照样生成，
+ * 且二者之内之 `.hap` **逐字节相同**（皆无签名块）。
+ * 故仅凭档名判断「已签名」必误 —— 归集了无签名之包，
+ * 上架 AppGallery 遂报 **993「Profile文件非法」**（此坑已踩，勿复）。
+ *
+ * **判准**：
+ *   · `.app` —— 以官方 hap-sign-tool `verify-app` 验之（**权威**）。
+ *     `.app` 为**压缩** zip，内含之 `.hap` 经 deflate 压缩，
+ *     魔数不可径于 `.app` 原样字节中搜得；且 `.app` 自身之签名结构
+ *     （SignApp 所加）与 hap 之 CodeSignBlock 不同形 ——
+ *     此前以「解包内 hap 而搜魔数」之法恒误报「无签名」（此坑已踩）。
+ *   · `.hap` —— 自身须含 CodeSignBlock（魔数 `cdfc8953c6c846e0`）。
+ *
+ * @param {string} file 包之路径（`.app` 或 `.hap`）
+ * @returns {boolean} 是否已真签名
+ */
+function hasSignatureBlock(file) {
+  if (file.endsWith('.hap')) return hasCodeSignBlock(file);
+  return verifyAppSigned(file);
+}
+
+/**
+ * 以官方 hap-sign-tool `verify-app` 校验 `.app` 是否真签名。
+ *
+ * verify-app 直寻签名块并验摘要（秒级）——
+ * 其报「can not find codesign block」者即无签名。
+ *
+ * @param {string} appFile `.app` 之路径
+ * @returns {boolean} 是否已真签名
+ */
+function verifyAppSigned(appFile) {
+  const tool = findHapSignTool();
+  if (!tool) {
+    console.warn('⚠ 未寻得 hap-sign-tool.jar —— 无以官方校验 .app 签名，视为未签名。');
+    return false;
   }
-  return null;
+  const tmp = mkdtempSync(join(tmpdir(), 'verify-app-'));
+  try {
+    const res = spawnSync(
+      tool.java,
+      [
+        '-jar', tool.jar, 'verify-app',
+        '-inFile', appFile,
+        '-outCertChain', join(tmp, 'cert.cer'),
+        '-outProfile', join(tmp, 'profile.p7b'),
+      ],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    );
+    return res.status === 0;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/**
+ * 寻 hap-sign-tool 与其 java。
+ *
+ * @returns {{ java: string, jar: string } | null} 未寻得则 null
+ */
+function findHapSignTool() {
+  const deveco = findDevEco();
+  const jar = deveco
+    ? join(deveco, 'sdk', 'default', 'openharmony', 'toolchains', 'lib', 'hap-sign-tool.jar')
+    : null;
+  if (!jar || !existsSync(jar)) return null;
+  // DevEco 自带 JRE（jbr）；无则回落 PATH 之 java
+  const javaCandidates = deveco
+    ? [join(deveco, 'jbr', 'Contents', 'Home', 'bin', 'java'), 'java']
+    : ['java'];
+  const java = javaCandidates.find((c) => c === 'java' || existsSync(c)) ?? 'java';
+  return { java, jar };
+}
+
+/**
+ * 提取 `.app` 内嵌之 profile 并返其类型。
+ *
+ * **背景**：release 材料缺失时脚本回落 debug 签名，所得之包虽「有签名块」
+ * 却内嵌 **debug 型 profile** —— AppGallery 拒收（993）。
+ * 仅验「有签名」不敷，须更验「内嵌 profile 为 release 型」（此坑已踩，勿复）。
+ *
+ * @param {string} appFile `.app` 之路径
+ * @returns {string | null} profile 之 `type`（如 'release'/'debug'）；
+ *   验签或解析失败则 null
+ */
+function embeddedProfileType(appFile) {
+  const tool = findHapSignTool();
+  if (!tool) {
+    console.warn('⚠ 未寻得 hap-sign-tool.jar —— 无以校验内嵌 profile 之类型。');
+    return null;
+  }
+  const tmp = mkdtempSync(join(tmpdir(), 'verify-profile-type-'));
+  try {
+    const profileP7b = join(tmp, 'profile.p7b');
+    const resApp = spawnSync(
+      tool.java,
+      [
+        '-jar', tool.jar, 'verify-app',
+        '-inFile', appFile,
+        '-outCertChain', join(tmp, 'cert.cer'),
+        '-outProfile', profileP7b,
+      ],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    );
+    if (resApp.status !== 0) return null;
+    const profileJson = join(tmp, 'profile.json');
+    const resProf = spawnSync(
+      tool.java,
+      ['-jar', tool.jar, 'verify-profile', '-inFile', profileP7b, '-outFile', profileJson],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    );
+    if (resProf.status !== 0) return null;
+    try {
+      return JSON.parse(readFileSync(profileJson, 'utf8'))?.content?.type ?? null;
+    } catch {
+      return null;
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/**
+ * 某档是否含 CodeSignBlock（华为签名块）。
+ *
+ * **查法**：全档扫描魔数 `cdfc8953c6c846e0`。
+ * 然档甚大（近 2 GB），故**分段读**（1 MB 之窗）——
+ * 免整体载入内存；命中即止。
+ *
+ * @param {string} file 档之路径
+ * @returns {boolean} 是否含签名块
+ */
+function hasCodeSignBlock(file) {
+  let fd;
+  try {
+    fd = openSync(file, 'r');
+  } catch {
+    return false;
+  }
+  try {
+    const CHUNK = 1024 * 1024;
+    const size = fstatSync(fd).size;
+    const buf = Buffer.alloc(CHUNK);
+    let pos = 0;
+    while (pos < size) {
+      const want = Math.min(CHUNK, size - pos);
+      const read = readSync(fd, buf, 0, want, pos);
+      if (read <= 0) break;
+      if (buf.subarray(0, read).includes(CODE_SIGN_BLOCK_MAGIC)) return true;
+      pos += want;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** 汇产物入 dist/sutra-ohos */
-async function collect() {
+async function collect(kind /* 'app' | 'hap' */, signingConfig) {
   await mkdir(OUT_DIR, { recursive: true });
+  const ext = kind === 'app' ? 'app' : 'hap';
+  const name = packageName('ohos', platformArch('ohos'), ext, readVersion());
 
-  // 鸿蒙之 `.hap`（须 DevEco Studio 之 hvigor 工具链）
-  const candidates = [
-    join(OHOS_ROOT, 'entry', 'build', 'default', 'outputs', 'default'),
-    join(OHOS_ROOT, 'entry', 'build', 'default', 'outputs'),
-  ];
-  for (const dir of candidates) {
+  // 产物所在：`.app` 于工程根之 `build/outputs/default/`；
+  // `.hap` 于模块之 `entry/build/default/outputs/default/`
+  const dirs = kind === 'app'
+    ? [
+        join(OHOS_ROOT, 'build', 'outputs', 'default'),
+        join(OHOS_ROOT, 'build', 'outputs'),
+      ]
+    : [
+        join(OHOS_ROOT, 'entry', 'build', 'default', 'outputs', 'default'),
+        join(OHOS_ROOT, 'entry', 'build', 'default', 'outputs'),
+      ];
+
+  let found = null;
+  for (const dir of dirs) {
     if (!existsSync(dir)) continue;
     const entries = await readdir(dir, { recursive: true });
-    for (const e of entries) {
-      if (!e.endsWith('.hap')) continue;
-      const src = join(dir, e);
-      // 统一命名：sutra-{平台}-{架构}-jk-v{版本}.{后缀}
-      const name = packageName('ohos', platformArch('ohos'), 'hap', readVersion());
-      await cp(src, join(OUT_DIR, name));
-      console.log(`已汇入 ${join(OUT_DIR, name)}`);
+    // **取已签名者** —— 排序之序：
+    //   1. `*all-signed*` —— **「全量应用包」**（AppGallery 之格式；
+    //      其内之 `.hap` 已逐一签名 —— 见 `buildOption.packOptions.appWithSignedPkg`）
+    //   2. `*signed*` —— 普通之 signed 包
+    //   3. `*unsigned*`
+    // **勿凭档名判断「已签名」** —— 档名含 `signed` 者**未必**真有签名
+    // （`ohos-default-signed.app` 内之 `.hap` 实为未签名者，
+    //  真签名者在 `ohos-default-all-signed.app` 内）——
+    // 故归集后必验签名块（见 `hasSignatureBlock`）。
+    const candidates = entries
+      .filter((e) => e.endsWith(`.${ext}`))
+      .sort((a, b) => {
+        const rank = (s) => {
+          if (s.includes('all-signed')) return 0;
+          if (s.includes('signed')) return 1;
+          if (s.includes('all-unsigned')) return 2;
+          return 3;
+        };
+        const d = rank(a) - rank(b);
+        if (d !== 0) return d;
+        // 同级者取较大者（后出者通常较新）
+        return b.length - a.length;
+      });
+    if (candidates.length) {
+      found = join(dir, candidates[0]);
       break;
     }
   }
 
-  // Web 产物（随包资源）—— 无论 `.hap` 是否已出，皆须归集，
+  if (found) {
+    // **验签名** —— 档名含 `signed` 者**未必**真有签名（见 `hasSignatureBlock`）
+    const signed = hasSignatureBlock(found);
+    if (!signed) {
+      console.error(
+        `\n❌ 产物**无签名块**：${found}\n` +
+          `   （hvigor 恒产出同名之 signed 档，然其内之 .hap 与 unsigned 者逐字节相同 —— ` +
+          `皆未真正签名。）\n` +
+          `   故此包**不可上架 AppGallery**（报 993「Profile文件非法」）。\n` +
+          `   注：真签名之包为 \`ohos-default-all-signed.app\`（内含之 .hap 已逐一签名），\n` +
+          `   须以 buildOption.packOptions.appWithSignedPkg: true 开启之。\n` +
+          (signingConfig === 'release'
+            ? `   请查 release 签名材料是否齐备且有效：\n` +
+              `     · keys/ohos/yuezang_harmony_release.p12（密钥库，口令须与 build-profile.json5 相合）\n` +
+              `     · keys/ohos/yuezang_harmony_release.cer（发布证书）\n` +
+              `     · keys/ohos/yuezang_harmonyRelease.p7b（release profile）\n` +
+              `   详见 keys/ohos/README.md。\n`
+            : `   当前签名配置为 \`${signingConfig}\`（debug）—— debug 型 profile\n` +
+              `   本就不可上架（AppGallery 拒收， 993）。\n`),
+      );
+      process.exitCode = 1;
+      return;
+    }
+    // **release 包须内嵌 release 型 profile** —— release 材料缺失时
+    // 脚本回落 debug 签名，所得之包虽「有签名块」却内嵌 debug 型
+    // profile，AppGallery 拒收（993）。仅验「有签名」不敷（此坑已踩）。
+    if (signingConfig === 'release' && kind === 'app') {
+      const profType = embeddedProfileType(found);
+      if (profType !== 'release') {
+        console.error(
+          `\n❌ 产物内嵌之 profile 为 \`${profType ?? '未知'}\` 型，非 \`release\` —— 不可上架。\n` +
+            `   AppGallery 拒收 debug 型 profile（993「Profile文件非法」）。\n` +
+            `   常见因：构建时 release 材料缺失（.cer／.p12／.p7b 三件），\n` +
+            `   脚本遂回落 debug 签名 —— 见 keys/ohos/README.md。\n`,
+        );
+        process.exitCode = 1;
+        return;
+      }
+      console.log('已验内嵌 profile 为 release 型');
+    }
+    await cp(found, join(OUT_DIR, name));
+    console.log(
+      `已汇入 ${join(OUT_DIR, name)}（自 ${found}）—— 已验含签名块` +
+        (signingConfig === 'release'
+          ? '、release 型 profile'
+          : '（debug 签名，仅可侧载，不可上架）'),
+    );
+  } else {
+    console.warn(`未找到 .${ext} 产物（可于 DevEco Studio 中手动构建）。`);
+  }
+
+  // Web 产物（随包资源）—— 无论安装包是否已出，皆须归集，
   // 俾 dist/sutra-ohos 反映此平台之实载内容。
   // 先清旧档再拷（`cp force` 仅覆盖同名，旧布局之余档会残留 —— 此坑已踩）
   await rm(join(OUT_DIR, 'web'), { recursive: true, force: true });
-  await cp(RAWFILE, join(OUT_DIR, 'web'), { recursive: true, force: true });
+  await cp(RAWFILE, join(OUT_DIR, 'web'), { recursive: true });
   console.log(`已汇入 ${join(OUT_DIR, 'web')}`);
-
-  if (!existsSync(OUT_DIR) || !(await readdir(OUT_DIR)).some((f) => f.endsWith('.hap'))) {
-    console.warn('未找到 .hap 产物（可于 DevEco Studio 中手动构建）；Web 产物已归集。');
-  }
 }
 
 const main = async () => {
+  // `--hap` 则改产 `.hap`（侧载调试用）；默认产 `.app`（上架格式）
+  const kind = process.argv.includes('--hap') ? 'hap' : 'app';
   await syncWeb();
   await writeManifest();
   if (process.argv.includes('--build')) {
-    if (buildHap()) await collect();
+    const signingConfig = pickSigningConfig(process.argv.includes('--debug-sign'));
+    console.log(`签名配置：${signingConfig}`);
+
+    // **构建前**校口令长度（DevEco 要求 ≥ 32；否则 hvigor 于
+    // `SignHap` 阶段报 00303116，而彼时语料已构建十余分钟）
+    const pwProblems = checkPasswordLength(signingConfig);
+    if (pwProblems.length) {
+      console.error(
+        `\n❌ 签名配置之口令长度不合（hvigor 将报 00303116 Configuration Error）：\n` +
+          pwProblems.map((p) => `   · ${p}\n`).join('') +
+          `  请改 sutra-app/ohos/build-profile.json5 之 ${signingConfig} 配置。\n` +
+          `  （DevEco 之内建 debug 口令为 85 字符，可作参照。）\n`,
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    // 有效之签名配置（剔除不需之配置，免 hvigor 校验其材料而中断）
+    const restore = applyEffectiveProfile(signingConfig);
+    let built = false;
+    try {
+      built = buildPackage(kind, signingConfig);
+    } finally {
+      restore();
+    }
+    if (built) await collect(kind, signingConfig);
     else {
       // 无 hvigor 工具链时，亦归集 Web 产物，俾 dist 规范完整
       await mkdir(OUT_DIR, { recursive: true });
       await rm(join(OUT_DIR, 'web'), { recursive: true, force: true });
-      await cp(RAWFILE, join(OUT_DIR, 'web'), { recursive: true, force: true });
-      console.log(`已汇入 ${join(OUT_DIR, 'web')}（未打包 .hap）`);
+      await cp(RAWFILE, join(OUT_DIR, 'web'), { recursive: true });
+      console.log(`已汇入 ${join(OUT_DIR, 'web')}（未打包 .${kind}）`);
     }
   }
 };

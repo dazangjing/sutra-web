@@ -31,6 +31,8 @@ manifest 恒依简体所建（繁体题名已入元数据），读者所读之�
   改为 `asset://<相对路径>`，由 Rust 侧用自定义协议解析。
 * **倒排索引**：单字级索引，4,849 篇 × 平均 5 万字 ≈ 2.4 亿字，
   二进制格式（magic YZJI）实测约 97 MB，换取毫秒级全文检索。
+  构建期内存以 `array('H')` 紧凑存之（约 0.8GB；旧式 set 约 3GB，
+  曾于内存受压之机器被信号杀死）。
   格式与实现居共享层 `packages/sutra-shared/scripts/binary_index.py`。
 
 用法
@@ -42,13 +44,13 @@ manifest 恒依简体所建（繁体题名已入元数据），读者所读之�
 from __future__ import annotations
 
 import argparse
+import array
 import json
 import os
 import re
 import shutil
 import sys
 import time
-from collections import defaultdict
 from pathlib import Path
 
 # ── 语料来源：共享层之语料库定位（两端共用）────────────────────────
@@ -61,6 +63,8 @@ from pathlib import Path
 # 定位逻辑居共享层 `packages/sutra-shared/scripts/corpus_paths.py`，
 # 两端共用，改一处两端同变。
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packages" / "sutra-shared" / "scripts"))
+from copy_assets import copy_assets  # noqa: E402
+from corpus_fingerprint import fingerprint_corpus  # noqa: E402
 from corpus_paths import (  # noqa: E402
     CORPUS_TW,
     CORPUS_ZH,
@@ -113,6 +117,12 @@ FRONT_MATTER_RE = re.compile(r'^---\n(.*?)\n---\n', re.S)
 GAIJI: dict[str, str] = {}
 # 由对照表编出之「生僻字」正则，载入后重建
 GAIJI_RE: re.Pattern = re.compile(r"(?!x)x")
+# 生僻字 → 私有区码位之映射（`str.translate` 用；载入后重建）
+GAIJI_TRANS: dict[int, int] = {}
+# 私有区码位 → 生僻字（还原时查之）
+GAIJI_REV: dict[int, str] = {}
+# 私有区码位之正则（还原时匹配之；命中极少，故极快）
+GAIJI_PRIV_RE: re.Pattern = re.compile(r"(?!x)x")
 
 # ── 导读：手写之导读文章（共享层 `content/guide/`）────────────────
 #
@@ -188,10 +198,12 @@ def append_guides(body: str, canon_id: str) -> tuple[str, str]:
 
 def load_gaiji(path: Path) -> None:
     """载入生僻字对照表。"""
-    global GAIJI, GAIJI_RE
+    global GAIJI, GAIJI_RE, GAIJI_TRANS, GAIJI_REV, GAIJI_PRIV_RE
     if not path.is_file():
         print(f"提示：未找到生僻字对照表 {path}（生僻字将显示为豆腐块）")
         GAIJI_RE = re.compile(r"(?!x)x")
+        GAIJI_TRANS, GAIJI_REV = {}, {}
+        GAIJI_PRIV_RE = re.compile(r"(?!x)x")
         return
     try:
         GAIJI = json.loads(path.read_text(encoding="utf-8"))
@@ -199,8 +211,12 @@ def load_gaiji(path: Path) -> None:
         print(f"提示：生僻字对照表解析失败（{e}），跳过")
         GAIJI = {}
         GAIJI_RE = re.compile(r"(?!x)x")
+        GAIJI_TRANS, GAIJI_REV = {}, {}
+        GAIJI_PRIV_RE = re.compile(r"(?!x)x")
         return
     GAIJI_RE = build_gaiji_regex()
+    GAIJI_TRANS, GAIJI_REV = build_gaiji_translate()
+    GAIJI_PRIV_RE = build_gaiji_priv_re()
     print(f"生僻字对照表：{len(GAIJI):,} 字")
 
 
@@ -664,7 +680,10 @@ def build_doc(
         for p in paragraphs
         if p.get("level") in (2, 3)
     ]
-    head = {**doc, "chunks": len(chunks), "toc": toc}
+    # `paragraphCount` —— 全篇之段数（非已载之段）。
+    # 必载之：正文分块装载，读者所见之 `doc.paragraphs.length` 仅为**已载**之段，
+    # 故进度百分之分母不可取之（会随装载而变），须取全篇之段数。
+    head = {**doc, "chunks": len(chunks), "paragraphCount": len(paragraphs), "toc": toc}
     (doc_dir / "head.json").write_text(
         json.dumps(head, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
@@ -779,14 +798,18 @@ def inline(text: str) -> str:
 
     # 4. 生僻字 → CBETA 字形图（系统字体多无字形，故以图代字）
     #    与其余标签同理，生成的 <img> 须先暂存，否则会被转义成 &lt;img
+    #
+    #    性能：先以 `str.translate`（C 层查表）将生僻字映射至私有区码位，
+    #    再以小正则（命中极少）还原 —— 旧法以 10,793 路 alternation
+    #    逐行匹配，实测占段落化耗时之 92%（见 build_gaiji_translate 之注）。
     if GAIJI:
         gaiji_imgs: list[str] = []
 
         def _stash_gaiji(m: re.Match) -> str:
-            gaiji_imgs.append(gaiji_img(m.group(0)))
+            gaiji_imgs.append(gaiji_img(GAIJI_REV[ord(m.group(0))]))
             return f"\x01GJ{len(gaiji_imgs) - 1}\x01"
 
-        text = GAIJI_RE.sub(_stash_gaiji, text)
+        text = GAIJI_PRIV_RE.sub(_stash_gaiji, text.translate(GAIJI_TRANS))
 
     # 5. 正文裸文本转义（此时不含任何生成的标签）
     text = escape_html(text)
@@ -827,6 +850,76 @@ def build_gaiji_regex() -> re.Pattern:
         return re.compile(r"(?!x)x")  # 永不匹配
     chars = sorted(GAIJI.keys(), key=len, reverse=True)
     return re.compile("|".join(re.escape(c) for c in chars))
+
+
+# ── 生僻字之替换：私有区映射（性能）─────────────────────────────
+#
+# 旧法以 `GAIJI_RE`（10,793 路 alternation，模式长 21,585 字符）
+# 逐行匹配 —— Python 之 `re` 无从优化如此巨之 alternation，
+# 退化为逐位置逐分支尝试，实测占段落化耗时之 92%
+# （90.86ms/篇 → 全库约 855s，占语料构建 39 分钟之大半）。
+#
+# 新法：生僻字先经 `str.translate`（C 层，查表）映射至**私有区码位**，
+# 再以一小正则还原为字形图之 <img> 标记 ——
+# 复杂度由 O(行数 × 词表) 降为 O(总字符数)，实测 75× 提速，
+# 且输出（位置与内容）与之逐字相同。
+#
+# 私有区容量：Unicode 私有区共 137,468 码位，容 10,793 字绰绰有余。
+# 正文为 CJK 文本，不含私有区字符，故映射无冲突；
+# 惟仍校验之（若语料来源有变，可及时发现）。
+PRIV_SEGMENTS: tuple[tuple[int, int], ...] = (
+    (0xE000, 0xF8FF),      # 平面 0 之私有区（6,400）
+    (0xF0000, 0xFFFFD),    # 平面 15 之私有区（65,534）
+    (0x100000, 0x10FFFD),  # 平面 16 之私有区（65,534）
+)
+
+
+def build_gaiji_translate() -> tuple[dict[int, int], dict[int, str]]:
+    """
+    编出生僻字 → 私有区码位之映射（`str.translate` 用）。
+
+    返回 (码位映射, 反查表)：
+      * 码位映射：{原字之 codepoint: 私有区 codepoint}
+      * 反查表：  {私有区 codepoint: 原字}
+    """
+    trans: dict[int, int] = {}
+    rev: dict[int, str] = {}
+    if not GAIJI:
+        return trans, rev
+
+    seg_i = 0
+    next_cp = PRIV_SEGMENTS[0][0]
+    # 按码位升序分配（确定性，同一对照表恒得同一映射）
+    for ch in sorted(GAIJI.keys()):
+        while seg_i < len(PRIV_SEGMENTS) and next_cp > PRIV_SEGMENTS[seg_i][1]:
+            seg_i += 1
+            next_cp = PRIV_SEGMENTS[seg_i][0] if seg_i < len(PRIV_SEGMENTS) else 0
+        if seg_i >= len(PRIV_SEGMENTS):
+            raise RuntimeError("私有区码位不足 —— 生僻字对照表过大")
+        trans[ord(ch)] = next_cp
+        rev[next_cp] = ch
+        next_cp += 1
+    return trans, rev
+
+
+def build_gaiji_priv_re() -> re.Pattern:
+    """
+    编出私有区码位之正则（还原时匹配之）。
+
+    私有区码位成段连续，故以字符类（区间）表示之，
+    而非逐码位列举 —— 匹配极快（命中处仅生僻字之数）。
+    """
+    if not GAIJI_TRANS:
+        return re.compile(r"(?!x)x")  # 永不匹配
+    cps = sorted(GAIJI_TRANS.values())
+    parts: list[str] = []
+    for lo, hi in PRIV_SEGMENTS:
+        seg = [c for c in cps if lo <= c <= hi]
+        if not seg:
+            continue
+        # 段内码位连续（分配时逐一递增），故取首尾为区间
+        parts.append(f"{re.escape(chr(min(seg)))}-{re.escape(chr(max(seg)))}")
+    return re.compile("[" + "".join(parts) + "]")
 
 
 def gaiji_img(ch: str) -> str:
@@ -1039,8 +1132,13 @@ def main() -> int:
         print("跳过繁体正文（--no-tw）")
 
     entries: list[dict] = []
-    # 倒排索引：词 → 篇目下标集合
-    inverted: dict[str, set[int]] = defaultdict(set)
+    # 倒排索引：词 → 篇目下标数组（升序、篇内无重复）
+    # 实测全库 2.2M 词 × 68M (词,篇) 对：旧式 set[int] 约 3GB，
+    # array('H') 每对仅 2 字节、全索引约 0.8GB —— 内存受压之机器
+    # （jetsam）下旧式构建曾被信号杀死（exit null，止于约 2000/4849）。
+    # 篇目按下标升序处理，数组天然有序且无重复，索引字节与 set 式完全一致。
+    # 'H' 之上限 65535，篇数（4,849）远在其下。
+    inverted: dict[str, "array.array"] = {}
     used_assets: set[str] = set()
 
     for i, md in enumerate(md_files):
@@ -1071,8 +1169,12 @@ def main() -> int:
         if not args.no_index:
             # 索引取题名 + 提要 + 正文（正文权重低但需可搜）
             hay = f"{doc['title']} {doc['titleTrad']} {doc['byline']} {doc['canon']} {doc['division']} {doc['summary']} {plain}"
-            for tok in tokenize(hay):
-                inverted[tok].add(i)
+            for tok in set(tokenize(hay)):  # 篇内去重：一词一篇仅记一次
+                arr = inverted.get(tok)
+                if arr is None:
+                    inverted[tok] = array.array("H", (i,))
+                else:
+                    arr.append(i)
 
         if (i + 1) % 500 == 0:
             print(f"  … {i + 1}/{len(md_files)}")
@@ -1125,26 +1227,12 @@ def main() -> int:
         # 正文插图 + 生僻字字形图
         wanted = set(used_assets)
         wanted |= {rel for rel in GAIJI.values() if (assets_dir / rel).is_file()}
-        missing_assets: list[str] = []
-        for rel in sorted(wanted):
-            src = assets_dir / rel
-            if not src.is_file():
-                missing_assets.append(rel)
-                continue
-            dst = dest_assets / rel
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            copied += 1
+        # 复制与护栏经共享层 `copy_assets.py`（两端同一实现、同一护栏）
+        copied, missing_assets = copy_assets(assets_dir, dest_assets, wanted)
         print(f"资源：{copied:,} / {len(wanted):,} 个已复制")
         # 缺档即裂图 —— 语料源之引用经 `md verify` 校验方可达此，
         # 仍缺者（资源根与 md 根不一致等）于构建端设闸。
         if missing_assets:
-            print(
-                f"错误：{len(missing_assets)} 个正文所引资源缺档"
-                f"（正文将现裂图）：{', '.join(missing_assets[:20])}"
-                + ("…" if len(missing_assets) > 20 else ""),
-                file=sys.stderr,
-            )
             return 1
     else:
         print("跳过资源复制（--no-assets）")
@@ -1159,9 +1247,19 @@ def main() -> int:
         print("站点图片：已复制 assets/site/wechat.png")
 
     # ── manifest ─────────────────────────────────────────────
+    #
+    # `sourceFingerprint`：语料源（简繁两式之 md）之**内容指纹**。
+    # 打包时据此判语料包之新鲜度 —— 内容未变则复用，不必重跑
+    # （两端各约 16–20 分钟）。旧法以 mtime 判之，然 mtime 非内容之
+    # 真相：重新 checkout／复制即改之而内容不变，遂误重建。
+    # 指纹之算法居共享层 `corpus_fingerprint.py`（单一真源，
+    # `build-dist.mjs` 亦取之）。
+    source_fingerprint = fingerprint_corpus(sutra_dir, tw_sutra_dir)
+
     manifest = {
         "version": 1,
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "sourceFingerprint": source_fingerprint,
         "docCount": len(entries),
         "assetCount": copied,
         "totalChars": sum(e["textLength"] for e in entries),

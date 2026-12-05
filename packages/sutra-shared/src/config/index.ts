@@ -7,21 +7,25 @@
 
 export {
   collections,
-  collectionMap,
   fixedCategories,
   albums,
   topics,
+  stripMd,
+  normalizeCollection,
+  normalizedCollections,
+  normalizedFixedCategories,
+  normalizedAlbums,
+  normalizedTopics,
   type Collection,
+  type NormalizedCollection,
   type Rule,
   type Accent,
 } from './collections.ts';
 export type { Album, AlbumSection } from './albums.ts';
 export { HOT_READS, type HotRead } from './hot-reads.ts';
 export {
-  annualCostTotal as infoAnnualCostTotal,
-  operationPrinciples as infoOperationPrinciples,
   aboutSections,
   techStack,
-  type Donor as InfoDonor,
+  exportCopyright,
 } from './info.ts';
 export { SUTRA_DOC_LANG } from './sutra.ts';

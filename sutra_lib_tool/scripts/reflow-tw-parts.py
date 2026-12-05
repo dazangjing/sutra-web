@@ -44,14 +44,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sutra.lib.reflow import reflow_lines, reflow_lines_verse  # noqa: E402
+from sutra.lib.extract_txt import body_of  # noqa: E402
+from sutra.lib.reflow import (  # noqa: E402
+    FIG_MARK_RE,
+    reflow_lines,
+    reflow_lines_verse,
+)
 
 
 def reflow_doc(doc: dict) -> list[str] | None:
     """回流一卷 JSON 之正文（段落化排版）；内容校验不符者返回 None。"""
     orig = doc.get('text') or ''
     full = reflow_lines(doc, collapse=False, dedupe=False)
-    if ''.join(''.join(full).split()) != ''.join(orig.split()):
+    # **图片标记不在 `text` 栏位中**（该栏位为压平之纯文本，无 `figure`
+    # 节点），故比较前须去之 —— 否则有图之卷必判「内容不符」而回退
+    # （回落则又无图，繁体版遂全无图片 —— 此坑已踩）。
+    stripped = FIG_MARK_RE.sub('', ''.join(''.join(full).split()))
+    if stripped != ''.join(orig.split()):
         return None
     lines, tags = reflow_lines_verse(doc, split=False)
     # 排版：偈颂（v）／题署（b）连排成段；其余异段之间空行；
@@ -131,7 +140,11 @@ def main() -> int:
                 n_parts += 1
                 if lines is None:
                     # 校验不符：该卷维持原换行
-                    lines = (doc.get('text') or '').replace('\r\n', '\n').replace('\r', '\n').split('\n')
+                    # **仍须保留图片标记** —— 故不用 `doc['text']`
+                    # （该栏位无 `figure` 节点，图尽失），而取
+                    # `body_of()` 之区块重建之文（含图标记）。
+                    raw = body_of(doc)
+                    lines = raw.replace('\r\n', '\n').replace('\r', '\n').split('\n')
                     n_fallback += 1
                 blobs.append('\n'.join(lines).rstrip('\n'))
 

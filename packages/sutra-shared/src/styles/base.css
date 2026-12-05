@@ -1,0 +1,278 @@
+/* ══════════════════════════════════════════════════════════════
+   阅藏 · 公共基底样式（两端共用）
+   ══════════════════════════════════════════════════════════════
+
+   本文件为**共享层**之基底：主题变量（自 `tokens.css` 引入）、
+   全局重置、排印（正文/衬线/等宽）、通用元件（chip、按钮、输入）、
+   动效与圆相。
+
+   **平台层**（两端各持一份）于本文件之后引入，故可覆写此处 —
+   见 `sutra-desktop/src/styles/platform.css` 与
+   `sutra-app/src/styles/platform.css`。
+
+   勿在本文件内写平台特有之选择器（标题栏、侧栏、安全区等）。
+   ══════════════════════════════════════════════════════════════ */
+
+@import './tokens.css';
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--yzj-bg);
+  color: var(--yzj-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--yzj-jade) 30%, transparent);
+  color: var(--yzj-ink);
+}
+
+/* 滚动条：细、低调，悬停方显 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--yzj-line-2);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--yzj-line);
+  background-clip: content-box;
+}
+
+/* ── 排印 ───────────────────────────────────────────────────── */
+.serif {
+  font-family: 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC',
+    'Noto Serif SC', SimSun, Georgia, serif;
+}
+
+.mono {
+  font-family: 'SF Mono', 'JetBrains Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 正文：苹方 Light（两端同一套） */
+.prose-zen {
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-weight: 300;
+  font-size: var(--reader-size, 17px);
+  line-height: 2.05;
+  color: var(--yzj-ink);
+  letter-spacing: 0.012em;
+  /* 正文文字可选中、可复制（桌面拖动、移动端长按）；
+     勿被父级 user-select: none 所染 —— 目前仅标题栏禁选） */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.prose-zen p {
+  margin: 0 0 1.15em;
+  text-indent: 2em;
+}
+
+.prose-zen p.no-indent {
+  text-indent: 0;
+}
+
+.prose-zen h2,
+.prose-zen h3 {
+  font-family: 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC', serif;
+  font-weight: 600;
+  color: var(--yzj-jade);
+  letter-spacing: 0.08em;
+  margin: 2.2em 0 1.1em;
+  text-indent: 0;
+}
+
+.prose-zen h2 {
+  font-size: 1.16em;
+}
+
+.prose-zen h3 {
+  font-size: 1.04em;
+  color: var(--yzj-ink-2);
+}
+
+.prose-zen img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5em auto;
+  /* 语料 GIF 多带透明通道且墨色纯黑，不衬底则墨夜下对比仅 1.13:1 */
+  background: #f4f1e8;
+  padding: 3px;
+  border-radius: 3px;
+  border: 1px solid var(--yzj-line-2);
+}
+
+[data-theme='paper'] .prose-zen img {
+  background: #fff;
+}
+
+.prose-zen img[src$='.jpg'] {
+  background: #1c222b;
+}
+
+/* 生僻字字形图（CBETA gaiji-CB）：系统字体无此字形，故以图代之。
+ * 须与正文同高，基线对齐，行内小图方不突兀。 */
+.prose-zen img.gaiji {
+  display: inline;
+  width: auto;
+  height: 1.02em;
+  vertical-align: baseline;
+  margin: 0 0.04em;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.prose-zen strong {
+  font-weight: 600;
+  color: var(--yzj-ink);
+}
+
+.prose-zen em {
+  font-style: normal;
+  color: var(--yzj-ink-2);
+}
+
+.prose-zen code {
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--yzj-panel-2);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+.prose-zen mark {
+  background: color-mix(in srgb, var(--yzj-gold) 32%, transparent);
+  color: var(--yzj-ink);
+  border-radius: 2px;
+  padding: 0 0.15em;
+}
+
+/* ── 通用 ───────────────────────────────────────────────────── */
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+input {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  outline: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.chip {
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--yzj-line);
+  font-size: 12.5px;
+  color: var(--yzj-ink-2);
+  background: var(--yzj-panel);
+  transition: all 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+  white-space: nowrap;
+}
+
+.chip:hover {
+  color: var(--yzj-ink);
+  border-color: var(--yzj-line-2);
+}
+
+.chip.is-active {
+  color: #04211c;
+  background: linear-gradient(135deg, var(--yzj-jade), var(--yzj-jade-2));
+  border-color: transparent;
+  font-weight: 600;
+}
+
+[data-theme='paper'] .chip.is-active {
+  color: #f2fbf7;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── 动效令牌与圆相 ─────────────────────────────────────────── */
+:root {
+  --yzj-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/**
+ * 圆相：一笔成环而留缺口（88 12 之 dasharray）。
+ * 描线自缺口渐次合拢，复归于未始 —— 恰如呼吸。
+ */
+.enso-path {
+  stroke-dasharray: 88 12;
+  animation: yz-enso 4.6s var(--yzj-ease) infinite;
+  transform-origin: center;
+}
+
+@keyframes yz-enso {
+  0% {
+    stroke-dashoffset: 88;
+    opacity: 0.25;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 88;
+    opacity: 0.25;
+  }
+}

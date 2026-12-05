@@ -18,6 +18,8 @@ CBETA 原文以专有标记书图，例：`【图：X60p0610_01.gif】`。此标
 用法：
     python3 main.py md assets --dry-run
     python3 main.py md assets
+    # 繁体阅读版之资源改指（繁体正文须另有图片链接）
+    python3 main.py md assets --root <繁体之 sutra_md>
 """
 import argparse
 import collections
@@ -28,8 +30,10 @@ import sys
 
 from sutra.md.paths import MD_OUT, ASSETS
 
-MD = pathlib.Path(MD_OUT)
-AS = pathlib.Path(ASSETS)
+#: 默认之阅读版根（简体）
+DEFAULT_MD = pathlib.Path(MD_OUT)
+#: 默认之资源根
+DEFAULT_ASSETS = pathlib.Path(ASSETS)
 NAME_RE = re.compile(r'^[A-Za-z0-9]+\.md$')
 
 # CBETA 图标记；亦含「缺图」等变体
@@ -41,15 +45,15 @@ FONT_FILE_RE = re.compile(r'([^\s"\'<>()\[\]=/]+\.(?:otf|ttf|woff2?))', re.I)
 FONT_FACE_RE = re.compile(r'(@font-face\s*\{[^}]*src\s*:\s*url\(\s*[\'"]?)([^\'")]+)', re.I)
 
 
-def build_index():
+def build_index(assets_root):
     """assets 全库文件名索引：filename -> [相对 assets 之路径, ...]"""
     idx = collections.defaultdict(list)
-    for root, dirs, files in os.walk(AS):
+    for root, dirs, files in os.walk(assets_root):
         dirs[:] = [d for d in dirs if not d.startswith('.')]
         for f in files:
             if f.startswith('.'):
                 continue
-            idx[f].append(os.path.relpath(os.path.join(root, f), AS).replace(os.sep, '/'))
+            idx[f].append(os.path.relpath(os.path.join(root, f), assets_root).replace(os.sep, '/'))
     return idx
 
 
@@ -130,14 +134,30 @@ def main(argv=None) -> int:
         description="将图片／字体引用改指 assets/。")
     ap.add_argument('--dry-run', action='store_true', help="只演算不写盘")
     ap.add_argument('--report', default='', help='未命中清单输出路径')
+    ap.add_argument(
+        '--root',
+        default='',
+        help=(
+            "阅读版根目录（默认为简体之 %s）—— "
+            "繁体版之资源改指须另指其根：--root <繁体之 sutra_md>" % MD_OUT
+        ),
+    )
+    ap.add_argument(
+        '--assets-root',
+        default='',
+        help='资源根目录（默认为工具链配置之资源根）',
+    )
     args = ap.parse_args(argv)
 
-    idx = build_index()
+    md_root = pathlib.Path(args.root) if args.root else DEFAULT_MD
+    assets_root = pathlib.Path(args.assets_root) if args.assets_root else DEFAULT_ASSETS
+
+    idx = build_index(assets_root)
     total = miss_total = 0
     files_touched = 0
     miss_list = collections.Counter()
 
-    for p in sorted(MD.rglob('*.md')):
+    for p in sorted(md_root.rglob('*.md')):
         if not NAME_RE.match(p.name):
             continue
         raw = p.read_bytes()
@@ -149,7 +169,7 @@ def main(argv=None) -> int:
                 and '@font-face' not in text and 'assets/' not in text):
             continue
         # sutra_md/<部别>/x.md → 需上溯两级（部别 → sutra_md → 仓库根）
-        depth = len(p.relative_to(MD).parts)
+        depth = len(p.relative_to(md_root).parts)
         new, hits, misses = fix_text(text, idx, depth)
         total += hits
         miss_total += len(misses)
@@ -159,7 +179,8 @@ def main(argv=None) -> int:
             if not args.dry_run:
                 p.write_bytes(new.replace('\n', '\r\n').encode('utf-8'))
 
-    print(f'资源索引：{len(idx):,} 个文件名（自 assets/）')
+    print(f'阅读版根：{md_root}')
+    print(f'资源索引：{len(idx):,} 个文件名（自 {assets_root}）')
     print(f'命中并改指：{total:,} 处，涉及 {files_touched:,} 档')
     print(f'未找到（依约不做修正）：{miss_total:,} 处')
     if miss_list:

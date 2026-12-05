@@ -21,12 +21,12 @@
  * 流程（版本号之外无其他输入）：
  *   1. 版本同步 —— 不一致则改 tauri.conf.json／sutra-app package.json／
  *      安卓 build.gradle／鸿蒙 app.json5／iOS pbxproj，并提交推送；
- *   2. 本地构建 —— build-dist.mjs 之 macos（dmg）与 ohos（hap）目标；
+ *   2. 本地构建 —— build-dist.mjs 之 macos（dmg）与 ohos（**app**）目标；
  *   3. 推送 tag —— v0.2 式 tag（已存在且为本 HEAD 之祖先者自动前移）；
  *   4. 云端构建 —— 复用进行中者，或 dispatch release-app.yml（build_macos=false）
  *      专出 Windows（msi／nsis），轮询至完成；
- *   5. 上传本地 dmg／hap 至该 release；
- *   6. 定稿 —— 名称「阅藏经 <tag>」、说明取自 CHANGELOG.md 相应版本之小节
+ *   5. 上传本地 dmg／app 至该 release；
+ *   6. 定稿 —— 名称「阅藏 <tag>」、说明取自 CHANGELOG.md 相应版本之小节
  *      （无则用默认文案），转正式发布（draft=false）；
  *   7. 重新部署发布站（pages.yml）。
  *
@@ -156,7 +156,7 @@ if (!shOk('gh', ['auth', 'status'])) {
 const ghRepo = await shOutRetry(() => shOut('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']));
 const branch = shOut('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
 
-console.log(`\n═══ 发布阅藏经 ${VERSION}（tag ${tag} · 仓库 ${ghRepo} · 分支 ${branch}）═══`);
+console.log(`\n═══ 发布阅藏 ${VERSION}（tag ${tag} · 仓库 ${ghRepo} · 分支 ${branch}）═══`);
 
 // ── 1. 版本同步 ───────────────────────────────────────────────────────
 
@@ -199,7 +199,7 @@ if (VERSION !== currentVersion) {
   if (changed.length < 5) fail(`版本改写不全（${changed.length}/${VERSION_FILES.length}）—— 请人工核对后重试`);
   if (!NO_PUSH) {
     sh('git', ['add', ...changed]);
-    sh('git', ['commit', '-m', `发布阅藏经 ${tag}`]);
+    sh('git', ['commit', '-m', `发布阅藏 ${tag}`]);
     console.log(`  已提交：${changed.join('、')}`);
   } else {
     console.log(`  已改写（--no-push，未提交）：${changed.join('、')}`);
@@ -219,7 +219,7 @@ if (VERSION !== currentVersion) {
 
 // ── 2. 本地构建（dmg + hap）───────────────────────────────────────────
 
-console.log(`\n── 2/7 本地构建（${NO_BUILD ? '跳过（--no-build）' : 'macos dmg + ohos hap'}）`);
+console.log(`\n── 2/7 本地构建（${NO_BUILD ? '跳过（--no-build）' : 'macos dmg + ohos app'}）`);
 if (!NO_BUILD) {
   sh('node', [join(repoRoot, 'sutra_lib_tool', 'scripts', 'build-dist.mjs'), 'macos', '--no-clean']);
   sh('node', [join(repoRoot, 'sutra_lib_tool', 'scripts', 'build-dist.mjs'), 'ohos', '--no-clean']);
@@ -227,8 +227,9 @@ if (!NO_BUILD) {
 const hostArch = process.arch === 'arm64' ? 'arm64' : 'x64';
 const localAssets = [];
 const dmgPath = join(repoRoot, 'dist', 'sutra-macos', `sutra-macos-${hostArch}-jk-v${VERSION}.dmg`);
-const hapPath = join(repoRoot, 'dist', 'sutra-ohos', `sutra-ohos-universal-jk-v${VERSION}.hap`);
-for (const [p, label] of [[dmgPath, 'macOS dmg'], [hapPath, '鸿蒙 hap']]) {
+// 鸿蒙产 `.app`（AppGallery 之应用包格式）—— 非 `.hap`（侧载调试用）
+const appPath = join(repoRoot, 'dist', 'sutra-ohos', `sutra-ohos-universal-jk-v${VERSION}.app`);
+for (const [p, label] of [[dmgPath, 'macOS dmg'], [appPath, '鸿蒙 app']]) {
   if (existsSync(p)) localAssets.push(p);
   else if (platform() === 'darwin') fail(`缺少本地产物：${p}（${label}）—— 先跑 build-dist.mjs 对应目标，或确认 --no-build 所指存在`);
   else console.warn(`  ⚠ 无本地 ${label}（非 macOS 主机？）：${p}`);
@@ -339,7 +340,7 @@ if (!NO_CI) {
 console.log(`\n── 5/7 上传本地产物（${localAssets.length} 件）`);
 const notesFile = join(tmpdir(), `sutra-release-notes-${tag.replace(/[^a-zA-Z0-9]/g, '')}.md`);
 writeFileSync(notesFile, releaseNotes());
-const name = `阅藏经 ${tag}`;
+const name = `阅藏 ${tag}`;
 const releaseExists = () => {
   const res = spawnSync('gh', ['release', 'view', tag, '--repo', ghRepo, '--json', 'id'], { encoding: 'utf8' });
   if (res.status === 0) return true;
@@ -399,5 +400,5 @@ function releaseNotes() {
       if (text) return text;
     }
   }
-  return `阅藏经 ${tag}。安装包内置全量语料，可离线阅读与检索。`;
+  return `阅藏 ${tag}。安装包内置全量语料，可离线阅读与检索。`;
 }

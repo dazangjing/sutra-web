@@ -1,4 +1,4 @@
-/* 阅藏经 · 版本发布站
+/* 阅藏 · 版本发布站
  * 第一部分：依浏览器之系统信息（userAgent / platform / userAgentData）
  * 识别当前 OS 与架构，择取相应安装包；
  * 第二部分：渲染全部 release 包之清单。

@@ -4,57 +4,31 @@
  * 自 `sutra-shared/config/collections` 引入 —— 桌面与移动端同源，
  * 故两端之一级目录恒同，改一处两端同变。
  *
- * `desc` 之 `**…**` 粗体记号为共享层之 Markdown 记号所设；
- * 此处剥去记号而存其意，以适配纯文本界面。
+ * 归一（剥除 `desc` 之 `**…**` 粗体记号、补齐可选字段）
+ * 亦在共享层完成 —— 两端皆以纯文本渲染描述，故**同须剥除**；
+ * 移动端曾漏剥而显示字面 `**`（此坑已踩，故归一不可各端自为）。
  */
 
 import {
-  albums as albumSource,
-  collections as collectionSource,
-  fixedCategories as fixedSource,
-  type Collection as SharedCollection,
+  normalizedAlbums,
+  normalizedCollections,
+  normalizedFixedCategories,
+  normalizedTopics,
+  type NormalizedCollection,
 } from 'sutra-shared/config/collections';
 
-export interface Collection extends Omit<SharedCollection, 'desc' | 'sections'> {
-  /** 描述（已去 Markdown 粗体记号） */
-  desc: string;
-  /** 档号清单 */
-  codes: string[];
-  /** 分节 */
-  sections: { title: string; codes: string[] }[];
-  /** 仅固定分类用：部类 / 仅导读 */
-  divisions?: string[];
-  guidesOnly?: boolean;
-}
+export type Collection = NormalizedCollection;
 
-/** 去 Markdown 粗体记号，仅留文字。 */
-const stripMd = (text: string): string => text.replace(/\*\*(.+?)\*\*/g, '$1');
-
-export const collections: Collection[] = collectionSource.map((c) => ({
-  ...c,
-  desc: stripMd(c.desc),
-  codes: c.codes ?? [],
-  sections: c.sections ?? [],
-}));
+export const collections: Collection[] = normalizedCollections;
 
 /** 三大固定分类 */
-export const fixedCategories: Collection[] = fixedSource.map((c) => ({
-  ...c,
-  desc: stripMd(c.desc),
-  codes: c.codes ?? [],
-  sections: c.sections ?? [],
-}));
+export const fixedCategories: Collection[] = normalizedFixedCategories;
 
 /** 专辑：与固定分类同为一级 */
-export const albums: Collection[] = albumSource.map((c) => ({
-  ...c,
-  desc: stripMd(c.desc),
-  codes: c.codes ?? [],
-  sections: c.sections ?? [],
-}));
+export const albums: Collection[] = normalizedAlbums;
 
 /** 旧称 topics（专辑）之别名 */
-export const topics = albums;
+export const topics: Collection[] = normalizedTopics;
 
 /** 主题色 → CSS 变量 */
 export const ACCENT_VAR: Record<string, string> = {

@@ -234,7 +234,6 @@ class Sink:
 def plain_text(node):
     """取节点的全部文字（不含换行），用于比对内容是否重复。"""
     out = []
-
     def walk(n):
         if not isinstance(n, dict):
             return
@@ -245,6 +244,42 @@ def plain_text(node):
 
     walk(node)
     return ''.join(out).replace('\n', '').strip()
+
+
+#: CBETA 图片原标记（`figure` 节点所出）
+FIG_MARK_RE = re.compile(r'【图：[^】]*】')
+
+
+def _strip_fig_markers(text):
+    """去图片标记（校验用）—— `text` 栏位本无图，故比较前须去之。"""
+    return FIG_MARK_RE.sub('', text)
+
+
+def figure_marker(node):
+    """取图片节点之 CBETA 原标记：`【图：<文件名>】`。
+
+    CBETA 之 `figure` 节点下有 `graphic` 子节点，其 `attrs.url` 形如
+    `../figures/X/X60p0610_01.gif`（相对资源根）。取其**文件名**，
+    以 `md assets` 之 `resolve()` 依全库索引寻址（它能依藏经码优先
+    定位 `figures/<藏经码>/<文件名>`，故略去目录前缀亦可寻得）。
+
+    寻不得者返回空串（跳过，不臆造路径）。
+
+    **与 `sutra/lib/extract_txt.py` 之同名函数同式** —— 二者皆产出
+    此标记，交 `md assets` 改指为 Markdown 图片链接。
+    """
+    for child in node.get("children") or []:
+        if not isinstance(child, dict):
+            continue
+        if child.get("type") != "graphic":
+            continue
+        url = (child.get("attrs") or {}).get("url") or ""
+        if not url:
+            continue
+        name = url.rsplit("/", 1)[-1]
+        if name:
+            return f"【图：{name}】"
+    return ""
 
 
 def emit(children, sink, soft, skip=None, seen=None, dedupe=True, split=True):
@@ -285,6 +320,17 @@ def emit(children, sink, soft, skip=None, seen=None, dedupe=True, split=True):
             continue
         elif t == "space":
             sink.add(" " * space_quantity(n))
+        elif t == "figure":
+            # **图片须留存** —— CBETA 以 `figure` 节点记之，其 `graphic`
+            # 子节点之 `attrs.url` 载图片相对路径（如 `../figures/X/X60p0610_01.gif`）。
+            # 此前 `emit()` 不识 `figure`，遂于回流时**尽弃之** ——
+            # 繁体阅读版遂全无图片（0 处引用，而简体版有 4,574 处）。
+            # 故此处补出 CBETA 原标记 `【图：<文件名>】`，
+            # 交 `md assets` 改指为 Markdown 图片链接
+            # （与 `extract_txt.py` 之 `figure_marker()` 同式）。
+            marker = figure_marker(n)
+            if marker:
+                sink.add(marker)
         elif t == "app":
             emit(n.get("lemma", {}).get("children", []), sink, soft, None, seen, dedupe, split)
         elif t == "choice":
@@ -521,7 +567,10 @@ def main(argv=None) -> int:
         by_lines = byline_lines(doc, seen)          # 抬头题署（保留原分行）
         lines = reflow_lines(doc, skip_ids, seen)   # 正文（题署另置抬头）
         # 校验：折行折叠后文字须与原 text 逐字一致（忽略空白差异）
-        if ''.join(''.join(full).split()) != ''.join(orig.split()):
+        # **图片标记不在 `text` 栏位中**（该栏位为压平之纯文本，
+        # 无 `figure` 节点），故比较前须去之 —— 否则有图之档必判
+        # 「内容不符」而回退（回落则又无图）。
+        if ''.join(_strip_fig_markers(''.join(full)).split()) != ''.join(orig.split()):
             stats['content_mismatch'] += 1
             lines = orig.replace('\r\n', '\n').replace('\r', '\n').split('\n')
             by_lines = []

@@ -11,10 +11,22 @@
     **原生与 Web 同路**：语料随包置于 Web 产物之 `corpus/` 下
     （原生包内即 `assets/public/corpus/`），而 Capacitor 之 WebView
     以 `https://localhost`（Android）／`capacitor://localhost`（iOS）
-    为 origin 提供之；鸿蒙以 `resource://rawfile/web/` 承载，亦通。
+    为 origin 提供之；鸿蒙以 Web 组件载虚拟 https 域
+    （`https://app.yuezangjing.local`，`Index.ets` 之
+    `onInterceptRequest` 拦截而自 `rawfile/web/` 供源）承载之。
+    **勿改回 `resource://rawfile/` 直载** —— ArkWeb 视 resource 协议
+    页面之 origin 为 `null`，Vite 之 module 脚本（`crossorigin`）
+    与 `fetch()` 皆 CORS 模式，resource 协议不在支持列，
+    尽为 CORS 策略所拦而**白屏**（此坑已踩，官方解法见
+    ArkWeb FAQ「本地资源跨域问题」—— 即虚拟域＋拦截供源）。
     详见 `src/lib/corpus-io.ts`。
   - 检索 —— 于 WebView 内以 JS 解析二进制倒排索引
-    （`src/lib/search.ts` 之 `parseIndex()`），算法与桌面端 Rust 侧同法；
+    （格式解析居共享层 `sutra-shared/lib/search-index.ts`，
+    与 Rust 侧同法校验魔数、版本、词典区长度、词条数）；
+    分词与打分之规范居 `sutra-shared/lib/search-spec.ts`
+    （停用词表与权重表为共享数据，两端同读）；
+    摘录生成居 `sutra-shared/lib/snippet.ts`（命中处 `<mark>` 高亮，
+    与桌面端同法 —— 此前移动端恒返空摘录，此坑已踩）；
   - 本地状态（书架 / 进度 / 批注 / 纠错）—— 经 Capacitor Preferences 持久化，
     Web 环境落于 localStorage。
 - **正文配图之 URL 须替换**：语料中图片以 `asset://<相对路径>` 占位
@@ -24,23 +36,25 @@
   此坑已踩，勿复。
 - **正文分块装载**：与桌面端同法 —— `getDocHead()`（篇首档）
   与 `getDocChunk(id, n)`（第 n 块），
-  首块先取、其余于读者下滚时续取（`src/lib/chunked-doc.ts`）。
+  首块先取、其余于读者下滚时续取（共享层 `sutra-shared/lib/chunked-doc.ts`）。
   **移动端诸块另归组**：每 20 块一档 `g<k>.json`（块数组），
   故 `sutra/<lang>/<id>/` 下为 `head.json`（另记 `chunksPerFile`）
   与 `g0.json`、`g1.json`…… —— 因 APK／HAP 为 zip 容器，
   单档条目上限 65,535，按块分档时简繁两版合计逾 12 万条，
   `gradlew assembleDebug` 报「Too many zip entries」而归组之
   （归组后约 2.3 万条）。桌面端为裸目录无此限，仍按块分档。
-  归组数 `CHUNKS_PER_FILE` 在 `sutra-app/scripts/build-corpus.py`
-  与 `sutra-app/src/lib/api.ts` 各存一份，改一处必改另一处。
+  归组数 `CHUNKS_PER_FILE` 取自**共享层单一真源**
+  （`sutra-shared/src/lib/corpus-constants.ts`；构建脚本亦自此读，
+  此前二者各存一份、「改一处必改另一处」）。
   `getDoc()`（全量合并）**仅供导出等需全文者**，勿用于阅读路径。
 - **检索索引格式同桌面端**（magic `YZJI` + delta varint），
   两端产出之 `index.bin` 字节完全一致。
 - **导出**：移动端无桌面端之「另存为」对话框，故导出后经
   Capacitor Share 唤起系统分享面板，由用户存入文件或发送。
-- **导出 PDF**：阅读页「导出」钮（与桌面端并行维护）。**不引打印** ——
-  三端 WebView 同一流程：取全文（分块合并，语言随当前模式）渲染屏外
-  `print-sheet`（`app.css` 之屏外定位真实布局，A4 宽 794px @96dpi，
+- **导出 PDF**：阅读页「导出」钮。**不引打印** —
+  三端 WebView 同一流程（渲染管线居共享层 `ReaderCore.tsx`，
+  落盘与分享经 `sutra-app/src/lib/reader-platform.ts` 注入）：取全文（分块合并，语言随当前模式）渲染屏外
+  `print-sheet`（共享层 `app.css` 之屏外定位真实布局，A4 宽 794px @96dpi，
   篇末附共享层 `exportCopyright` 版权声明，默认附），配图先经
   fetch → blob → dataURL 改写并待加载毕（超时 3 秒放行），
   `html2canvas` 整幅取样（2 倍）后按 A4 纵向切片（页高 1123px、
@@ -51,7 +65,61 @@
   `decodeSync` 解码落盘），再经既有 `shareText` 唤起系统分享
   （同书架／批注导出之模式；PDF 之 UTD 取 `OCTET_STREAM`）。
   旧打印路径（`window.print` 与 UA 回落 Markdown 分享）已删，勿复。
-- **图标**与桌面端同一形制（圆相闭环），由共享层脚本一并生成。
+- **图标**与桌面端同一形制（圆相闭环），由共享层脚本
+  `packages/sutra-shared/scripts/crop-icons.py` 自源图
+  `sutra-app/public/icon.png` 裁剪生成（一改两端同变）。
+- **窄屏之布局：左栏入顶栏「通览」**（手机宽度 360–430px）：
+  手机之宽不足以陈「品牌 + 检索 + 六工具 + 二钮」，实测 390px 视口下
+  共享层顶栏之 scrollWidth 达 565px，工具组被挤至零宽，其钮溢出视口
+  右缘而为「设置／切换」二钮所掩，遂「建议」等钮虽在 DOM 中却
+  **不可点**（此坑已踩）。
+  故今之制（`TitleBar` 之 `compact` 模式，**移动端恒真**）：
+  - **顶栏「通览」**：一级目录七项（首页、大藏经、入门、禅宗、专辑、
+    近代著作、关于）**自左至右平陈于顶栏**（`.titlebar-nav`）。
+    **宽度不足则折叠下拉** —— 余者折入右侧「更多」下拉之「目录」组。
+    折叠之界**须实测**（各目录项之宽随文之长短而异）：故以
+    `ResizeObserver` 量顶栏可用之宽，累加各项目之实宽，逾其限即折；
+    量测用**隐藏容器**（`.titlebar-nav-measure`，与实陈者同样式，
+    否则量得之宽不符）。**至少陈一项**（盖全折则顶栏空然）。
+    「专辑」为组：平陈时点之展其下拉（列 14 专辑）；折叠时于「更多」
+    下拉中可展。
+  - **「关于阅藏」移入设置（齿轮）下拉**（`TitleBar` 依 `nav` 中
+    `route.kind === 'about'` 之项自动增之）——
+    以其与「关于软件」（版本信息）相区分：前者述缘起与内容来源。
+  - **品牌之副题「遍阅大藏 · 云水禅心」移动端一律不显**
+    （`.titlebar-tag { display: none }`，置于媒体查询**之外**——
+    故平板（>560px）亦不显；桌面端则保留其副题，
+    见 `sutra-desktop/src/styles/platform.css` —— 桌面端无此条）。
+    顶栏须容一级目录之通览（七项），副题徒占其位。
+    ⚠ **勿与底部通栏混同** —— 底部状态栏之题识「遍阅大藏 · 云水禅心」
+    **仍存**（`StatusBar` 之 `compact`），二者不同处。
+  - **LOGO 右侧之「阅藏」强制横排** —— 共享层 `.titlebar-name` 已定
+    `white-space: nowrap` + `writing-mode: horizontal-tb` +
+    `word-break: keep-all` + `flex-shrink: 0`（不折作两行、不竖排、
+    不为压缩顶栏其余部分而被挤扁）。
+  - **检索框默认收为 15px**（仅余放大镜之钮），聚焦方展开为 140px
+    （`.titlebar-search.is-compact`；窄屏下快捷键提示与清空钮亦隐）。
+  - 顶栏之六工具（热读／书架／已读／批注／纠错／建议）并入「更多」
+    下拉之「功能」组。
+  - **左栏不复存在**（`App.tsx` 不渲染 `Sidebar`），`.app-body` 于移动端
+    改为单栏（`platform.css` 之 `.app-body { display: block }`；
+    桌面端之 `platform.css` 无此条，故仍为两栏网格）。
+  - 目录项复用共享层之 `buildNav()`（与桌面同源，两端目录恒同）。
+  - 首页「全部专辑」之钮改开「更多」下拉（`openMoreSignal`）。
+  - 顶栏不横向溢出：实测 390px 下 `scrollWidth === clientWidth === 390`。
+  - **底部通栏（状态栏）亦取窄屏式**（`StatusBar` 之 `compact`）：
+    删除全部统计信息（篇目／卷数／万字／当前／段／读至／离线可用），
+    **唯余题识**「遍阅大藏 · 云水禅心」（宋体、居中）。
+    桌面端不传 `compact`，故仍陈旧之全部统计。
+  **改顶栏后须于窄屏复验** —— 桌面之宽屏走查不能替代手机之实况。
+  共享层之 `TitleBar` 桌面端不传 `compact`／`nav`，故两端形貌自别
+  （桌面：左栏 + 平陈之工具组；移动：顶栏「通览」+ 折叠下拉）。
+- **路由之「同页」判据**（共享层 `types/index.ts` 之 `sameRoute`）：
+  历史栈「同页则不重复入栈」之判据**须含其标识**（集合之 `slug`、
+  正文之 `id`），**不可仅判 `kind`** —— 否则自一集合往另一集合
+  （大藏经 → 入门）皆被判为「同类」而遭弃，点击遂无应
+  （此坑已踩 —— 顶栏「通览」平陈诸目录项，读者连点两个集合而
+  后者不现，即由此而来）。两端共用此一份（`sutra-shared/lib/types`）。
 - **鸿蒙原生桥**（`window.yzjOhos`，`ohos/entry/src/main/ets/pages/Index.ets`
   之 `javaScriptProxy`）：鸿蒙壳非 Capacitor 应用，无 Preferences／Share 插件 ——
   本地状态（书架 / 进度 / 批注 / 纠错）落于 localStorage（`api.ts` 之
@@ -112,9 +180,76 @@ Node 风格 `toArrayBuffer`，`util.createBase64Helper` 工厂亦不存在
   `scripts/build-ohos.mjs --build` 会先寻 `ohos/hvigorw`，
   无则寻 DevEco Studio 之自带工具链；皆无则仅同步 Web 产物至
   `rawfile/web` 并归集入 `dist/sutra-ohos/web`（不阻其余步骤）。
+  ⚠ `build-dist` 之 auto-clean 会**删** `rawfile/web`（及 `dist/sutra-app`
+  非安装件）—— clean 后仓内 ohos 工程直接以 DevEco Run 必白屏
+  （`index.html` 缺失）；须先重跑同步（`build-ohos.mjs` 之 sync 或
+  全量构建）再 Run。若在构建进行中 Run，亦会装得同步竞态之残包（此坑已踩）。
+  **模拟器实测二约束（2026-12-04，Mate 90 Pro 模拟器 /data 5.7G）**：
+  1. **rawfile 条目须 STORED 存储** —— resmgr 之
+     `getRawFileContentSync` 读不出 zip-deflate 压缩之 rawfile 条目
+     （同内容对照实验：stored 可读、deflate 即「Not Found」404）。
+     hvigor 产物本就全 stored；**任何以 zip 工具重打包 hap 者，
+     勿为缩体而压缩语料条目**（全量 1.88G 之 sutra JSON 为文本，
+     deflate 可压至 766M，然装上即全 404——此坑已踩）。
+  2. **装机磁盘校验为 free ≥ 5×hap**（含 `/data/local/tmp` 之推送
+     暂存；实测 766M 过、961M 于 4.0G 余量拒，报
+     `code:9568288 insufficient disk`）—— 全量 hap 1.88G 需
+     ~9.4G 余量方能安装，5.7G 盘之模拟器装不下。
+     模拟器验证须用**精选包**：裁最大篇目（重写 manifest.json
+     与 docs-index.json 以藏之），保留 index.bin、所引配图与
+     gaiji，重签 debug 后安装（837M 精选包含 4755 篇，
+     主流程／检索／配图皆可验）。
+  **产 `.app`（AppGallery 之应用包格式）** —— hvigor 之 `assembleApp`
+  为**根级**任务，**不可加 `--mode module`**（加之则报
+  「Task [ 'assembleApp' ] was not found in the project」—— 此坑已踩）；
+  `.hap` 则用模块级 `assembleHap`（`--hap` 可切换，仅供侧载调试）。
+  SDK 路径家于 `Contents/sdk`（all-in-one 布局；指 `sdk/default` 则报
+  00303312「Cannot find the corresponding SDK version」）。
+  **签名之择**：上架须用 **release 型** profile（`build-profile.json5`
+  之 `release` 签名配置，材料自 AGC 下载而置 `keys/ohos/`）；
+  debug 型者（`default` 配置）仅可侧载，**AppGallery 拒收
+  （报错 993「Profile文件非法」）**。`build-ohos.mjs` 于 release
+  材料齐备时用之，否则回落 debug 并**警告**（所得包不可上架）。
+  **勿忘 `.cer` 与 `.p12`（证书＋私钥）** —— 仅置 `.p7b`（profile）
+  **不足以**签名（profile 仅授权「可签发何物」）；缺二者则**签不出**，
+  而 hvigor 之 `*-signed.app` **照样生成**（内之 `.hap` 与
+  `*-unsigned.app` 者**逐字节相同**，皆无签名块）——
+  上架遂报 993，而 profile 本身**并无问题**（此坑已踩，勿复）。
+  **勿凭档名判断「已签名」** —— 验其含 CodeSignBlock
+  （魔数 `cdfc8953c6c846e0`，附于 zip 中央目录之后，**非** zip 条目）；
+  今 `build-ohos.mjs` 归集前**必验**此，无则拒绝归集并报缺失材料。
+  另：hvigor 会校验 `signingConfigs` 内**全部**配置之材料，
+  故构建时须临时生成**有效之** `build-profile.json5`
+  （只留所需之配置），构建后还原 —— 否则即便用 debug 构建，
+  亦会因 `release` 配置之 `.p12` 缺失而报
+  「Invalid storeFile value」（此坑已踩）。
   `DEVECO_SDK_HOME` 须指 `Contents/sdk`（all-in-one 布局之实测取值；
   指 `Contents/sdk/default` 则报 00303312「Cannot find the
   corresponding SDK version」）。`@kit.ShareKit` 之 `systemShare`
   居 **hms** 侧（`@hms.collaboration.systemShare`），API 26 之形为
   `SharedData`（记录对象）＋`ShareController(data).show(ctx, {})`
   —— 无 `ShareData`／`showSharePanel`（旧形已废）。
+- **鸿蒙之 API 版本须取 release 线，勿取 beta** ——
+  AppGallery 之审核曰「应用使用了 HarmonyOS beta 版本的 API」而拒收。
+  **本工程自有代码并无 beta API**（所用者皆 `@since 9/10/11`：
+  `util.Base64Helper` @9、`utd.UniformDataType` @10、
+  `systemShare.SharedData`／`ShareController.show` @11、
+  `webview.WebviewController` @9）；
+  拒收之因在**所装 SDK** —— 产物 `module.json` 之 `apiReleaseType`
+  与 `compileSdkVersion` 由 SDK 决定，SDK 为 Beta 则产物亦标 Beta。
+  故 `ohos/build-profile.json5` 之 `compatibleSdkVersion`／
+  `targetSdkVersion`／**`compileSdkVersion`**
+  **须指定 release 之 API**（现为 **`'6.1.1(24)'`**，
+  即 HarmonyOS 6.1.1，release 线之末）。
+  ⚠ **`compileSdkVersion` 须显式置之** —— 仅改 compatible/target
+  不足以消 Beta1 戳：hvigor 默认以**已装最新 SDK** 编译，
+  纵 compatible/target 已降至 24，pack.info 之
+  `apiVersion.releaseType` 仍为 `Beta1`（实测：v1.0.0.app 即如此，
+  AGC 仍拒 —— 此坑已踩，勿复）。
+  **格式**：API 10–25 须作 `'版本号(API号)'`（如 `'5.0.0(12)'`），
+  API 26 及其后则作 `'版本号'`（如 `'26.0.0'`）——
+  否则 hvigor 报 **00306042「Specification Limit Violation」**。
+  **然 `apiReleaseType` 仍由所装 SDK 决定** —— 欲彻底消 Beta1，
+  须于 DevEco Studio 之 SDK Manager 装 **release 版 SDK**
+  （现仅装 `HarmonyOS 26.0.1` 之 `Beta1` 一版）——
+  此为上架之最后阻点，详见 `keys/ohos/README.md`。

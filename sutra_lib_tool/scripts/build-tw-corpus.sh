@@ -14,11 +14,15 @@
 #   3. `lib index`        —— 建各分类目录之索引与硬链接
 #   4. `lib migrate`      —— 正文自源藏经目录迁入分类目录
 #   5. `lib extract-txt`  —— 自 JSON 档案抽出纯文本（繁体底本）
+#      **输出目录以 `--out` 指**（默认为 `<资料库根>/txt`）——
+#      资料库（JSON）只读而输出须另置者（如今之繁体库重建）须指之。
 #   6. `scripts/merge-tw-parts.py` —— 合并分卷为合并档
 #   7. `scripts/build-tw-index.py` —— 生成 `index.json`
 #   8. `scripts/reflow-tw-parts.py` —— 合并档之硬换行回流（段落化，
 #      与简体版经 `lib reflow` 后之排版一致）
 #   9. `md build --no-t2s`         —— 转结构化 Markdown 阅读版
+#  10. `md assets --root <繁体根>` —— 繁体正文之图片改指
+#      （此前繁体版全无图片 —— CBETA 原标记【图：…】未改指）
 #
 # 用法：
 #   bash scripts/build-tw-corpus.sh
@@ -73,20 +77,28 @@ echo "── 4/5 正文归位 ──"
 python3 main.py lib migrate
 
 echo "── 5/5 抽出纯文本 ──"
-python3 main.py lib extract-txt --ext .txt
+# 输出于繁体库内之临时目录（`$TW_ROOT/_txt_raw`）——
+# 资料库（JSON）之 `txt/` 或只读，故输出另置（`--out`），
+# 合并（步骤 6）后再删。
+TXT_RAW="$TW_ROOT/_txt_raw"
+rm -rf "$TXT_RAW"
+python3 main.py lib extract-txt --ext .txt --out "$TXT_RAW"
 
 # ── 6–7：合并分卷与建索引 ────────────────────────────────────────
 echo "── 合并分卷为合并档 ──"
 python3 scripts/build-tw-index.py \
-  --txt "$JSON_ROOT/txt" \
+  --txt "$TXT_RAW" \
   --from-index "$ZH_INDEX" \
   --out "$TW_ROOT/sutra_txt/index.json"
 
 python3 scripts/merge-tw-parts.py \
-  --txt "$JSON_ROOT/txt" \
+  --txt "$TXT_RAW" \
   --index "$TW_ROOT/sutra_txt/index.json" \
   --src-index "$ZH_INDEX" \
   --out "$TW_ROOT/sutra_txt"
+
+# 合并已毕，原始分卷之抽取文本可弃
+rm -rf "$TXT_RAW"
 
 echo "── 合并档硬换行回流（段落化）──"
 python3 scripts/reflow-tw-parts.py \
@@ -106,6 +118,16 @@ python3 main.py md build --all --no-t2s --force --outdir "$TW_ROOT/sutra_md"
 if [ ! -e "$TW_ROOT/assets" ]; then
   ln -sfn ../sutra_assets "$TW_ROOT/assets"
 fi
+
+# 繁体正文之图片改指 —— 繁体正文之 CBETA 原标记【图：…】
+# 交此步改指为 Markdown 图片链接（路径与简体版同式：
+# `../../assets/figures/<藏经码>/<文件名>`）。
+# （繁体底本逐字未改，故图片标记仍存，与简体版同源可寻。）
+# **注**：标记须先经步骤 5（抽取）与步骤 8（回流）留存 ——
+# 回流曾尽弃之（`reflow.py` 之 `emit()` 不识 `figure` 节点），
+# 见 `sutra_lib_tool/AGENTS.md` 缺陷 #14。
+echo "── 繁体正文之图片改指 ──"
+python3 main.py md assets --root "$TW_ROOT/sutra_md"
 
 echo
 echo "═══ 完成 ═══"

@@ -51,15 +51,28 @@ def author_of(work):
 
 
 def body_of(doc):
-    """正文：取 text 栏位，缺失时由 body/back 区块回退拼接。"""
-    t = doc.get('text')
-    if isinstance(t, str) and t.strip():
-        return t
+    """
+    正文：优先取 `body`／`back` 区块（含图片），缺失时回落 `text` 栏位。
 
+    **为何不以 `text` 栏位优先**：该栏位为预先压平之纯文本，
+    **不含图片**（CBETA 之 `figure` 节点已于压平时丢失）——
+    故此前繁体阅读版**全无图片**（0 处引用，而简体版有 4,574 处），
+    且 `md assets` 无从改指（源文本已无标记）。
+    故今优先自区块重建（保留图片标记），仅在区块为空时才用 `text`。
+    """
     def flat(node, out):
         if isinstance(node, dict):
-            if node.get('type') == 'text' and node.get('text'):
+            ntype = node.get('type')
+            if ntype == 'text' and node.get('text'):
                 out.append(node['text'])
+            elif ntype == 'figure':
+                # **图片须留存** —— CBETA 以 `figure` 节点记之，
+                # 其 `graphic` 子节点之 `attrs.url` 载图片相对路径。
+                # 故此处补出 CBETA 原标记 `【图：<文件名>】`，
+                # 交 `md assets` 改指为 Markdown 图片链接。
+                marker = figure_marker(node)
+                if marker:
+                    out.append(marker)
             for c in node.get('children') or []:
                 flat(c, out)
         elif isinstance(node, list):
@@ -69,7 +82,37 @@ def body_of(doc):
     out = []
     flat((doc.get('body') or {}).get('blocks') or [], out)
     flat((doc.get('back') or {}).get('blocks') or [], out)
-    return ''.join(out)
+    if out:
+        return ''.join(out)
+
+    # 区块为空（或不存在）—— 回落 `text` 栏位
+    t = doc.get('text')
+    return t if isinstance(t, str) else ''
+
+
+def figure_marker(node):
+    """
+    取图片节点之 CBETA 原标记：`【图：<文件名>】`。
+
+    CBETA 之 `figure` 节点下有 `graphic` 子节点，其 `attrs.url` 形如
+    `../figures/X/X60p0610_01.gif`（相对资源根）。取其**文件名**，
+    以 `md assets` 之 `resolve()` 依全库索引寻址（它能依藏经码优先
+    定位 `figures/<藏经码>/<文件名>`，故略去目录前缀亦可寻得）。
+
+    寻不得者返回空串（跳过，不臆造路径）。
+    """
+    for child in node.get('children') or []:
+        if not isinstance(child, dict):
+            continue
+        if child.get('type') != 'graphic':
+            continue
+        url = (child.get('attrs') or {}).get('url') or ''
+        if not url:
+            continue
+        name = url.rsplit('/', 1)[-1]
+        if name:
+            return f'【图：{name}】'
+    return ''
 
 
 def to_crlf(s):
@@ -86,12 +129,23 @@ def main(argv=None) -> int:
                     help='输出到各分类的 files/ 内（而非 txt/）')
     ap.add_argument('--ext', default='.md', help='产出档案扩展名（默认 .md）')
     ap.add_argument('--root', default=LIB_ROOT, help='资料库根目录')
+    ap.add_argument(
+        '--out',
+        default='',
+        help=(
+            '纯文本之输出目录（默认为 <资料库根>/txt）—— '
+            '须与资料库根**分离**者（如自只读之 JSON 库抽出而写于别处）'
+            '可由此指定。'
+        ),
+    )
     args = ap.parse_args(argv)
 
     # 依 `--root` 重设资料库根之相关常值（该选项须真正生效）
     ROOT = pathlib.Path(args.root)
     INPLACE = args.inplace
     OUT_EXT = args.ext
+    # 输出目录：--out 优先，否则用资料库根下之 txt/
+    OUT_ROOT = pathlib.Path(args.out) if args.out else pathlib.Path(TEXT)
 
     global CLS, DIV, AUTH
     CLS = json.load(open(pathlib.Path(CLASSIFICATION), encoding='utf-8'))
@@ -116,9 +170,9 @@ def main(argv=None) -> int:
         adir = w.get('authorship_dir') or '未定分类'
         if not w.get('division_dir') or not w.get('authorship_dir'):
             unclassified += 1
-        plan[pathlib.Path(TEXT) / ddir].append((src, fname, wid))
+        plan[OUT_ROOT / ddir].append((src, fname, wid))
         if adir != ddir:
-            plan[pathlib.Path(TEXT) / adir].append((src, fname, wid))
+            plan[OUT_ROOT / adir].append((src, fname, wid))
 
     if unclassified:
         print(f'未定分类 {unclassified} 档，置于「未定分类」目录')
@@ -165,7 +219,7 @@ def main(argv=None) -> int:
     print(f'写出档案 {written} 份（唯一档案）；链接合计 {sum(len(v) for v in plan.values())} 条')
     print(f'缺著者而略去著者行：{no_author} 份')
     if not INPLACE:
-        print('输出目录：txt/<分类目录>/<档号>' + OUT_EXT)
+        print(f'输出目录：{OUT_ROOT}/<分类目录>/<档号>' + OUT_EXT)
     else:
         print('输出目录：各分类 files/ 内')
     return 0

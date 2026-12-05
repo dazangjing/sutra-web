@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "阅藏经 · 公共层：全局配置、Markdown 佛经内容、设计令牌、共享类型",
+  "description": "阅藏 · 公共层：全局配置、共享类型、设计令牌、两端共用之组件与业务逻辑",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts",
+    ".": "./src/config/index.ts",
     "./config": "./src/config/index.ts",
     "./config/collections": "./src/config/collections.ts",
     "./config/albums": "./src/config/albums.ts",
@@ -14,8 +14,25 @@
     "./config/hot-reads": "./src/config/hot-reads.ts",
     "./config/sutra": "./src/config/sutra.ts",
     "./types": "./src/types/index.ts",
+    "./lib/api-contract": "./src/lib/api-contract.ts",
+    "./lib/chunked-doc": "./src/lib/chunked-doc.ts",
+    "./lib/collections": "./src/lib/collections.ts",
+    "./lib/reader-platform": "./src/lib/reader-platform.ts",
+    "./lib/lru": "./src/lib/lru.ts",
+    "./lib/export": "./src/lib/export.ts",
+    "./lib/search-index": "./src/lib/search-index.ts",
+    "./lib/space-paging": "./src/lib/space-paging.ts",
+    "./lib/search-spec": "./src/lib/search-spec.ts",
+    "./lib/snippet": "./src/lib/snippet.ts",
+    "./lib/corpus-constants": "./src/lib/corpus-constants.ts",
+    "./lib/nav": "./src/lib/nav.ts",
+    "./lib/stats": "./src/lib/stats.ts",
+    "./lib/version": "./src/lib/version.ts",
+    "./lib/types": "./src/lib/types.ts",
+    "./components/*": "./src/components/*.tsx",
     "./styles/tokens.css": "./src/styles/tokens.css",
-    "./styles/global.css": "./src/styles/global.css",
+    "./styles/base.css": "./src/styles/base.css",
+    "./styles/app.css": "./src/styles/app.css",
     "./content/*": "./content/*"
   },
   "files": [
@@ -24,7 +41,13 @@
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "react": "^18.3.1"
+  },
   "devDependencies": {
+    "@types/react": "^18.3.12",
     "typescript": "^5.7.2"
   }
 }

@@ -1,0 +1,60 @@
+/**
+ * 阅读器之**平台适配契约**
+ *
+ * `ReaderCore`（共享层）之正文渲染、繁简三钮与对照、划线、纠错、
+ * 篇目目录、吸顶进度、正文内搜索、PDF 渲染管线 —— 皆为平台无关；
+ * 惟「导出之落盘与分享」「全屏」两端不同，故于此定其契约，
+ * 两端各实现之。
+ *
+ * **为何用注入而非各端各写**：
+ * 此前两端之 `Reader.tsx` 逐行相近（1,969 / 1,980 行，共同 1,937 行），
+ * 差异仅四处（导入、导出落盘、滚动垫片、全屏）——
+ * 平行维护则改一处必漏另一处（已发生：移动端 `getDoc` 缺 `lang`
+ * 参数、批注导出缺题署行，皆因重复所致）。
+ * 故今上提共享主体，两端只余薄壳。
+ */
+
+/** 导出 PDF 之落盘方式 */
+export interface PdfExporter {
+  /**
+   * 将 PDF 字节交付于用户。
+   *
+   * @param fileName 建议文件名（如 `阅藏-金刚般若波罗蜜经.pdf`）
+   * @param bytes    PDF 字节
+   * @param pages    页数（供提示语）
+   * @returns 交付结果之描述（供提示语）；未交付则返回 null
+   */
+  deliverPdf(fileName: string, bytes: Uint8Array, pages: number): Promise<string | null>;
+}
+
+/** 全屏切换 */
+export interface FullscreenToggle {
+  /** 切换全屏；回传切换后之状态（true 为已全屏） */
+  toggle(): Promise<boolean>;
+}
+
+/**
+ * 阅读器之平台适配器。
+ *
+ * 两端启动时经 `provideReaderPlatform()` 注入
+ * （见 `sutra-desktop/src/lib/reader-platform.ts`
+ * 与 `sutra-app/src/lib/reader-platform.ts`）。
+ */
+export interface ReaderPlatform extends PdfExporter, FullscreenToggle {}
+
+let current: ReaderPlatform | null = null;
+
+/** 注入本端之平台适配器 */
+export function provideReaderPlatform(platform: ReaderPlatform): void {
+  current = platform;
+}
+
+/** 取当前注入之适配器（未注入则抛错） */
+export function getReaderPlatform(): ReaderPlatform {
+  if (!current) {
+    throw new Error(
+      '阅读器平台适配器尚未注入 —— 须于应用启动时调用 provideReaderPlatform()',
+    );
+  }
+  return current;
+}

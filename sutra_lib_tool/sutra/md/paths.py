@@ -35,21 +35,20 @@ from __future__ import annotations
 
 import os
 
-from sutra.common import resolve_root
+from sutra.common import resolve_corpus_root
 
-#: 阅读版根（`sutra_md_zh`）
-MD_ROOT = resolve_root("SUTRA_MD_ROOT", "md_root", ("sutra_md_zh",))
+#: 阅读版根（`sutra_md_zh`）—— 经共享层之单一真源定位
+MD_ROOT = resolve_corpus_root("sutra_md_zh")
 #: 产出目录（`sutra_md/`）
 MD_OUT = os.path.join(MD_ROOT, "sutra_md")
 #: 专题根（`sutra_subject/`）—— 专题档（`recipe/`）与其余资料档（`other/`）
-SUBJECT_ROOT = resolve_root("SUTRA_SUBJECT_ROOT", "subject_root",
-                            ("sutra_subject",))
+SUBJECT_ROOT = resolve_corpus_root("sutra_subject")
 #: 专题档目录（`sutra_subject/recipe/`）
 RECIPE = os.path.join(SUBJECT_ROOT, "recipe")
 #: 其余资料档目录（`sutra_subject/other/`）—— 脉络图、禅宗全书目录等
 OTHER = os.path.join(SUBJECT_ROOT, "other")
 #: 资源目录（`sutra_assets/`）
-ASSETS = resolve_root("SUTRA_ASSETS_ROOT", "assets_root", ("sutra_assets",))
+ASSETS = resolve_corpus_root("sutra_assets")
 #: CBETA 原始分卷正文（`cbeta-text/`）
 CBETA = os.path.join(MD_ROOT, "cbeta-text")
 #: 合并后之源正文（`sutra_txt/`）

@@ -102,6 +102,12 @@ pub struct DocMeta {
     /// 导读（共享层 `content/guide/` 之手写导读并入正文后之题名；首页「精选导读」用之）
     #[serde(default)]
     pub guide: String,
+    /// 全篇之段数（非已载之段）—— 阅读进度百分之分母。
+    ///
+    /// 正文分块装载，读者所见之 `paragraphs.length` 仅为**已载**之段，
+    /// 故进度分母不可取之（会随装载而变）—— 故自篇首档取此全篇之数。
+    #[serde(default)]
+    pub paragraph_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -193,6 +199,9 @@ pub struct DocHead {
     pub guide: String,
     /// 块数
     pub chunks: usize,
+    /// 全篇之段数（非已载之段）—— 阅读进度百分之分母（见 DocMeta 注）
+    #[serde(default)]
+    pub paragraph_count: usize,
     /// 标题目次（深度、文本）
     #[serde(default)]
     pub toc: Vec<TocItem>,
@@ -461,6 +470,7 @@ impl Corpus {
                 tags: head.tags.clone(),
                 order: head.order,
                 guide: head.guide.clone(),
+                paragraph_count: head.paragraph_count,
             },
             paragraphs,
         })
@@ -485,8 +495,14 @@ fn is_stop_char(ch: char) -> bool {
 /// 停用表所收皆为单字，故二元组整体比对，几乎皆非停用词 ——
 /// 此与 Python 侧 `bg not in STOP_CHARS` 语义相同，
 /// 不可改为一字一字判，否则「般若」等词会被误弃。
+///
+/// **须为「全等」比对，不可为「包含」**：
+/// `str::contains` 为子串匹配，故「的了」「在在」「者之」等
+/// （恰为两字停用字之相邻组合）皆会被误判为停用词而遭弃 ——
+/// 与 Python／JS 侧之全等语义相左，两端之索引遂有别。
+/// 此坑已踩（两端分词不一致之实例），故此处逐一比对。
 fn is_stop_bigram(bg: &str) -> bool {
-    STOP_CHARS.contains(bg)
+    bg.chars().count() == 1 && STOP_CHARS.contains(bg)
 }
 
 fn is_cjk(ch: char) -> bool {
@@ -829,7 +845,7 @@ mod tests {
     #[test]
     fn test_asset_url_prefix_is_absolute() {
         let prefix = asset_url_prefix(Path::new(
-            "/Applications/阅藏经.app/Contents/Resources/corpus/assets",
+            "/Applications/阅藏.app/Contents/Resources/corpus/assets",
         ));
         assert!(
             prefix.starts_with("asset://localhost/"),
@@ -841,7 +857,7 @@ mod tests {
         let decoded = percent_encoding::percent_decode_str(&prefix["asset://localhost/".len()..])
             .decode_utf8_lossy();
         assert!(decoded.starts_with('/'), "解码后非绝对路径：{decoded}");
-        assert!(decoded.contains("阅藏经.app"), "路径有误：{decoded}");
+        assert!(decoded.contains("阅藏.app"), "路径有误：{decoded}");
     }
 
     /// 取文时资源占位须换成绝对 URL，且该 URL 所指之文件确实在包内。

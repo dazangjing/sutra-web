@@ -1,4 +1,4 @@
-name: Release 阅藏经 移动端（Android / iOS）
+name: Release 阅藏 移动端（Android / iOS）
 
 on:
   workflow_dispatch:

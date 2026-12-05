@@ -184,6 +184,92 @@ def check_pairing(zh_root: str, tw_root: str, report: list[str]) -> int:
     return len(missing)
 
 
+#: 两版之图片引用数比值下限 —— 繁体版低于此值即阻断。
+#:
+#: 此前繁体版图片引用为 **0**（而简体版有 4,574 处），
+#: 而 `check_images` 只遍历 `![…](…)` 语法 —— 繁体正文既无图标记，
+#: 故检查形同虚设，校验「通过」而读者只见裂图。
+#: 故增此比值下限，使「繁体图片全缺」必被发现。
+MIN_TW_IMAGE_RATIO = 0.9
+
+
+def check_image_ratio(n_zh: int, n_tw: int, problems: list[str]) -> None:
+    """检查繁体版之图片引用数与简体版之比值（不低于下限）。"""
+    if n_zh == 0:
+        return
+    ratio = n_tw / n_zh
+    if ratio < MIN_TW_IMAGE_RATIO:
+        problems.append(
+            f"繁体版图片引用过少：{n_tw:,} 处，简体版 {n_zh:,} 处"
+            f"（比值 {ratio:.1%}，下限 {MIN_TW_IMAGE_RATIO:.0%}）"
+            "—— 繁体正文之图片链接恐未改指"
+            "（繁体版曾全无图片：0 处 vs 4,574 处）")
+
+
+#: 繁简结构配对之标题数容差 —— 差至此数即列入报告（不阻断）。
+#:
+#: 繁体版之卷级结构曾整体缺失（如 T0001 之 h2：简体 23、繁体 1），
+#: 且抬头「卷／品」计数与简体不符 —— 致繁简对照模式无法逐段对齐。
+#: 此差异无人拦截，故增此项检查（先只报告）。
+STRUCT_DIFF_REPORT_LIMIT = 20
+
+
+def check_structure_pairing(zh_root: str, tw_root: str, report: list[str]) -> int:
+    """
+    检查繁简两版之标题结构是否对齐（只报告，不阻断）。
+
+    比对同档号之 `##`／`###` 数与抬头「卷／品」值，
+    不符者列入报告 —— 供人工审视（结构差异之成因有二：
+    一为繁体底本之原貌（如卷级标题之排印差异），
+    二为两版生成路径不同源（前者为主因）。
+    """
+    def headings(path: str) -> tuple[int, int, str]:
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            return (0, 0, "")
+        h2 = len(re.findall(r"^## ", text, re.M))
+        h3 = len(re.findall(r"^### ", text, re.M))
+        m = re.search(r"\*\*卷／品\*\*：(\d+)\s*卷\s*·\s*(\d+)\s*品", text)
+        jp = f"{m.group(1)}/{m.group(2)}" if m else ""
+        return (h2, h3, jp)
+
+    def index(root: str) -> dict[str, str]:
+        out = {}
+        for base, _dirs, files in os.walk(os.path.join(root, "sutra_md")):
+            for name in files:
+                if name.endswith(".md") and name not in DOC_FILES:
+                    out[os.path.splitext(name)[0].upper()] = os.path.join(base, name)
+        return out
+
+    if not os.path.isdir(tw_root):
+        return 0
+    zh = index(zh_root)
+    tw = index(tw_root)
+    diffs: list[str] = []
+    for canon, zh_path in zh.items():
+        tw_path = tw.get(canon)
+        if not tw_path:
+            continue
+        zh_h2, zh_h3, zh_jp = headings(zh_path)
+        tw_h2, tw_h3, tw_jp = headings(tw_path)
+        if zh_h2 != tw_h2 or zh_h3 != tw_h3 or (zh_jp and tw_jp and zh_jp != tw_jp):
+            diffs.append(
+                f"{canon}：h2 {zh_h2}↔{tw_h2}、h3 {zh_h3}↔{tw_h3}"
+                + (f"、卷／品 {zh_jp}↔{tw_jp}" if zh_jp and tw_jp and zh_jp != tw_jp else ""))
+    if diffs:
+        report.append(
+            f"繁简结构配对：{len(diffs):,} / {len(zh):,} 篇之标题数不一致"
+            "（繁简对照模式无法逐段对齐；成因多为两版生成路径不同源）")
+        for d in diffs[:STRUCT_DIFF_REPORT_LIMIT]:
+            report.append(f"    {d}")
+        if len(diffs) > STRUCT_DIFF_REPORT_LIMIT:
+            report.append(f"    … 其余 {len(diffs) - STRUCT_DIFF_REPORT_LIMIT} 篇略")
+    else:
+        report.append(f"繁简结构配对：{len(zh):,} 篇之标题数皆相符")
+    return len(diffs)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="main.py md verify",
@@ -206,6 +292,7 @@ def main(argv=None) -> int:
     else:
         roots = [(zh_root, "简体"), (tw_root, "繁体")]
 
+    img_counts: dict[str, int] = {}
     for root, label in roots:
         if not os.path.isdir(os.path.join(root, "sutra_md")):
             problems.append(f"{label}阅读版不存在：{root}/sutra_md")
@@ -216,12 +303,18 @@ def main(argv=None) -> int:
         else:
             print("  资源链接：✓")
         n_img = check_images(root, label, problems, report)
+        img_counts[label] = n_img
         print(f"  图片引用：{n_img:,} 处")
         n_docs = check_body(root, label, problems, body_report)
         print(f"  篇目：{n_docs:,} 篇")
 
     if not args.quick:
         check_pairing(zh_root, tw_root, report)
+        # 繁体图片比值下限 —— 此前繁体全无图片（0 vs 4,574）而校验通过
+        if "简体" in img_counts and "繁体" in img_counts:
+            check_image_ratio(img_counts["简体"], img_counts["繁体"], problems)
+        # 繁简结构配对（只报告）—— 卷级结构曾整体缺失
+        check_structure_pairing(zh_root, tw_root, report)
 
     for line in report:
         print(line)

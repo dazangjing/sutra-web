@@ -53,6 +53,19 @@ export type Collection = {
   sections?: AlbumSection[];
 };
 
+/**
+ * 归一后之一级分类：`codes` 与 `sections` 必存（缺者补空数组）。
+ *
+ * 固定分类本无档号清单，故原始 `Collection` 之此二字段为可选；
+ * 归一后恒为数组，调用方无须处处判空。
+ */
+export type NormalizedCollection = Omit<Collection, 'codes' | 'sections'> & {
+  /** 档号清单（固定分类为空数组） */
+  codes: string[];
+  /** 分节（固定分类为空数组） */
+  sections: AlbumSection[];
+};
+
 /* ── 禅门关键词（题名） ─────────────────────────────────── */
 const CHAN_TITLE = [
   '坛经', '壇經', '语录', '語錄', '公案', '灯录', '燈錄', '灯会元', '燈會元',
@@ -124,14 +137,42 @@ export const collections: Collection[] = [
   })),
 ];
 
-export const collectionMap = Object.fromEntries(collections.map((c) => [c.slug, c])) as Record<
-  string,
-  Collection
->;
-
 /** 三大固定分类：按部类、藏经编号或导读与否划分 */
 export const fixedCategories = collections.filter((c) => c.kind === 'category');
 /** 专辑：按宗派与门类组织的跨部类读本集合，与固定分类同为一级 */
 export const albums = collections.filter((c) => c.kind === 'album');
 /** 旧称 topics（专辑）之别名，存旧以兼容既有引用 */
 export const topics = albums;
+
+/* ── 归一 ─────────────────────────────────────────────────── */
+
+/**
+ * 去 Markdown 粗体记号，仅留文字。
+ *
+ * 专辑之 `desc`（由 `build-albums.py` 自专题档生成）含 `**…**` 粗体记号，
+ * 而两端皆以**纯文本**渲染（首页专辑卡片等），故须剥除 ——
+ * 否则移动端会显示字面的 `**`（此坑已踩：移动端曾漏剥，桌面端有剥）。
+ */
+export const stripMd = (text: string): string => text.replace(/\*\*(.+?)\*\*/g, '$1');
+
+/**
+ * 归一化一级分类：剥除 `desc` 之粗体记号，并补齐可选字段。
+ *
+ * 两端共用此一处，故两端渲染结果必同。
+ */
+export const normalizeCollection = (c: Collection): NormalizedCollection => ({
+  ...c,
+  desc: stripMd(c.desc),
+  codes: c.codes ?? [],
+  sections: c.sections ?? [],
+});
+
+/** 归一后之全部一级分类（固定分类与专辑同列） */
+export const normalizedCollections: NormalizedCollection[] = collections.map(normalizeCollection);
+/** 归一后之三大固定分类 */
+export const normalizedFixedCategories: NormalizedCollection[] =
+  fixedCategories.map(normalizeCollection);
+/** 归一后之专辑 */
+export const normalizedAlbums: NormalizedCollection[] = albums.map(normalizeCollection);
+/** 归一后之 topics（旧称别名） */
+export const normalizedTopics: NormalizedCollection[] = normalizedAlbums;
