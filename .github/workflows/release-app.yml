@@ -204,4 +204,4 @@ jobs:
             -F draft=false -F prerelease=false \
             -f "name=阅藏 $TAG" \
             -f "body=阅藏 $TAG。安装包内置全量语料，可离线阅读与检索。"
-          gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+          # Pages 由本地 release.mjs 在 CI 成功后以用户凭据触发；GITHUB_TOKEN 无权派发另一工作流。
