@@ -82,13 +82,17 @@ dist/               打包产物，按平台分目录
 构建用 `node sutra_lib_tool/scripts/build-dist.mjs <desktop|app|corpus|macos|windows|android|ios|ohos|all|clean>`。
 
 - `all`＝构建所有桌面端与移动端（本机不可行者跳过）；无参默认即 `all`。
-- `clean` 之范围（`build-dist.mjs` 之 `CLEAN_BUILD_PATHS`）：各工程
-  **构建工具输出**（cargo `target`、gradle `build`、hvigor `entry/build`
-  ＋`.hvigor`、xcodebuild `build`）、**语料包镜像**（两端 `build-corpus.py`
-  产出 `resources/corpus`／`public/corpus`，及同步入 android／ios／ohos
-  原生工程之 Web 产物）、`dist/` 内非安装包之文件 —— 仅保留规范命名之
-  安装包；**不触碰**仓库根语料源（`sutra_md_zh`／`sutra_md_tw`／
-  `sutra_assets`）。
+- `clean` 之范围（`build-dist.mjs` 之 `CLEAN_BUILD_PATHS` ＋**动态扫描**）：
+  **各编译工程之全部构件目录**（`build`／`target`／`DerivedData`／`.gradle`／
+  `.hvigor`／`.cxx` —— 桌面端 cargo `target`、Android gradle `build` ＋
+  `.gradle` ＋ NDK `.cxx`、iOS xcodebuild `build`、鸿蒙 hvigor `build` ＋
+  `.hvigor`；**新增模块亦不漏**，扫描时跳过依赖段 `node_modules`／
+  `oh_modules`／`Pods`／`.git`／`gen` 与 **`.home`**（cargo 离线 registry，
+  其 crate 源码目录亦名为 `build`／`target`，误删则离线构建崩坏））、
+  **语料包镜像**（两端 `build-corpus.py` 产出 `resources/corpus`／
+  `public/corpus`，及同步入 android／ios／ohos 原生工程之 Web 产物）、
+  `dist/` 内非安装包之文件 —— 仅保留规范命名之安装包；**不触碰**仓库根
+  语料源（`sutra_md_zh`／`sutra_md_tw`／`sutra_assets`）。
 - 安装包目标（macos／windows／android／ios／ohos）构建成功后默认自动
   `clean`（`--no-clean` 可关）—— clean 后首个安装包构建会连带重建语料
   （两端各约 16–20 分钟，自动）。
@@ -251,9 +255,13 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
 
 ## 版式约定
 
-- 页面容器统一 `max-w-[1260px]`；正文页内另有一栏（`58rem` 正文 + 两侧 1cm），
+- 页面容器统一 `max-w-[1260px]`；正文页内另有一栏（`58rem` 正文 + 两侧 10px），
   篇首、正文纸面、篇末三者同栏对齐。
-- 正文文字至纸面内缘 **1cm**（`padding: 1cm`）。
+- 正文文字至纸面内缘 **10px**（`.reader-body-wrap` 之 `padding: 0 10px`）。
+- **正文页之吸顶标题组件须满纸面宽（100%）** —— `.reader-sticky` 用
+  `width: auto` + 双向负边距（`margin: 0 -10px`）出血；
+  **勿用 `width: 100%`**（只向左出血，右端短 20px —— 实测），
+  否则标题栏之底线与背景缺一截。标题之内边距与正文同（10px），故与正文齐平。
 - 正文图片须加衬底：语料 GIF 多带透明通道且墨色纯黑，墨夜主题下
   不衬底则对比仅 1.13:1，几不可辨 —— 一律衬 `#f4f1e8`。
 - 正文字体苹方 Light（`PingFang SC` / `font-weight: 300`），篇首标题用宋体存层级。

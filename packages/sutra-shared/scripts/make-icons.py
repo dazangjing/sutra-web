@@ -6,11 +6,12 @@
 两端同一图标，故一改两端同变。
 
 产出：
-  sutra-desktop/src-tauri/icons/   Tauri 全套（32/128/128@2x/icns/ico）
-  sutra-app/public/icon.png        移动端（含 Android/iOS/OHOS 之源）
-  sutra-app/android/…/ic_launcher  Android 密度档
+  packages/sutra-shared/public/icon.png  母本（公共层，两端共用之唯一真源）
+  sutra-app/public/icon.png              移动端之母本副本
+  sutra-desktop/src-tauri/icons/         Tauri 全套（32/128/128@2x/icns/ico）
+  sutra-app/android/…/ic_launcher        Android 密度档
   sutra-app/ios/App/App/Assets.xcassets/AppIcon  iOS 图标集
-  sutra-app/ohos/…/media          鸿蒙图标
+  sutra-app/ohos/…/media                 鸿蒙图标
 
 依赖 Pillow（DSH 内置 Python 已含）。
 """
@@ -29,6 +30,9 @@ except ImportError:
     sys.exit(1)
 
 ROOT = Path(__file__).resolve().parents[3]
+
+# 母本居公共层 —— 两端共用之唯一真源
+SHARED_PUBLIC = ROOT / "packages" / "sutra-shared" / "public"
 
 DESKTOP_ICONS = ROOT / "sutra-desktop" / "src-tauri" / "icons"
 APP_PUBLIC = ROOT / "sutra-app" / "public"
@@ -137,10 +141,15 @@ def main() -> int:
     write_icns(seal, DESKTOP_ICONS / "icon.icns")
     print(f"桌面端图标 → {DESKTOP_ICONS}")
 
-    # ── 移动端：通用源图 ───────────────────────────────────────
+    # ── 母本：居公共层（两端共用之唯一真源）──────────────────────
+    SHARED_PUBLIC.mkdir(parents=True, exist_ok=True)
+    seal.resize((512, 512), Image.LANCZOS).save(SHARED_PUBLIC / "icon.png")
+    print(f"图标母本 → {SHARED_PUBLIC / 'icon.png'}")
+
+    # ── 移动端：母本之副本 ──────────────────────────────────────
     APP_PUBLIC.mkdir(parents=True, exist_ok=True)
     seal.resize((512, 512), Image.LANCZOS).save(APP_PUBLIC / "icon.png")
-    print(f"移动端源图 → {APP_PUBLIC / 'icon.png'}")
+    print(f"移动端副本 → {APP_PUBLIC / 'icon.png'}")
 
     # ── Android：密度档 ───────────────────────────────────────
     android_densities = {

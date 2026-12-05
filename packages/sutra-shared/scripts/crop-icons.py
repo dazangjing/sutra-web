@@ -4,21 +4,25 @@
 
 与 `make-icons.py` 之别：
   - `make-icons.py` 以代码**绘制**图标（圆相 + 阅字），自为形制；
-  - 本脚本以既有之 **icon.png（源图）** 为准，按各平台之尺寸规格
-    **裁剪 + 缩放**而成，源图一改，两端同变。
-故：源图（美术所定之形制）居 `sutra-app/public/icon.png`，
-    桌面端 `sutra-desktop/src-tauri/icons/icon.png` 与之同源（逐字节相同）。
+  - 本脚本以既有之 **icon.png（母本）** 为准，按各平台之尺寸规格
+    **裁剪 + 缩放**而成，母本一改，两端同变。
+故：**母本（美术所定之形制）居共享层**
+    `packages/sutra-shared/public/icon.png`（公共层者，两端共用之唯一真源）；
+    两端各持母本之**逐字节副本**（移动端 `sutra-app/public/icon.png`、
+    桌面端 `sutra-desktop/src-tauri/icons/icon.png`），皆为**产物**。
 
 产出：
-  sutra-desktop/src-tauri/icons/   Tauri 全套（32/128/128@2x/…/icns/ico）
-  sutra-app/android/…/mipmap-*     Android 密度档（launcher / round / foreground）
+  sutra-app/public/icon.png          移动端之母本副本（逐字节）
+  sutra-desktop/src-tauri/icons/     Tauri 全套（32/128/128@2x/…/icns/ico）
+  sutra-app/android/…/mipmap-*       Android 密度档（launcher / round / foreground）
   sutra-app/ios/…/AppIcon.appiconset  iOS 图标集（App Store 1024 无 alpha）
-  sutra-app/ohos/…/media           鸿蒙图标（216）
+  sutra-app/ohos/…/media             鸿蒙图标（216）
 
-**母本与产物之分**：母本（源图）为 `sutra-app/public/icon.png`，
+**母本与产物之分**：母本为 `packages/sutra-shared/public/icon.png`，
 **脚本绝不覆写之** —— 覆写则每次运行皆以「已裁剪者」为源而再裁，
-留边逐次累积（492→482→472…），图标愈裁愈小。故脚本**可重入**：
-重跑之，产物逐字节不变。
+留边逐次累积（492→482→472…），图标愈裁愈小。产物中唯母本之**逐字节副本**
+（两端之 `icon.png`）不裁剪，其余皆自裁剪后之构图缩放而得。
+故脚本**可重入**：重跑之，产物逐字节不变。
 
 用法：
   python3 packages/sutra-shared/scripts/crop-icons.py [--source <png>]
@@ -44,6 +48,9 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[3]
 
+# 母本（源图）居**公共层** —— 两端共用之唯一真源
+SHARED_PUBLIC = ROOT / "packages" / "sutra-shared" / "public"
+
 DESKTOP_ICONS = ROOT / "sutra-desktop" / "src-tauri" / "icons"
 APP_PUBLIC = ROOT / "sutra-app" / "public"
 APP_ANDROID = ROOT / "sutra-app" / "android" / "app" / "src" / "main" / "res"
@@ -51,10 +58,10 @@ APP_IOS = ROOT / "sutra-app" / "ios" / "App" / "App" / "Assets.xcassets" / "AppI
 APP_OHOS = ROOT / "sutra-app" / "ohos" / "entry" / "src" / "main" / "resources" / "base" / "media"
 OHOS_APP_ICON = ROOT / "sutra-app" / "ohos" / "AppScope" / "resources" / "base" / "media"
 
-# 源图（母本）：移动端之 public/icon.png 为美术所定之形制。
+# 母本（美术所定之形制）：公共层之 `public/icon.png`。
 # **母本本身不作产物** —— 脚本绝不覆写之，否则每次运行皆以
 # 「已裁剪者」为源而再裁，留边逐次累积（492→482→472…），图标愈裁愈小。
-DEFAULT_SOURCE = APP_PUBLIC / "icon.png"
+DEFAULT_SOURCE = SHARED_PUBLIC / "icon.png"
 
 # 裁剪留边（占源图边长之比）—— 源图之圆相外缘近乎贴边，
 # 裁去少许以免圆环被切，且各尺寸皆保留同一构图。
@@ -107,15 +114,21 @@ IOS_ICONS: dict[str, int] = {
     "Icon-1024.png": 1024,
 }
 
+# iOS 图标集中**写而不列**之文件（`Contents.json` 不引用者）——
+# Xcode 模板之遗留孤儿文件，仍一并刷新，免得仓中留旧图。
+IOS_UNLISTED: dict[str, int] = {
+    "AppIcon-512@2x.png": 1024,
+}
+
 
 def load_source(path: Path) -> tuple[Image.Image, Image.Image, bytes]:
-    """读源图，返回（母本，裁剪后，母本原始字节）。
+    """读母本，返回（母本，裁剪后，母本原始字节）。
 
-    母本：正方化而已，不动其边 —— 桌面端 `icon.png` 存此。
-    裁剪后：留边裁剪（源图之圆相外缘近乎贴边，裁去少许以免圆环被切），
+    母本：正方化而已，不动其边 —— 两端之 `icon.png` 各存此。
+    裁剪后：留边裁剪（母本之圆相外缘近乎贴边，裁去少许以免圆环被切），
         各尺寸皆自此缩放而得，构图一致。
-    原始字节：源图若本已是正方，桌面端 `icon.png` 直拷之（不重编码），
-        与移动端源图同一 sha256，可证同源；非正方则存正方化后之重编码本。
+    原始字节：母本若本已是正方，两端之 `icon.png` 直拷之（不重编码），
+        与母本同一 sha256，可证同源；非正方则存正方化后之重编码本。
     """
     if not path.exists():
         print(f"源图不存在：{path}", file=sys.stderr)
@@ -173,15 +186,15 @@ def write_icns(src: Image.Image, path: Path) -> None:
 def write_desktop(src: Image.Image, out_root: Path, master_bytes: bytes) -> None:
     """桌面端：Tauri 全套。
 
-    `icon.png` 存**母本**（未裁剪之 512×512），且为母本之**逐字节副本**
-    （直拷文件，不经重编码）—— 故与移动端源图同一 sha256，可证同源；
+    `icon.png` 存**母本**（未裁剪之方图），且为母本之**逐字节副本**
+    （直拷文件，不经重编码）—— 故与母本同一 sha256，可证同源；
     其余尺寸则自裁剪后之构图缩放而得。
     """
     icons = out_root / "sutra-desktop" / "src-tauri" / "icons"
     icons.mkdir(parents=True, exist_ok=True)
     for name, size in DESKTOP_PNGS.items():
         if name == "icon.png":
-            # 母本之逐字节副本（不重编码，以保与移动端源图同一 sha256）
+            # 母本之逐字节副本（不重编码，以保与母本同一 sha256）
             (icons / name).write_bytes(master_bytes)
             continue
         scaled(src, size).save(icons / name, format="PNG", optimize=True)
@@ -190,13 +203,16 @@ def write_desktop(src: Image.Image, out_root: Path, master_bytes: bytes) -> None
     print(f"桌面端图标 → {icons}")
 
 
-def write_mobile(src: Image.Image, out_root: Path, source: Path) -> None:
-    """移动端：Android / iOS / 鸿蒙。
+def write_mobile(src: Image.Image, out_root: Path, master_bytes: bytes) -> None:
+    """移动端：移动端母本副本 / Android / iOS / 鸿蒙。
 
-    **不写 `public/icon.png`** —— 彼乃母本（源图），覆写之则
-    每次运行皆以「已裁剪者」为源而再裁，留边逐次累积，
-    图标愈裁愈小（故有 `--source` 另指他处时之护栏，见 `main()`）。
+    `public/icon.png` 为母本之**逐字节副本**（母本既在公共层，
+    此处仅为移动端之持有之副本）；其余产物皆自裁剪后之构图缩放而得。
     """
+    # ── 移动端之母本副本（逐字节，不重编码）────────────────────
+    app_public = out_root / "sutra-app" / "public"
+    app_public.mkdir(parents=True, exist_ok=True)
+    (app_public / "icon.png").write_bytes(master_bytes)
     # ── Android：密度档 ───────────────────────────────────────
     res = out_root / "sutra-app" / "android" / "app" / "src" / "main" / "res"
     for folder, size in ANDROID_DENSITIES.items():
@@ -216,15 +232,19 @@ def write_mobile(src: Image.Image, out_root: Path, source: Path) -> None:
     ios = out_root / "sutra-app" / "ios" / "App" / "App" / "Assets.xcassets" / "AppIcon.appiconset"
     if ios.parent.exists():
         ios.mkdir(parents=True, exist_ok=True)
-        images = []
-        for name, size in IOS_ICONS.items():
+
+        def save_ios(name: str, size: int) -> None:
+            """存 iOS 图标；1024 者去 alpha（App Store 之校验）。"""
             img = scaled(src, size)
-            if name == "Icon-1024.png":
-                # App Store 之 1024 不得含 alpha 通道
+            if size == 1024:
                 bg = Image.new("RGB", img.size, (43, 47, 53))
                 bg.paste(img, mask=img.split()[3])
                 img = bg
             img.save(ios / name, format="PNG", optimize=True)
+
+        images = []
+        for name, size in IOS_ICONS.items():
+            save_ios(name, size)
             images.append(
                 {
                     "filename": name,
@@ -233,6 +253,9 @@ def write_mobile(src: Image.Image, out_root: Path, source: Path) -> None:
                     "size": f"{size:g}x{size:g}",
                 }
             )
+        # 写而不列者（Xcode 模板遗留之孤儿文件）—— 不入 `Contents.json`
+        for name, size in IOS_UNLISTED.items():
+            save_ios(name, size)
         (ios / "Contents.json").write_text(
             json.dumps({"images": images, "info": {"version": 1, "author": "xcode"}}, ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -252,30 +275,39 @@ def write_mobile(src: Image.Image, out_root: Path, source: Path) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="自 icon.png 裁剪生成各尺寸图标")
-    ap.add_argument("--source", type=Path, default=None, help="源图（默认 sutra-app/public/icon.png）")
+    ap = argparse.ArgumentParser(description="自母本 icon.png 裁剪生成各尺寸图标")
+    ap.add_argument(
+        "--source",
+        type=Path,
+        default=None,
+        help="母本（默认 packages/sutra-shared/public/icon.png）",
+    )
     ap.add_argument("--out-root", type=Path, default=ROOT, help="输出根目录（默认为仓库根）")
     ap.add_argument("--desktop-only", action="store_true", help="只生成桌面端 icons/")
     args = ap.parse_args()
 
     source = (args.source or DEFAULT_SOURCE).resolve()
     master, src, master_bytes = load_source(source)
-    print(f"源图：{source}（母本 {master.size[0]}×{master.size[1]}，裁剪后 {src.size[0]}×{src.size[1]}）")
+    print(f"母本：{source}（{master.size[0]}×{master.size[1]}，裁剪后 {src.size[0]}×{src.size[1]}）")
 
-    # 护栏：产物不可覆写源图 —— 否则每次运行皆以「已裁剪者」为源而再裁，
-    # 留边逐次累积，图标愈裁愈小（故桌面端之 icon.png 亦另指母本）。
-    desktop_icon = (args.out_root / "sutra-desktop" / "src-tauri" / "icons" / "icon.png").resolve()
-    if desktop_icon == source:
-        print(
-            "源图即桌面端 icon.png —— 不可覆写源图。\n"
-            "请以 `--source` 另指母本（如 sutra-app/public/icon.png）。",
-            file=sys.stderr,
-        )
-        return 1
+    # 护栏：产物不可覆写母本 —— 否则每次运行皆以「已裁剪者」为源而再裁，
+    # 留边逐次累积，图标愈裁愈小（故母本独居公共层，两端之 icon.png
+    # 皆为产物 —— 虽内容与母本逐字节相同，然经裁剪则失其真）。
+    for product in (
+        (args.out_root / "sutra-desktop" / "src-tauri" / "icons" / "icon.png"),
+        (args.out_root / "sutra-app" / "public" / "icon.png"),
+    ):
+        if product.resolve() == source:
+            print(
+                f"母本即产物（{product}）—— 不可覆写母本。\n"
+                "请以 `--source` 另指母本（如 packages/sutra-shared/public/icon.png）。",
+                file=sys.stderr,
+            )
+            return 1
 
     write_desktop(src, args.out_root, master_bytes)
     if not args.desktop_only:
-        write_mobile(src, args.out_root, source)
+        write_mobile(src, args.out_root, master_bytes)
     return 0
 
 

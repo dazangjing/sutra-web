@@ -969,10 +969,13 @@
   position: sticky;
   top: 0;
   z-index: 6;
-  width: 100%;
-  /* 与正文左缘对齐（正文区内边距已含 28px，此处不再加） */
-  margin: 0 -28px;
-  padding: 11px 28px 9px;
+  /* 满父宽（100%）：以负边距**双向**出血 —— 若用 `width: 100%`
+     则只向左出血，右端短 56px（实测：纸面 1093px，标题组件仅 1037px），
+     故此处用 `width: auto`，令其自动填满（父内容宽 + 左右各 10px）。 */
+  width: auto;
+  margin: 0 -10px;
+  /* 内边距与正文之左右边距同（10px），故标题文字与正文左缘齐平 */
+  padding: 11px 10px 9px;
   background: var(--yzj-surface);
   border-bottom: 1px solid var(--yzj-line-2);
   /* 标题居左，最右为进度与加入书架之钮 */
@@ -1318,8 +1321,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* 粘性标题以其负边距抵此，故正文左缘与标题文字齐平 */
-  padding: 0 28px 40px;
+  /* 正文左右边距 10px；粘性标题以其负边距抵此，故标题文字与正文左缘齐平 */
+  padding: 0 10px 40px;
 }
 
 /* 正文纸面：铺满内容区 */
@@ -2133,13 +2136,18 @@ button.titlebar-nav-item:hover,
   min-width: 0;
 }
 
-/* 顶栏右侧：设置、切换 —— 恒居最右端 */
+/* 顶栏右侧：检索（宽屏）、设置、切换 —— 恒居最右端 */
 .titlebar-right {
   display: flex;
   align-items: center;
   gap: 2px;
   margin-left: auto;
   flex-shrink: 0;
+}
+
+/* 宽屏之检索框：置于「设置」下拉之前，稍留其间距（窄屏者不在此簇内） */
+.titlebar-right .titlebar-search {
+  margin-right: 6px;
 }
 
 /* ══════════════════════════════════════════════════════════════

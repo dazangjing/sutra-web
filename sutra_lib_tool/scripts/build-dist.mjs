@@ -41,16 +41,21 @@
  *     node sutra_lib_tool/scripts/build-dist.mjs all          构建所有桌面端与移动端
  *                                                              （本机不可行者跳过；无参默认）
  *     node sutra_lib_tool/scripts/build-dist.mjs clean        清理中间产物（范围见
- *                                                              CLEAN_BUILD_PATHS）：
- *                                                              各工程构建工具输出
- *                                                              （cargo／gradle／hvigor／
- *                                                              xcodebuild）、语料包
+ *                                                              CLEAN_BUILD_PATHS
+ *                                                              ＋动态扫描）：
+ *                                                              各编译工程之全部
+ *                                                              构件目录（build／
+ *                                                              target／DerivedData
+ *                                                              ／.gradle／.hvigor
+ *                                                              ／.cxx）、语料包
  *                                                              镜像（两端 build-corpus
  *                                                              产出＋原生工程之 Web
  *                                                              产物，下次打包自动
  *                                                              重建／重同步）、dist/
  *                                                              之非安装包文件；
  *                                                              仅保留规范命名之安装包
+ *                                                              （依赖与 cargo 离线
+ *                                                              registry 不动）
  *
  * 凡**安装包**目标（macos／windows／android／ios／ohos），构建成功后
  * 默认自动执行 clean（`--no-clean` 可关）—— 故 clean 后首个安装包
@@ -98,8 +103,11 @@ const INSTALLER_TARGETS = new Set(['macos', 'windows', 'android', 'ios', 'ohos']
 /**
  * clean 之清理范围（相对仓库根）——皆**可再生**：
  *
- * · 构建工具输出：cargo `target`、gradle `build`、hvigor `entry/build`
- *   与 `.hvigor` 缓存、xcodebuild `build` —— 下次打包重编；
+ * · **各编译工程之全部构件目录**（`build`／`target`／`DerivedData`／
+ *   `.gradle`／`.hvigor`／`.cxx`）—— 桌面端（cargo `target`）、Android
+ *   （gradle `build` ＋`.gradle` 缓存＋NDK `.cxx`）、iOS（xcodebuild
+ *   `build`）、鸿蒙（hvigor `build` ＋`.hvigor`）—— 下次打包重编；
+ *   清单之外者由**动态扫描**补入（新增模块亦不漏）。
  * · 语料包镜像：两端之 `build-corpus.py` 产出（`resources/corpus`、
  *   `public/corpus`）与自 `dist/sutra-app` 同步入原生工程之 Web 产物
  *   （android `assets/public`、ios `App/public`、ohos `rawfile/web`）
@@ -110,18 +118,67 @@ const INSTALLER_TARGETS = new Set(['macos', 'windows', 'android', 'ios', 'ohos']
  * —— 其乃打包之输入，自 CBETA 底本重建须跑全工具链。
  */
 const CLEAN_BUILD_PATHS = [
-  'sutra-desktop/src-tauri/target',
-  'sutra-app/android/build',
-  'sutra-app/android/app/build',
-  'sutra-app/ohos/entry/build',
-  'sutra-app/ohos/.hvigor',
-  'sutra-app/ios/build',
+  // ── 桌面端（Tauri + Rust + Vite）────────────────────────────
+  'sutra-desktop/src-tauri/target',          // cargo 之构建输出
+  // ── Android（Gradle）────────────────────────────────────────
+  'sutra-app/android/build',                 // 根工程之构建输出
+  'sutra-app/android/app/build',             // app 模块之构建输出
+  'sutra-app/android/.gradle',               // Gradle 工程缓存（数百 MB）
+  'sutra-app/android/app/.cxx',              // NDK 之原生构建输出
+  'sutra-app/android/capacitor-cordova-android-plugins/build',
+  'sutra-app/android/capacitor-cordova-android-plugins/.gradle',
+  // ── iOS（Xcode + CocoaPods）──────────────────────────────────
+  'sutra-app/ios/build',                     // xcodebuild 之 derivedDataPath
+  'sutra-app/ios/App/build',                 // 未指定 derivedDataPath 时之输出
+  // ── 鸿蒙（hvigor）────────────────────────────────────────────
+  'sutra-app/ohos/build',                    // 根级产物（数 GB）
+  'sutra-app/ohos/entry/build',              // 模块级产物
+  'sutra-app/ohos/.hvigor',                  // hvigor 之工程缓存
+  'sutra-app/ohos/entry/.hvigor',
+  'sutra-app/ohos/.cache',                   // tsbuildinfo 缓存
+  // ── 语料包镜像与原生工程之 Web 产物镜像 ───────────────────────
   'sutra-desktop/src-tauri/resources/corpus',
   'sutra-app/public/corpus',
   'sutra-app/android/app/src/main/assets/public',
   'sutra-app/ios/App/App/public',
   'sutra-app/ohos/entry/src/main/resources/rawfile/web',
 ];
+
+/**
+ * 构件目录之惯用名（各构建工具之输出目录）——
+ * 动态扫描时以此为判准，凡工程内具此名之目录皆视为构件而删之。
+ */
+const BUILD_DIR_NAMES = new Set([
+  'build',
+  'target',
+  'DerivedData',
+  '.gradle',
+  '.hvigor',
+  '.cxx',
+]);
+
+/**
+ * **扫描时跳过**之目录名段（皆依赖或缓存，删之须重装／重下载）：
+ *
+ * · `.home` —— **最要紧者**：构建时 `HOME` 改向之 cargo 离线 registry
+ *   （`registry/src/**` 内之 crate 源码目录亦有名为 `build`／`target` 者，
+ *   如 `rustversion-<版>/build` —— 误删则离线构建崩坏）；
+ * · `node_modules`／`oh_modules`／`Pods` —— 依赖，删之须重装；
+ * · `.git` —— 版本库；
+ * · `gen` —— Tauri 生成之 schema（已入库）。
+ */
+const KEEP_DIR_SEGMENTS = new Set([
+  '.home',
+  'node_modules',
+  'oh_modules',
+  'Pods',
+  '.git',
+  'gen',
+]);
+
+/** 待扫描之编译工程（其内之构件目录皆可再生） */
+const BUILD_PROJECT_ROOTS = ['sutra-desktop', 'sutra-app'];
+
 
 /**
  * 版本号之读取（自 `tauri.conf.json` 之 `version`）。
@@ -776,9 +833,49 @@ async function buildCorpusOnly() {
  * xcodebuild）；语料包之五处镜像（两端 build-corpus 产出＋同步入
  * 原生工程之 Web 产物）—— 下次打包自动重建／重同步。
  */
+/**
+ * 扫描一工程内之全部构件目录（相对仓库根之路径）。
+ *
+ * 逐层下行，凡目录名在 `BUILD_DIR_NAMES` 中者即收之，**不再下行**其中
+ * （其内皆为该构件之内容）；`KEEP_DIR_SEGMENTS` 之目录名段则整个跳过
+ * （依赖与缓存，见其注释）。
+ *
+ * 如此则新增之模块／工程（其 `build` 目录名皆同）亦不漏删，
+ * 而 cargo 离线 registry 之 crate 源码目录（名为 `build`／`target`）
+ * 因居 `.home` 之下而不被触及。
+ */
+async function findBuildDirs(rel, depth = 0) {
+  if (depth > 8) return [];
+  let entries;
+  try {
+    entries = await readdir(join(repoRoot, rel), { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
+    if (KEEP_DIR_SEGMENTS.has(e.name)) continue;
+    const child = `${rel}/${e.name}`;
+    if (BUILD_DIR_NAMES.has(e.name)) {
+      out.push(child);
+      continue;
+    }
+    out.push(...(await findBuildDirs(child, depth + 1)));
+  }
+  return out;
+}
+
 async function cleanAll() {
   const removed = [];
-  for (const rel of CLEAN_BUILD_PATHS) {
+
+  // 显式清单 ＋ 动态扫描（工程内其余之构件目录，亦补入）
+  const targets = new Set(CLEAN_BUILD_PATHS);
+  for (const proj of BUILD_PROJECT_ROOTS) {
+    for (const rel of await findBuildDirs(proj)) targets.add(rel);
+  }
+
+  for (const rel of targets) {
     if (!existsSync(join(repoRoot, rel))) continue;
     await rmrf(join(repoRoot, rel));
     removed.push(rel);
