@@ -8,7 +8,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.yuezangjing.app',
-  appName: '阅藏经',
+  appName: '阅藏',
   webDir: '../dist/sutra-app',
   bundledWebRuntime: false,
   android: {

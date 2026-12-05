@@ -2,7 +2,7 @@
   "module": {
     "name": "entry",
     "type": "entry",
-    "description": "阅藏经 · 鸿蒙端主模块",
+    "description": "阅藏 · 鸿蒙端主模块",
     "mainElement": "EntryAbility",
     "deviceTypes": ["phone", "tablet"],
     "deliveryWithInstall": true,
@@ -12,7 +12,7 @@
       {
         "name": "EntryAbility",
         "srcEntry": "./ets/entryability/EntryAbility.ets",
-        "description": "阅藏经主窗口",
+        "description": "阅藏主窗口",
         "icon": "$media:app_icon",
         "label": "$string:app_name",
         "startWindowIcon": "$media:app_icon",

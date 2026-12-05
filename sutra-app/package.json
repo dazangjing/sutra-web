@@ -1,9 +1,9 @@
 {
   "name": "sutra-app",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
-  "description": "阅藏经 · 移动端（Android / iOS / 鸿蒙 OHOS）",
+  "description": "阅藏 · 移动端（Android / iOS / 鸿蒙 OHOS）",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "corpus": "python3 scripts/build-corpus.py",
     "corpus:gaiji": "python3 ../sutra-desktop/scripts/build-gaiji.py",
-    "icons": "python3 ../packages/sutra-shared/scripts/make-icons.py",
+    "icons": "python3 ../packages/sutra-shared/scripts/crop-icons.py",
     "sync": "cap sync",
     "android": "cap run android",
     "ios": "cap run ios",
@@ -35,6 +35,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "json5": "^2.2.3",
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
   }
