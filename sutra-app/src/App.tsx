@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, shareText } from './lib/api';
+import { api, shareText, isOhosShell } from './lib/api';
 import { useChunkedDoc } from 'sutra-shared/lib/chunked-doc';
 import SuggestPanel from 'sutra-shared/components/SuggestPanel';
 import { collections } from './lib/collections';
@@ -35,6 +35,14 @@ import { useMenuEvents } from './hooks/useMenuEvents';
 
 const LS_THEME = 'yzj-theme';
 const LS_SIZE = 'yzj-reader-size';
+
+/**
+ * 是否为鸿蒙壳（OHOS）—— **彼端不显示「建议提交」入口**。
+ *
+ * 判于模块载入时（原生桥于页面脚本运行前注入，必早于首次渲染），
+ * 故顶栏初现即无此项，无「先有后无」之闪烁。
+ */
+const IS_OHOS = isOhosShell();
 
 export default function App() {
   // ── 主题 ────────────────────────────────────────────────────
@@ -550,6 +558,7 @@ export default function App() {
         onOpenNotes={() => go({ kind: 'notes' })}
         onOpenErrata={() => go({ kind: 'errata' })}
         onOpenSuggest={() => go({ kind: 'suggest' })}
+        showSuggest={!IS_OHOS}
         shelfCount={shelfCount}
         readCount={readCount}
         notesCount={notesCount}
@@ -723,6 +732,7 @@ export default function App() {
           version={appVersion}
           platform="移动端（Android / iOS / 鸿蒙）"
           onOpenUrl={(u) => void api.openUrl(u)}
+          showSuggest={!IS_OHOS}
           onClose={() => setAboutSoftwareOpen(false)}
         />
       )}

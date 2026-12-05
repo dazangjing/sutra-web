@@ -66,8 +66,9 @@
   （同书架／批注导出之模式；PDF 之 UTD 取 `OCTET_STREAM`）。
   旧打印路径（`window.print` 与 UA 回落 Markdown 分享）已删，勿复。
 - **图标**与桌面端同一形制（圆相闭环），由共享层脚本
-  `packages/sutra-shared/scripts/crop-icons.py` 自源图
-  `sutra-app/public/icon.png` 裁剪生成（一改两端同变）。
+  `packages/sutra-shared/scripts/crop-icons.py` 自公共层之**母本**
+  `packages/sutra-shared/public/icon.png` 裁剪生成（一改两端同变）；
+  移动端 `public/icon.png` 仅为母本之逐字节副本（同一 sha256）。
 - **窄屏之布局：左栏入顶栏「通览」**（手机宽度 360–430px）：
   手机之宽不足以陈「品牌 + 检索 + 六工具 + 二钮」，实测 390px 视口下
   共享层顶栏之 scrollWidth 达 565px，工具组被挤至零宽，其钮溢出视口
@@ -99,6 +100,10 @@
     不为压缩顶栏其余部分而被挤扁）。
   - **检索框默认收为 15px**（仅余放大镜之钮），聚焦方展开为 140px
     （`.titlebar-search.is-compact`；窄屏下快捷键提示与清空钮亦隐）。
+    **位置在「更多」（其内含「功能」组）下拉之前**（宽屏则在「设置」之前）——
+    故窄屏顶栏之序为「阅藏｜通览（一级目录）｜🔍｜≡更多｜⚙设置｜☀主题」；
+    实测 390px 下 `scrollWidth === clientWidth === 390`，
+    聚焦展开（140px）时一级目录自动折入「更多」，仍不溢出。
   - 顶栏之六工具（热读／书架／已读／批注／纠错／建议）并入「更多」
     下拉之「功能」组。
   - **左栏不复存在**（`App.tsx` 不渲染 `Sidebar`），`.app-body` 于移动端
@@ -131,6 +136,11 @@ Node 风格 `toArrayBuffer`，`util.createBase64Helper` 工厂亦不存在
 （本 SDK 为 API 9+ 形态，`new util.Base64Helper()`））与
   `yzjOhos.share`（ShareKit 之 `ShareController.show`，API 26 新形；
   无 `showSharePanel`）。桥缺失则回落 Capacitor／Web 路径。
+  **鸿蒙端不显示「建议提交」入口** —— 以其原生桥 `window.yzjOhos`
+  之存在为征（`api.ts` 之 `isOhosShell()`，判于模块载入时，
+  故顶栏初现即无此项，无「先有后无」之闪烁）；标题栏之 `showSuggest={false}`
+  令宽屏工具组与窄屏「更多」下拉之「功能」组皆不陈「建议」，
+  「关于软件」之「须联网」说明亦随之删去「建议提交」一语。
 
 ## 移动端打包之实测要点
 

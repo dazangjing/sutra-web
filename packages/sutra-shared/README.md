@@ -49,7 +49,7 @@
 | `corpus_paths.py` | 语料库之定位（两端共用） |
 | `binary_index.py` | 二进制倒排索引之写入与读取（桌面端与移动端共用） |
 | `corpus_fingerprint.py` | 语料库之内容指纹（MD5）—— 语料包新鲜度之判据 |
-| `crop-icons.py` | 自源图裁剪生成两端各平台之全尺寸图标 |
+| `crop-icons.py` | 自母本裁剪生成两端各平台之全尺寸图标 |
 
 ### `corpus_paths.py`
 
@@ -112,12 +112,12 @@ dict_len : 4B  u32
 
 ### `crop-icons.py`（图标生成之正途）
 
-自**源图** `sutra-app/public/icon.png`（512×512，美术所定之形制）
+自**母本** `packages/sutra-shared/public/icon.png`（公共层，美术所定之形制）
 自动裁剪 + 缩放，产出两端各平台之全尺寸图标：
 
 - 桌面端 Tauri 全套 —— `32x32.png` / `128x128.png` / `128x128@2x.png` /
   `icon.png` / `icon.icns`（内嵌 16–1024 七档）/ `icon.ico`（内嵌 16–256 七档）；
-- 移动端通用源图（512）、Android 五档密度（launcher / round / foreground）、
+- 移动端母本副本、Android 五档密度（launcher / round / foreground）、
   iOS 图标集（`Icon-1024.png` 去 alpha，以合 App Store 之校验）、
   鸿蒙图标（216）。
 
@@ -125,7 +125,9 @@ dict_len : 4B  u32
 python3 packages/sutra-shared/scripts/crop-icons.py   # 亦作 pnpm icons
 ```
 
-两端之源图标**逐字节相同**（同一 sha256），故改一端即两端同变。
+母本**唯存于公共层**；两端之 `icon.png`（`sutra-app/public/icon.png`、
+`sutra-desktop/src-tauri/icons/icon.png`）皆为母本之**逐字节副本**（同一 sha256），
+故改母本即两端同变。脚本**可重入**：重跑之，产物逐字节不变。
 
 ### `make-icons.py`（以代码绘制图标）
 

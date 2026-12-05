@@ -53,6 +53,13 @@ interface Props {
   onOpenErrata: () => void;
   /** 开启建议提交页 */
   onOpenSuggest: () => void;
+  /**
+   * 是否显示「建议」入口（缺省显之）。
+   *
+   * **鸿蒙端不显** —— 彼端无「建议」入口（由外注入 `false`），
+   * 故宽屏之工具组与窄屏「更多」下拉之「功能」组皆不陈此一项。
+   */
+  showSuggest?: boolean;
   /** 「导出我的」（设置下拉菜单项；可为异步） */
   onExportMy: () => void | Promise<void>;
   /** 「检查更新」（设置下拉菜单项） */
@@ -120,6 +127,7 @@ export default function TitleBar({
   onOpenNotes,
   onOpenErrata,
   onOpenSuggest,
+  showSuggest = true,
   onExportMy,
   onCheckUpdate,
   onAboutSoftware,
@@ -423,6 +431,7 @@ export default function TitleBar({
    * 窄屏「更多」下拉中之功能项（自顶栏工具组移来）。
    *
    * 与宽屏之工具组同序、同名、同计数，俾两端语义一致。
+   * 「建议」一项可由 `showSuggest` 隐去（鸿蒙端不显）。
    */
   const moreTools: { key: string; label: string; count?: number; onClick: () => void }[] = [
     { key: 'hot', label: '大家热读', onClick: onOpenHot },
@@ -431,7 +440,50 @@ export default function TitleBar({
     { key: 'notes', label: '批注', count: notesCount, onClick: onOpenNotes },
     { key: 'errata', label: '纠错', count: errataCount, onClick: onOpenErrata },
     { key: 'suggest', label: '建议', onClick: onOpenSuggest },
-  ];
+  ].filter((it) => showSuggest || it.key !== 'suggest');
+
+  /**
+   * 检索框：全库实时检索。
+   *
+   * **置于右侧下拉簇之前**（宽屏：「设置」齿轮之前；窄屏：「更多」之前）——
+   * 故两端皆以「下拉钮」为参照，检索在其左，一如手机之惯例。
+   * 窄屏则默认收为 **15px**（仅余放大镜之钮），聚焦方展开。
+   */
+  const searchBox = (
+    <div
+      className={`titlebar-search${compact ? ' is-compact' : ''}`}
+      data-tauri-drag-region="false"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={compact ? () => inputRef.current?.focus() : undefined}
+    >
+      <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M12.8 12.8 L17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+      <input
+        ref={inputRef}
+        value={query}
+        onChange={(e) => onQueryChange(e.target.value)}
+        onFocus={onFocusSearch}
+        placeholder="检索全库（篇名 / 译者 / 藏经编号 / 正文）"
+        aria-label="检索全库"
+      />
+      {/* 快捷键提示与清空钮：窄屏收窄时无地可陈，故隐之 */}
+      {!compact &&
+        (query ? (
+          <button
+            type="button"
+            className="tool-text"
+            onClick={() => onQueryChange('')}
+            title="清空"
+          >
+            清空
+          </button>
+        ) : (
+          <span className="search-kbd">⌘K</span>
+        ))}
+    </div>
+  );
 
   return (
     <header
@@ -468,42 +520,6 @@ export default function TitleBar({
         <span className="titlebar-tag">遍阅大藏 · 云水禅心</span>
       </div>
 
-      {/* 检索：全库实时检索，入于顶栏
-          —— 窄屏则默认收为 **15px**（仅余放大镜之钮），聚焦方展开。 */}
-      <div
-        className={`titlebar-search${compact ? ' is-compact' : ''}`}
-        data-tauri-drag-region="false"
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={compact ? () => inputRef.current?.focus() : undefined}
-      >
-        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
-          <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M12.8 12.8 L17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          onFocus={onFocusSearch}
-          placeholder="检索全库（篇名 / 译者 / 藏经编号 / 正文）"
-          aria-label="检索全库"
-        />
-        {/* 快捷键提示与清空钮：窄屏收窄时无地可陈，故隐之 */}
-        {!compact &&
-          (query ? (
-            <button
-              type="button"
-              className="tool-text"
-              onClick={() => onQueryChange('')}
-              title="清空"
-            >
-              清空
-            </button>
-          ) : (
-            <span className="search-kbd">⌘K</span>
-          ))}
-      </div>
-
       {/* 左：大家热读、书架、已读、批注、纠错、建议
           —— 窄屏（移动端）则并入「更多」下拉，故此处不显。 */}
       {!compact && (
@@ -537,14 +553,16 @@ export default function TitleBar({
           <span className="serif">纠错</span>
           {errataCount > 0 && <span className="titlebar-tool-count">({errataCount})</span>}
         </button>
-        <button
-          type="button"
-          className="titlebar-tool"
-          onClick={onOpenSuggest}
-          title="建议 —— 陈述您之改进意见，将自动提交为 GitHub issue"
-        >
-          <span className="serif">建议</span>
-        </button>
+        {showSuggest && (
+          <button
+            type="button"
+            className="titlebar-tool"
+            onClick={onOpenSuggest}
+            title="建议 —— 陈述您之改进意见，将自动提交为 GitHub issue"
+          >
+            <span className="serif">建议</span>
+          </button>
+        )}
 
         {/* 卷品层次目录：与诸工具同列（卷为组，品从之） */}
         {toc.length > 0 && (
@@ -710,6 +728,9 @@ export default function TitleBar({
         </>
       )}
 
+      {/* 窄屏：检索框置于「更多」下拉之前（宽屏则置于「设置」之前，见下） */}
+      {compact && searchBox}
+
       {/* 窄屏：「更多」下拉 —— 收纳折叠之目录项与顶栏工具
           （宽屏则此钮不显，各项仍平陈于顶栏与左栏）。 */}
       {compact && (
@@ -833,8 +854,11 @@ export default function TitleBar({
         </div>
       )}
 
-      {/* 右：设置（齿轮）与切换主题 —— 恒居标题栏最右端 */}
+      {/* 右：检索框（宽屏时）、设置（齿轮）与切换主题 —— 恒居标题栏最右端 */}
       <div className="titlebar-right">
+        {/* 宽屏：检索框置于「设置」下拉之前；窄屏则已置于「更多」之前（见上） */}
+        {!compact && searchBox}
+
         {/* 设置（齿轮）+ 下拉菜单：贴按钮下缘、右对齐（菜单结构可扩展） */}
         <div
           ref={menuRef}

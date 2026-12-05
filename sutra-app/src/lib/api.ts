@@ -85,6 +85,21 @@ declare global {
 
 // ── 本地状态 ─────────────────────────────────────────────────────
 
+/**
+ * 是否为**鸿蒙壳**（OHOS）。
+ *
+ * 鸿蒙端非 Capacitor 应用（无 Capacitor 之桥与插件），
+ * 故以其原生桥 `window.yzjOhos`（`javaScriptProxy`）之存在为征；
+ * Android／iOS（Capacitor）与浏览器皆无此桥。
+ *
+ * **用途**：鸿蒙端不显示「建议提交」入口（`App.tsx` 据此传
+ * `showSuggest={false}` 于标题栏），故此判于模块载入时行之 ——
+ * 原生桥于页面脚本运行前即注入，判之必早于首次渲染。
+ */
+export function isOhosShell(): boolean {
+  return typeof window !== 'undefined' && !!window.yzjOhos;
+}
+
 function emptyState(): LocalState {
   return { shelf: {}, progress: {}, hot: {}, annotations: {}, errata: {}, lastRead: null };
 }

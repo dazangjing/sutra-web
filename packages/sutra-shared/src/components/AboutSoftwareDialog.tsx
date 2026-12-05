@@ -10,6 +10,12 @@ interface Props {
   platform?: string;
   /** 打开外部链接（平台各异，由外注入） */
   onOpenUrl?: (url: string) => void;
+  /**
+   * 是否显示「建议提交」之述（缺省显之）。
+   *
+   * 鸿蒙端无「建议」入口，故其「须联网」之说明亦随之删去。
+   */
+  showSuggest?: boolean;
   /** 关闭弹窗 */
   onClose: () => void;
 }
@@ -26,6 +32,7 @@ export default function AboutSoftwareDialog({
   appName = '阅藏',
   platform,
   onOpenUrl,
+  showSuggest = true,
   onClose,
 }: Props) {
   // Escape 关闭
@@ -146,7 +153,9 @@ export default function AboutSoftwareDialog({
           </dl>
 
           <p className="about-software-note">
-            应用完全离线可用；「检查更新」与「建议提交」须联网。
+            {showSuggest
+              ? '应用完全离线可用；「检查更新」与「建议提交」须联网。'
+              : '应用完全离线可用；「检查更新」须联网。'}
           </p>
         </div>
       </div>

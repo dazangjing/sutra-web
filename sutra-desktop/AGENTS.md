@@ -4,6 +4,10 @@
 > 技术栈：Tauri 2 + React 18 + TypeScript，主进程 Rust 1.77+。
 
 - **版式**：顶部 / 底部 ｜ 中间两栏（侧边栏 + 内容区）。
+  **顶栏之序**：品牌（阅藏＋副题）｜ 工具组（大家热读／书架／已读／批注／
+  纠错／建议／目录）｜ **检索框** ｜ 设置（齿轮）｜ 主题切换 ——
+  检索框置于**下拉钮之前**（宽屏在「设置」之前，窄屏在「更多」之前；
+  见共享层 `AGENTS.md` 之 `TitleBar`）。
   侧边栏为一级目录**七项**：首页、大藏经、入门、禅宗、专辑、近代著作、关于；
   「专辑」可展开为二级（其余 14 个专辑），「入门」即佛学入门指南专辑、
   自专辑组提出而列于一级。侧栏可折叠（首行之 ◁ 钮，或 ⌘B）：
@@ -111,11 +115,11 @@
   「精选导读」需语料之 `guide` 字段（共享层 `content/guide/` 之手写导读
   于 `build-corpus.py` 构建期并入正文并落此字段），故导读一改须重建语料。
 - **图标为圆相闭环**：标题栏徽、启动页徽、应用图标皆以闭合圆环为形
-  （`packages/sutra-shared/scripts/crop-icons.py`，自源图
-  `sutra-app/public/icon.png` 裁剪生成，两端同一图标）——
+  （`packages/sutra-shared/scripts/crop-icons.py`，自公共层之**母本**
+  `packages/sutra-shared/public/icon.png` 裁剪生成，两端同一图标）——
   一笔周而复始，唯留交叠处为接。改图标后须重跑 `pnpm icons`。
-  桌面端 `src-tauri/icons/icon.png` 与移动端源图**逐字节相同**
-  （同一 sha256），故改一端即两端同变。
+  桌面端 `src-tauri/icons/icon.png` 与移动端 `public/icon.png` 皆为
+  母本之**逐字节副本**（同一 sha256），故改母本即两端同变。
 - **分类层级**：固定分类与专辑同为一级。两端皆自共享层
   `config/collections.ts` 引入，故一级目录恒同。
 - **语料管线**：`sutra-desktop/scripts/build-corpus.py` 是唯一入口，
