@@ -322,8 +322,16 @@ if (!NO_CI) {
   const LIMIT_MS = 90 * 60_000;
   for (;;) {
     await new Promise((r) => setTimeout(r, 30_000));
-    const r = JSON.parse(await shOutRetry(() => shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}`])));
-    const jobs = JSON.parse(await shOutRetry(() => shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}/jobs?per_page=20`]))).jobs ?? [];
+    let r, jobs;
+    try {
+      r = JSON.parse(await shOutRetry(() => shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}`]), 3));
+      jobs = JSON.parse(await shOutRetry(() => shOut('gh', ['api', `repos/${ghRepo}/actions/runs/${run.id}/jobs?per_page=20`]), 3)).jobs ?? [];
+    } catch (e) {
+      // 网络抖动不中止发布 —— 构建在 GitHub 侧继续，稍后再查即可
+      console.log(`  ⚠ 状态查询暂不可达，30s 后重试：${String(e.message || e).slice(0, 120)}`);
+      if (Date.now() - t0 > LIMIT_MS) fail(`等待云端构建逾 90 分钟：${runUrl}`);
+      continue;
+    }
     const brief = jobs.map((j) => `${j.name.replace('Build ', '').replace(' installers', '')}:${j.status === 'in_progress' ? '…' : j.conclusion ?? j.status}`).join('  ');
     console.log(`  [${Math.round((Date.now() - t0) / 60_000)} min] ${brief}`);
     if (r.status === 'completed') {
