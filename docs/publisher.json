@@ -1,5 +1,5 @@
 {
-  "_说明": "发布方主体档案 —— 各应用商店之开发者申报所需之身份与联系信息之单一真源。由 `main.py publish` 之「发布方档案」校验与 `UPLOAD.md` 之「发布方信息」段读取；改此档即两端与各渠道之申报信息同变。",
+  "_说明": "发布方主体档案 —— 各应用商店之开发者申报所需之身份与联系信息之单一真源。由 `scripts/publish.py` 之「发布方档案」校验与 `UPLOAD.md` 之「发布方信息」段读取；改此档即两端与各渠道之申报信息同变。",
   "_格式": "字段说明：`legalName` 法定名称（与身份证件一致）；`legalAddress` 法定地址；`entityType` 主体类型（individual=个人／nonEnterprise=非企业；organization=企业，须另填 `duns`）；`phone` 联系电话（商店要求国际格式时须带国家码）；`email` 电子邮箱；`displayName` 开发者名称（商店所显，可与法定名称不同）。空串或 null 者视为「尚未具备」，管线校验即警示或阻断。",
   "_核验依据": "Google Play：《创建 Play 管理中心开发者账号所需的必要信息》《选择开发者账号类型》《验证您的开发者身份信息》《支持开发者和商家注册的地区》（中国大陆为「支持 Play 开发者注册」）；Apple：《App information》《App Store Connect 帮助 —— 描述 App》",
 

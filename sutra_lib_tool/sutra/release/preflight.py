@@ -412,8 +412,6 @@ LICENSE_KEYWORDS = (
     "MIT License",
     "阅藏编委会",
     "CC BY-NC-SA 4.0",
-    "印順法師佛學著作集",
-    "太虛大師全書",
     "非营利",
     "Markdown",       # 须声明「阅藏经之 Markdown 格式」之许可
     "Apache",         # 双许可之另一半

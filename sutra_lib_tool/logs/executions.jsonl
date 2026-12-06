@@ -423,3 +423,10 @@
 {"timestamp": "2026-12-06T17:00:39+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight"], "exit_code": 1, "result": "失败", "elapsed_seconds": 15.349, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-12-06T17:35:29+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight"], "exit_code": 1, "result": "失败", "elapsed_seconds": 19.905, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-12-06T17:48:42+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight"], "exit_code": 0, "result": "成功", "elapsed_seconds": 25.1, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T17:51:08+0800", "command": "md", "argv": ["verify"], "exit_code": 0, "result": "成功", "elapsed_seconds": 21.663, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T17:51:28+0800", "command": "md", "argv": ["verify"], "exit_code": 0, "result": "成功", "elapsed_seconds": 22.331, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T17:51:36+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight", "--dry-run"], "exit_code": 0, "result": "成功", "elapsed_seconds": 21.627, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T17:52:14+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight", "--dry-run"], "exit_code": 0, "result": "成功", "elapsed_seconds": 20.372, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T19:11:19+0800", "command": "md", "argv": ["--help"], "exit_code": 0, "result": "成功", "elapsed_seconds": 0.0, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T19:11:24+0800", "command": "release", "argv": ["--help"], "exit_code": 0, "result": "成功", "elapsed_seconds": 0.0, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T19:17:21+0800", "command": "release", "argv": ["--help"], "exit_code": 0, "result": "成功", "elapsed_seconds": 0.0, "detail": "", "host": "jk.local", "python": "3.12.7"}
