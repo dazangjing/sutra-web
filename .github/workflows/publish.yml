@@ -1,0 +1,99 @@
+name: 发布管线自动化（publish pipeline）
+
+# ══════════════════════════════════════════════════════════════════
+# 一键发布管线之 CI 自动化 —— 校验 → 发行包 → 上架文案（→ 分发）。
+#
+# 与本地脚本同一实现（`sutra_lib_tool/scripts/publish.py`，
+# 管线在 `sutra_lib_tool/sutra/release/`），CI 只是另一运行处。
+#
+# 流程：
+#   1. 取对应版本之 GitHub Release 资产（安装包），铺入 `dist/` 规范目录；
+#   2. 跑发布管线 `--no-build`（产物已备，不重建）：
+#      默认止于 bundle+listing（校验＋发行包＋上架文案，不实发）；
+#      `run_publish` 为真则续跑 publish 阶段（自动渠道实发）。
+#
+# 前置：该版本之 GitHub Release 已由 `release.mjs`（本地）或
+#   `release-app.yml`／`release-mobile.yml`（云端）建好并上传安装包。
+#
+# 产出：`dist/publish/` 之 manifest／UPLOAD／listing 与总报告，
+#   以 Actions artifact 上传（report.md／report.json 与逐平台材料）。
+# ══════════════════════════════════════════════════════════════════
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 1.0.1，不带 v）'
+        required: true
+        type: string
+      tier:
+        description: '平台分级：required＝当前可发表／optional＝不满足条件者备料／all＝两者俱备'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - required
+          - optional
+          - all
+      run_publish:
+        description: '是否续跑分发阶段（自动渠道实发：GitHub Releases／发布站）'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 取 Release 资产铺入 dist/
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "✗ Release $tag 不存在 —— 先以 release.mjs（本地）或"
+            echo "  release-app.yml／release-mobile.yml（云端）建好并上传安装包。"
+            exit 1
+          fi
+          mkdir -p /tmp/assets
+          gh release download "$tag" --pattern 'sutra-*' --dir /tmp/assets
+          # 按档名第二段铺入 dist 规范目录（sutra-<平台>-…）
+          for f in /tmp/assets/sutra-*; do
+            base="$(basename "$f")"
+            plat="$(echo "$base" | cut -d- -f2)"
+            mkdir -p "dist/sutra-${plat}"
+            mv "$f" "dist/sutra-${plat}/"
+            echo "  ✓ $base → dist/sutra-${plat}/"
+          done
+
+      - name: 跑发布管线（校验 → 发行包 → 上架文案${{ inputs.run_publish && '→ 分发' }}）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          TIER: ${{ inputs.tier }}
+          STAGE: ${{ inputs.run_publish && 'publish' || 'bundle' }}
+        run: |
+          set -euo pipefail
+          python3 sutra_lib_tool/scripts/publish.py "$VERSION" \
+            --no-build --tier "$TIER" --stage "$STAGE"
+
+      - name: 上传发布报告与材料
+        uses: actions/upload-artifact@v4
+        with:
+          name: publish-report-v${{ inputs.version }}
+          path: dist/publish/
+          if-no-files-found: warn

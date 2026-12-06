@@ -88,9 +88,11 @@ const sha256File = async (file) => {
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 NODE
 
-# 解包 —— 于 POSIX 目录内为之（盘符路径之 glob 不可靠）
+# 解包 —— 于 POSIX 目录内为之（盘符路径之 glob 不可靠）。
+# ⚠ 须用 `-d`（解出至指定目录）—— Info-ZIP 之 unzip **无 `-C` 选项**
+#   （Windows CI 实测：`-C` 被当文件名模式，报「filename not matched」而 exit 11）。
 cd "$archive_dir_posix"
-unzip -oq "$asset" -C "$workspace_posix"
+unzip -oq "$asset" -d "$workspace_posix"
 
 # ③ 解包后校 manifest：移动端语料包为硬校验（快照必含）；
 #    桌面端语料包为软校验 —— 本快照仅含移动端（F-Droid 只构建
