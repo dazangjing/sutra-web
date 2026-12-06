@@ -37,9 +37,9 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { platform } from 'node:os';
 
@@ -357,11 +357,20 @@ const releaseExists = () => {
   if (!/not found|404/i.test(out)) throw new Error(`查询 release 失败（疑似网络抖动）：${out.trim()}`);
   return false;
 };
+// GitHub 拒收 `.app` 扩展名之资产（422「file extension that is not allowed」；
+// v1.0.1 实测）。`.app` 本身即 zip 容器（PK 魔数），故上传时改名 `.app.zip`
+// 即可（v1.0.0 之资产亦为此名），勿重压缩。
+const uploadAssets = localAssets.map((p) => {
+  if (!p.endsWith('.app')) return p;
+  const zip = join(tmpdir(), `${basename(p)}.zip`);
+  if (!existsSync(zip)) copyFileSync(p, zip);
+  return zip;
+});
 if (await shOutRetry(releaseExists, 8)) {
-  await shRetry(() => sh('gh', ['release', 'upload', tag, '--repo', ghRepo, '--clobber', ...localAssets]));
+  await shRetry(() => sh('gh', ['release', 'upload', tag, '--repo', ghRepo, '--clobber', ...uploadAssets]));
 } else {
   await shRetry(() => sh('gh', ['release', 'create', tag, '--repo', ghRepo, '--draft',
-    '--title', name, '--notes-file', notesFile, ...localAssets]));
+    '--title', name, '--notes-file', notesFile, ...uploadAssets]));
   console.log('  release 原不存在 —— 已创建草稿并上传');
 }
 
