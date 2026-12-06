@@ -185,7 +185,7 @@ GATE_IP_PROOF = Gate(
     evidence="Apple 指南 5.2.2：使用第三方服务之内容须按其服务条款获授权，且应请求时提供授权证明；"
     "https://developer.apple.com/app-store/review/guidelines/",
     how="备妥 CBETA 版权声明（https://www.cbeta.org/copyright）与 CC BY-NC-SA 4.0 链接；"
-    "类别 B 四部之授权另附说明；见发布站「许可与授权」页",
+    "全库皆适用 CC BY-NC-SA 4.0；见发布站「许可与授权」页",
     owner="开发者",
     external=False,
 )
@@ -297,14 +297,15 @@ PLATFORMS: tuple[Platform, ...] = (
             ),
             Gate(
                 key="fdroid-corpus-license",
-                title="类别 B 四部（102 篇）之各权利人授权说明",
+                title="语料之授权举证（CC BY-NC-SA 4.0）",
                 required=True,
                 scope="global",
                 evidence="CBETA 版權宣告：https://www.cbeta.org/copyright；"
                 "本项目之声明：https://yuezangjing.com/copyright.html",
-                how="类别 A 为 CC BY-NC-SA 4.0（可再分发，故 F-Droid 收录无碍）；"
-                "类别 B（印顺 42／吕澂 7／太虚 21／演培 32）不适用 CC 条款，"
-                "审核员必问 —— 须附各权利人之授权说明",
+                how="全库皆适用 CC BY-NC-SA 4.0（可再分发，故 F-Droid 收录无碍）；"
+                "审核员若问及 CBETA 版權宣告中「不适用 CC 条款」之文献 —— "
+                "答曰：阅藏不收录之，语料目录之 LICENSE 档与发布站"
+                "「许可与授权」页俱已载明全库统一授权",
                 owner="开发者",
                 external=False,
             ),

@@ -314,9 +314,8 @@ CLAIM_PATTERNS = (
 def check_license_statements(root: str) -> Check:
     """版权声明须与实际授权相符（Apple 5.2／Play 知识产权审核之举证）。
 
-    CBETA 之核心授权为 **CC BY-NC-SA 4.0**（类别 A），类别 B 四部则
-    **不适用** CC 条款 —— 故「佛经：MIT／ApacheV2」之说既不属实，
-    亦不能作为授权证明。
+    CBETA 之核心授权为 **CC BY-NC-SA 4.0**（全库适用，无一例外）——
+    故「佛经：MIT／ApacheV2」之说既不属实，亦不能作为授权证明。
     """
     bad = []
     targets = (
@@ -343,7 +342,7 @@ def check_license_statements(root: str) -> Check:
     if bad:
         return Check("license-statement", "版权声明准确", BLOCK, FAIL,
                      "以下处仍宣称语料为 MIT／ApacheV2，与 CBETA 实际授权"
-                     "（类别 A 为 CC BY-NC-SA 4.0，类别 B 依各权利人授权）不符："
+                     "（全库皆适用 CC BY-NC-SA 4.0）不符："
                      + "、".join(bad),
                      "https://www.cbeta.org/copyright")
     return Check("license-statement", "版权声明准确", BLOCK, PASS,

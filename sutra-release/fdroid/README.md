@@ -22,7 +22,7 @@
 | 无 GMS／Firebase | ✅ | **已移除** `com.google.gms:google-services`（收录政策明文排斥） |
 | 构建工具为 FOSS | ✅ | Node.js／pnpm／Gradle 皆开源 |
 | APK 体积 | ✅ | 官方仓库现存最大 **1494.8 MB**（实测 `repo/index.xml`），阅藏 771 MB 在先例之内 |
-| 语料版权 | ⚠ | 类别 A 为 CC BY-NC-SA 4.0（可再分发）；**类别 B 四部共 102 篇须另附授权说明** |
+| 语料版权 | ✅ | **全库适用 CC BY-NC-SA 4.0**（可再分发），无一例外 |
 | 语料来源 | ⚠ | **须在构建时下载已校验之语料快照**（语料不入源码仓库） |
 
 **关键先例**：F-Droid 官方仓库之 **LibreBible** 乃「GPL 应用 ＋ 外取之圣经数据库」之同构设计
@@ -160,7 +160,7 @@ git push origin HEAD
 
 | 事项 | 答复 |
 | --- | --- |
-| 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0**；类别 B 四部（印顺 42／吕澂 7／太虚 21／演培 32，共 102 篇）不适用 CC 条款，已于 v1.0.1 整体移除（不收录、不分发）—— 见 <https://yuezangjing.com/copyright.html> |
+| 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0，无一例外** —— 见 <https://yuezangjing.com/copyright.html> |
 | APK 如此之大（771 MB）？ | 内置全量大藏经（4,747 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
 | 语料如何取得？ | 构建时自公开 Release 取已校验之快照（整包 SHA-256 固定于 metadata，故可复现） |
 | 有无追踪？ | 无任何第三方 SDK；唯二对外请求为「检查更新」之 GitHub API 只读调用，与「提交建议」之浏览器跳转（用户自行提交） |

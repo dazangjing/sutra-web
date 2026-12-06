@@ -205,7 +205,7 @@ export const vi: Record<string, string> = {
   'dialog.about.contact': 'Liên hệ',
   'dialog.about.license': 'Giấy phép',
   'dialog.about.licenseValue':
-    'Mã nguồn theo MIT; thư viện kinh điển theo bản sắp xếp của CBETA (hạng A dùng CC BY-NC-SA 4.0, hạng B theo giấy phép của từng chủ sở hữu quyền)',
+    'Mã nguồn theo MIT; thư viện kinh điển theo bản sắp xếp của CBETA (toàn bộ CC BY-NC-SA 4.0)',
   'dialog.about.offlineNote':
     'Ứng dụng dùng được hoàn toàn ngoại tuyến; «Kiểm tra cập nhật» và gửi góp ý thì cần có mạng.',
   'dialog.about.offlineNoteShort':
