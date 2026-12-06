@@ -137,7 +137,7 @@ def write_report(out_dir: str, version: str, results: list[ChannelResult],
     lines += ["", "## 五、下一步", "",
               "1. 依各 `UPLOAD.md` 逐店上传（人工渠道）；",
               "2. 上架后回填商店链接与新取得之资质编号于 `docs/publish-gates.json`；",
-              "3. 版本更新时复跑本管线（`main.py publish <版本>`），"
+              "3. 版本更新时复跑本管线（`scripts/publish.py <版本>`），"
               "清单与校验随语料指纹而变。",
               ""]
     with open(md, "w", encoding="utf-8") as fh:

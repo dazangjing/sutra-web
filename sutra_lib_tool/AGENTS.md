@@ -90,16 +90,17 @@ python3 main.py md drop --canon Y,LC,TX,YP --dry-run  # 仅预览
 ## 发布管线（`sutra/release/`）
 
 一键发布之编排 —— 校验 → 构建 → 发行包 → 上架文案 → 分发。
+**独立脚本** `scripts/publish.py`（不经 `main.py`）。
 
 ```bash
-python3 main.py publish <版本> [--stage all|preflight|bundle|listing|publish]
+python3 sutra_lib_tool/scripts/publish.py <版本> [--stage all|preflight|bundle|listing|publish]
                                   [--platforms all|<逗号分隔>] [--scope cn|global]
                                   [--aab] [--copy] [--dry-run] [--no-build]
                                   [--no-github] [--no-site]
 ```
 
-（等价入口：`python3 main.py release pipeline <版本>`；
-`main.py release <版本>` 仍为原 `scripts/release.mjs` 之 GitHub 发布编排。）
+（`main.py release <版本>` 仍为原 `scripts/release.mjs` 之 GitHub 发布编排，
+与管线各自独立。）
 
 | 模组 | 职责 |
 | --- | --- |

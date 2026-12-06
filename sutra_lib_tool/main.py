@@ -75,10 +75,6 @@ def _cmd_simplify(argv):
 
 def _cmd_release(argv):
     """发布 GitHub Release：本地出 dmg／鸿蒙 hap，云端出 Windows（详见 release.mjs）。"""
-    # `release pipeline <版本>` —— 一键发布管线（校验→构建→发行包→文案→分发）
-    if argv and argv[0] == "pipeline":
-        from sutra.release.cli import main as pipeline_main
-        return pipeline_main(argv[1:])
     if not argv or argv[0] in ("-h", "--help"):
         print(
             "用法：python3 main.py release <版本号> [选项]\n"
@@ -91,8 +87,8 @@ def _cmd_release(argv):
             "  --no-push        跳过 commit/push\n"
             "  --skip-pages     跳过发布站（GitHub Pages）重新部署\n"
             "  --force-tag      远端 tag 指向无关提交时强制移动\n"
-            "另：`python3 main.py release pipeline <版本号>` 为一键发布管线"
-            "（校验→构建→发行包→上架文案→分发），等价于 `main.py publish`。\n"
+            "另：一键发布管线（校验→构建→发行包→上架文案→分发）之独立脚本为\n"
+            "`python3 sutra_lib_tool/scripts/publish.py <版本号>`（不经 main.py）。\n"
             "流程：版本同步 → 本地构建（dmg＋鸿蒙 hap）→ 推送 tag → "
             "云端构建 Windows（release-app.yml）→ 上传本地产物 → "
             "定稿正式发布 → 重新部署发布站。"
@@ -106,12 +102,6 @@ def _cmd_release(argv):
         env["PATH"] = "/opt/homebrew/bin:" + env.get("PATH", "")
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts", "release.mjs")
     return subprocess.run(["node", script] + argv, env=env).returncode
-
-
-def _cmd_publish(argv):
-    """一键发布管线：校验 → 构建 → 发行包 → 上架文案 → 分发。"""
-    from sutra.release.cli import main as pipeline_main
-    return pipeline_main(argv)
 
 
 def _cmd_logs(argv):
@@ -237,7 +227,6 @@ COMMANDS = {
     "stats": ("打印语料统计摘要", _cmd_stats),
     "simplify": ("繁体中文 → 简体中文（唯一对应才转换）", _cmd_simplify),
     "release": ("发布 GitHub Release（本地 dmg/鸿蒙，云端 Windows）", _cmd_release),
-    "publish": ("一键发布管线（校验→构建→发行包→上架文案→分发）", _cmd_publish),
     "logs": ("查阅执行记录", _cmd_logs),
     "md": ("CBETA 分卷文本 → Markdown 阅读版（子命令组）", _cmd_md),
     "lib": ("统一 JSON 资料库之建置与整理（子命令组）", _cmd_lib),

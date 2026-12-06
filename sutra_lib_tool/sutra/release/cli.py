@@ -1,8 +1,8 @@
-"""阅藏 · 一键发布管线（release 模块之命令行入口）。
+"""阅藏 · 一键发布管线（release 模块之命令行实现）。
 
-用法：
-    python3 sutra_lib_tool/main.py publish <版本> [选项]
-    python3 sutra_lib_tool/main.py release pipeline <版本> [选项]   # 等价入口
+独立入口为 `scripts/publish.py`（不经 main.py）：
+
+    python3 sutra_lib_tool/scripts/publish.py <版本> [选项]
 
 管线五阶段（`--stage` 可截断）：
 
@@ -50,15 +50,15 @@ def _banner(text: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(
-        prog="main.py publish",
+        prog="publish.py",
         description="阅藏 · 一键发布管线（校验 → 构建 → 发行包 → 上架文案 → 分发）",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "例：\n"
-            "  main.py publish 1.0.0                      # 全平台全流程\n"
-            "  main.py publish 1.0.0 --stage preflight    # 只跑校验（不发布）\n"
-            "  main.py publish 1.0.0 --platforms github,app-store --dry-run\n"
-            "  main.py publish 1.0.0 --aab --no-github    # 出 AAB，不发 GitHub\n"
+            "  scripts/publish.py 1.0.0                      # 全平台全流程\n"
+            "  scripts/publish.py 1.0.0 --stage preflight    # 只跑校验（不发布）\n"
+            "  scripts/publish.py 1.0.0 --platforms github,app-store --dry-run\n"
+            "  scripts/publish.py 1.0.0 --aab --no-github    # 出 AAB，不发 GitHub\n"
         ),
     )
     ap.add_argument("version", help="目标版本（如 1.0.0，不带 v）")

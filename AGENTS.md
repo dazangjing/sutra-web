@@ -324,7 +324,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   `scripts` 清单）—— 移动端脚本 import 桌面端模块，故桌面端脚本亦为其输入。
 - 改完须跑一次 build，并确认站内链接无失效、正文相对资源无失效。
 - **一键发布管线**（`sutra_lib_tool/sutra/release/`）——
-  `python3 sutra_lib_tool/main.py publish <版本>`（等价 `main.py release pipeline <版本>`），
+  独立脚本 `python3 sutra_lib_tool/scripts/publish.py <版本>`（不经 main.py），
   五阶段：**校验 → 构建 → 发行包 → 上架文案 → 分发**。
   - **校验**（阻断项不过即不予发布）：版本一致、产物齐备、安卓验签、
     鸿蒙 CodeSignBlock、**语料授权范围**、**版权声明与实际授权相符**、
@@ -383,7 +383,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     法定地址、联系电话、电子邮箱、开发者名称）：各商店之开发者申报
     之**单一真源**，由 `listing.*.json` 之 `developer` 段与
     `UPLOAD.md` 之「发布方信息」段读取；校验入管线
-    （`main.py publish` 之「发布方档案」，缺项即阻断）。
+    （`scripts/publish.py` 之「发布方档案」，缺项即阻断）。
     ⚠ **本项目之发布主体为个人（非企业）** —— 故
     《互联网宗教信息服务管理办法》第六条之许可（须法人／非法人组织）
     **个人不得申请** → App Store 中国区／华为／国内安卓商店
@@ -423,7 +423,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   共 102 篇）不适用 CC 条款、权利各归其著作权人，**已于 v1.0.1 整体移除**
   （不收录、不分发；`main.py md drop --canon Y,LC,TX,YP`）—— 故现存语料
   **全库皆适用 CC BY-NC-SA 4.0，无例外**。校验已入管线且为**阻断项**
-  （`main.py publish --stage preflight` 之「语料授权范围」：发现类别 B
+  （`scripts/publish.py --stage preflight` 之「语料授权范围」：发现类别 B
   残留即 BLOCK）。删除工具与流程见 `sutra_lib_tool/AGENTS.md`。
 - Rust 测试：`cd sutra-desktop/src-tauri && cargo test --release`
   （语料未构建时自动跳过）。

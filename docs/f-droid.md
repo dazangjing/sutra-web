@@ -259,7 +259,7 @@ git push origin HEAD
 
 ## 六、管线校验
 
-`main.py publish` 之校验阶段含「**F-Droid 收录材料**」一项，检查：
+`scripts/publish.py` 之校验阶段含「**F-Droid 收录材料**」一项，检查：
 
 - 元数据档、构建脚本、上游 metadata（含图标与手机截图）俱在；
 - 英文 `short_description` **≤ 80 字符且无尾点**（Fastlane 之规范）；

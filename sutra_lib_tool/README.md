@@ -15,9 +15,10 @@
 5. [资料库建置工作流（`lib`）](#5-资料库建置工作流lib)
 6. [阅读版工作流（`md`）](#6-阅读版工作流md)
 7. [核验与稽核](#7-核验与稽核)
-8. [已知限制](#8-已知限制)
-9. [授权与出处](#9-授权与出处)
-10. [延伸文件](#10-延伸文件)
+8. [发布与分发（`release` / `publish`）](#8-发布与分发release--publish)
+9. [已知限制](#9-已知限制)
+10. [授权与出处](#10-授权与出处)
+11. [延伸文件](#11-延伸文件)
 
 ---
 
@@ -47,7 +48,7 @@ python3 -m json.tool --indent 2 \
   "/Users/jk/workspace/codebase/sutra_json/T-大正新脩大藏經/T01n0001.json" | head -40
 ```
 
-### 1.3 工具链做五件事
+### 1.3 工具链做六件事
 
 | 阶段 | 产出 | 工具 |
 | --- | --- | --- |
@@ -56,6 +57,7 @@ python3 -m json.tool --indent 2 \
 | **阅读** | 结构化 Markdown 阅读版（`sutra_md_zh/sutra_md/`） | `md` 子命令组 |
 | **研究** | 禅宗传承谱系（`sutra_subject/recipe/`） | `lineage` 子命令组 |
 | **核验** | Schema 验证、零遗失稽核、正文一致性 | `validate` / `audit` / `qa` / `check` / `verify` |
+| **发布** | GitHub Release 与商店分发 | `release` / `publish` |
 
 ---
 
@@ -76,6 +78,10 @@ python3 -m json.tool --indent 2 \
 | `verify` | 转换结果核验：文件数量／字数比对／空正文 | 约 15 秒 |
 | `stats` | 打印语料统计摘要 | 瞬间 |
 | `simplify` | 繁体中文 → 简体中文（唯一对应才转换） | 视资料量 |
+| `release` | 发布 GitHub Release（本地 dmg／鸿蒙，云端 Windows） | 视构建 |
+
+> 一键发布管线（校验→构建→发行包→上架文案→分发）为**独立脚本**
+> `scripts/publish.py`，不经 `main.py`（见 §8.2）。
 | `logs` | 查阅执行记录 | 瞬间 |
 
 ```bash
@@ -85,6 +91,8 @@ python3 main.py audit --all                    # 稽核全部
 python3 main.py verify                         # 数量／字数对账
 python3 main.py simplify --dst /path/to/out    # 繁→简，输出到新目录
 python3 main.py logs -n 20                     # 最近 20 笔执行记录
+python3 main.py release 1.0.1                  # 发布 GitHub Release（见 §8）
+python3 scripts/publish.py 1.0.1 --stage preflight  # 只跑发布前校验（见 §8）
 ```
 
 ### 2.2 `lib` 子命令组：资料库建置与整理
@@ -134,6 +142,8 @@ python3 main.py logs -n 20                     # 最近 20 笔执行记录
 | `from-txt` | txt → md 简版转换（换扩展名 + 加抬头） |
 | `subjects` | 专题生成、检索与校验（`build`／`index`／`check`／`search`） |
 | `appendix` | 《禅宗全书》目录附录条目与库中档案对映、链接化 |
+| `verify` | 阅读版交付前校验（资源链接／正文非空／繁简配对／繁简结构） |
+| `drop` | 删除指定藏经之全部档案并同步索引（幂等） |
 
 ### 2.4 `lineage` 子命令组：禅宗传承谱系
 
@@ -233,7 +243,7 @@ sutra_lib_tool/            ← 本项目（工具，程式码）
 │   ├── md/                        # 阅读版生成（子命令组 md）
 │   ├── lineage/                   # 禅宗传承谱系（子命令组 lineage）
 │   │   └── data/                  #   谱系之中间产物（皆可由藏经原文重建）
-│   └── docs/                      # 延伸文件（见 §10）
+│   └── docs/                      # 延伸文件（见 §11）
 └── logs/                  # 执行日志
 
 sutra_json/                ← 繁体底本（`convert` 之产出，纯资料不含程式码）
@@ -400,6 +410,12 @@ python3 main.py md appendix --list-missing
 
 # ⑦ 藏经来源脉络
 python3 main.py md archify
+
+# ⑧ 交付前校验（资源链接／正文非空／繁简配对／繁体图片比值）
+python3 main.py md verify
+
+# ⑨ 删除指定藏经之全部档案（简繁两版同步清理，幂等）
+python3 main.py md drop --canon Y,LC,TX,YP --dry-run   # 先预览
 ```
 
 繁简转换于 `md` 组内以 `md t2s` 提供（歧义字保留繁体，组合表示式不译）；
@@ -511,7 +527,114 @@ python3 main.py logs --json      # 最近 20 笔（JSON）
 
 ---
 
-## 8. 已知限制
+## 8. 发布与分发（`release` / `publish`）
+
+两条发布路径，用途不同：
+
+| 命令 | 职责 |
+| --- | --- |
+| `release` | **GitHub Release 编排**（`scripts/release.mjs`，经 `main.py release`）—— 版本同步、本地构建、推 tag、云端出 Windows、上传、定稿、重部署发布站 |
+| `scripts/publish.py` | **一键发布管线**（`sutra/release/`，独立脚本）—— 校验 → 构建 → 发行包 → 上架文案 → 分发，覆盖各应用商店 |
+
+### 8.1 `release` —— GitHub Release 一键发布
+
+```bash
+node sutra_lib_tool/scripts/release.mjs <版本号> [选项]
+python3 main.py release <版本号> [选项]          # 同一入口
+```
+
+版本号为 `x.y.z`（可带 `v` 前缀）。与 `sutra-desktop/src-tauri/tauri.conf.json`
+之 `version` 不一致时，自动同步两端全部版本字段（桌面／安卓／鸿蒙／iOS）并提交。
+
+| 选项 | 用途 |
+| --- | --- |
+| `--tag <tag>` | 指定发布 tag（默认依版本推导：`0.2.0` → `v0.2`，`0.2.1` → `v0.2.1`） |
+| `--no-build` | 跳过本地构建（复用 `dist/` 现有安装包） |
+| `--no-ci` | 跳过 GitHub 远端 Windows 构建（仅发布本地产物） |
+| `--no-push` | 跳过 commit／push（假定仓库已就绪） |
+| `--skip-pages` | 跳过发布站（GitHub Pages）之重新部署 |
+| `--force-tag` | 远端 tag 指向无关提交时，强制移动至当前 HEAD |
+
+七步流程（版本号之外无其他输入）：
+
+1. **版本同步** —— 不一致则改 `tauri.conf.json`／`sutra-app` `package.json`／
+   安卓 `build.gradle`／鸿蒙 `app.json5`／iOS `pbxproj`，并提交推送；
+2. **本地构建** —— `build-dist.mjs` 之 `macos`（dmg）与 `ohos`（**app**）目标；
+3. **推送 tag** —— `v0.2` 式 tag（已存在且为本 HEAD 之祖先者自动前移）；
+4. **云端构建** —— 复用进行中者，或 dispatch `release-app.yml`
+   （`build_macos=false`）专出 Windows（nsis），轮询至完成；
+5. **上传** 本地 dmg／app 至该 release；
+6. **定稿** —— 名称「阅藏 <tag>」、说明取自 `CHANGELOG.md` 相应版本之小节
+   （无则用默认文案），转正式发布（draft=false）；
+7. **重新部署发布站**（`pages.yml`）。
+
+**前置**：`gh` 已登录且具 `repo` 与 `workflow` scope（`gh auth status` 可查）；
+macOS 本机构建须用 Homebrew 之 node（DSH 运行时之 node 无 Team ID，
+rolldown 之原生绑定不能载入）—— 脚本于 darwin 自动把 `/opt/homebrew/bin`
+置于 PATH 之首。
+
+### 8.2 `publish` —— 一键发布管线
+
+```bash
+python3 sutra_lib_tool/scripts/publish.py <版本> [--stage all|preflight|build|bundle|listing|publish]
+                              [--platforms all|<逗号分隔>] [--tier required|optional|all]
+                              [--scope all|cn|global] [--out dist/publish]
+                              [--aab] [--copy] [--dry-run]
+                              [--no-build] [--no-github] [--no-site]
+```
+
+（独立脚本，不经 `main.py`；管线实现在 `sutra/release/cli.py`。）
+
+五阶段：**校验 → 构建 → 发行包 → 上架文案 → 分发**。
+
+- **校验**（阻断项不过即不予发布）：版本一致、产物齐备、安卓验签、
+  鸿蒙 CodeSignBlock、语料授权范围（全库须适用 CC BY-NC-SA 4.0）、
+  版权声明与实际授权相符、许可档齐备合规、上架说明页与免责声明俱在、
+  管线内材料与发布方档案齐备；
+- **发行包**：逐平台出 `manifest.json`（含 SHA-256）与 `UPLOAD.md`；
+  安卓可出 AAB（`--aab`，Google Play 只收 AAB）；
+- **上架文案**：中英双语，数据居 `sutra/release/data/listing.<locale>.json`；
+- **分发**：自动渠道（GitHub Releases、发布站）实发；人工渠道只备材料。
+
+**分级**：`--tier required`（默认，现阶段即可上架）／`optional`
+（现阶段发不了：App Store 中国区／华为／国内安卓商店 —— 资质所限；
+Mac App Store／Microsoft Store —— 工程所限）／`all`。
+**显式点名之平台不受此过滤**。平台登记表与闸门之单一真源为
+`sutra/release/platforms.py`；已知平台：`github`、`site`、`f-droid`、
+`apk-archive`、`google-play`、`app-store`、`app-store-cn`、`huawei`、
+`cn-android-stores`、`mac-app-store`、`microsoft`。
+
+**产物默认不复制**（APK 逾 800 MB、鸿蒙 `.app` 近 2 GB，清单只记源路径），
+`--copy` 方实际归集。产出目录 `dist/publish/<平台>/`：
+`manifest.json`、`UPLOAD.md`、`listing.{zh-CN,en}.md`、`assets/`。
+
+```bash
+python3 scripts/publish.py 1.0.1                        # 全平台全流程
+python3 scripts/publish.py 1.0.1 --stage preflight      # 只跑校验（不发布）
+python3 scripts/publish.py 1.0.1 --platforms github,app-store --dry-run
+python3 scripts/publish.py 1.0.1 --aab --no-github      # 出 AAB，不发 GitHub
+```
+
+### 8.3 `scripts/` 配套脚本
+
+| 脚本 | 用途 |
+| --- | --- |
+| `build-dist.mjs` | 全仓打包工具（`desktop`／`app`／`corpus`／`macos`／`windows`／`android`／`ios`／`ohos`／`all`／`clean`；`dist/` 规范与安装包命名见根 `AGENTS.md`） |
+| `release.mjs` | GitHub Release 一键发布（§8.1） |
+| `publish.py` | 一键发布管线之独立入口（§8.2；实现在 `sutra/release/`） |
+| `release-desktop.sh` | 桌面端单平台发布（按 release-tag 上传产物） |
+| `build-tw-corpus.sh` | 繁体语料库九步生成（著录→分类→索引→归位→抽文本→合卷→建 index→回流→转 Markdown） |
+| `build-tw-index.py` | 自繁体文本目录生成 `md build` 所需之 `index.json` |
+| `merge-tw-parts.py` | 合并繁体分卷文本为合并档（`item_id` 命名） |
+| `reflow-tw-parts.py` | 回流繁体合并档之硬换行（段落化重写，与简体版排版一致） |
+| `build-albums.py` | 自专题档（`sutra_subject/recipe/`）生成共享层之专辑设定 |
+| `ocr-gaiji.py` | OCR 解析 CBETA 生僻字字形图，建立「字形图 → 字」对照表 |
+| `check-shell-var.py` | 查 shell 脚本中「变量名并入全角字符」之隐患（发布管线校验项之一） |
+| `pnpm.sh` | 本机 pnpm 之便捷入口（DSH 运行时内置 pnpm 不在 PATH 时） |
+
+---
+
+## 9. 已知限制
 
 1. **374 部经典没有卷次索引**（全库 4,616 部有卷次索引）。这 374 部的 XML 中
    没有任何 `<cb:juan fun="open">` 标记（346 部完全没有 `<cb:juan>` 元素；其余 28 部
@@ -528,9 +651,9 @@ python3 main.py logs --json      # 最近 20 笔（JSON）
 
 ---
 
-## 9. 授权与出处
+## 10. 授权与出处
 
-### 9.1 版权
+### 10.1 版权
 
 本资料集的**内容**（经文、注释、异文异读等）源自 CBETA（财团法人佛教电子佛典基金会）
 之 TEI P5 著作，版权说明请参考 CBETA 官方声明：
@@ -551,13 +674,13 @@ python3 main.py logs --json      # 最近 20 笔（JSON）
 - 授权范围涵盖本资料集所转换的原始 TEI 内容；转换产生的 JSON 结构本身
   （`sutra/schema/`）为本专案的技术产物。
 
-### 9.2 出处
+### 10.2 出处
 
 - 语料：CBETA XML TEI P5，https://github.com/cbeta-org/xml-p5
 - 规范：`xml-p5/schema/cbeta-p5.rng`（CBETA TEI P5 RelaxNG）
 - 藏经对照表：`xml-p5/canons.json`
 
-### 9.3 专案产物
+### 10.3 专案产物
 
 | 档案 | 说明 |
 | --- | --- |
@@ -575,12 +698,12 @@ python3 main.py logs --json      # 最近 20 笔（JSON）
 | `sutra/common.py` | 共用的路径、常数与输出格式 |
 | `sutra/logbook.py` | 执行日志记录器 |
 | `sutra/lib/`、`sutra/md/` | 资料库建置与阅读版生成两组工具 |
-| `sutra/docs/` | 延伸文件（见 §10） |
+| `sutra/docs/` | 延伸文件（见 §11） |
 | `_analysis/` | 转换期的一次性分析脚本（非发布工具） |
 
 ---
 
-## 10. 延伸文件
+## 11. 延伸文件
 
 | 文件 | 内容 |
 | --- | --- |
