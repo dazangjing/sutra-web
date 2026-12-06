@@ -422,3 +422,4 @@
 {"timestamp": "2026-12-06T16:58:13+0800", "command": "md", "argv": ["verify"], "exit_code": 0, "result": "成功", "elapsed_seconds": 24.395, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-12-06T17:00:39+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight"], "exit_code": 1, "result": "失败", "elapsed_seconds": 15.349, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-12-06T17:35:29+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight"], "exit_code": 1, "result": "失败", "elapsed_seconds": 19.905, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-06T17:48:42+0800", "command": "publish", "argv": ["1.0.1", "--stage", "preflight"], "exit_code": 0, "result": "成功", "elapsed_seconds": 25.1, "detail": "", "host": "jk.local", "python": "3.12.7"}
