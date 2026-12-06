@@ -43,14 +43,35 @@ declare global {
 }
 
 export default function App() {
+
   // ── 主题 ────────────────────────────────────────────────────
-  const [theme, setTheme] = useState<'ink' | 'paper'>(
-    () => (localStorage.getItem(LS_THEME) as 'ink' | 'paper') ?? 'ink',
-  );
+  const [theme, setTheme] = useState<'ink' | 'paper'>(() => {
+    // 用户**显择**者存于 localStorage（优先）；否则随系统外观
+    // （`prefers-color-scheme`）—— Apple HIG：界面须随系统之
+    // 外观设定而适应。
+    const stored = localStorage.getItem(LS_THEME) as 'ink' | 'paper' | null;
+    if (stored) return stored;
+    return typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      ? 'ink'
+      : 'paper';
+  });
+  /**
+   * 是否**用户显择**过主题。
+   *
+   * 惟显择者方写 localStorage —— 否则「随系统推定之值」亦被写入，
+   * 用户后来改系统外观，应用却不再跟随（等于把推定当成显择）。
+   */
+  const themePinned = useRef(localStorage.getItem(LS_THEME) != null);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem(LS_THEME, theme);
+    if (themePinned.current) localStorage.setItem(LS_THEME, theme);
   }, [theme]);
+  /** 用户点主题钮：自此固定其择 */
+  const toggleTheme = useCallback(() => {
+    themePinned.current = true;
+    setTheme((t) => (t === 'ink' ? 'paper' : 'ink'));
+  }, []);
 
   // ── 正文字号 ────────────────────────────────────────────────
   const [readerSize, setReaderSize] = useState<number>(
@@ -463,7 +484,8 @@ export default function App() {
     }
     if (col.slug === 'tripitaka') return docs;
     if (col.slug === 'chan') return docs.filter((d) => d.division === '诸宗部');
-    return docs.filter((d) => d.canon.startsWith('YP') || d.canon.startsWith('TX'));
+    // 「近代著作」栏目已删（其成员 YP／TX 两藏因版权原因整体移除）
+    return [];
   }, [route, docs]);
 
   const activeCollection = useMemo(() => {
@@ -542,7 +564,7 @@ export default function App() {
     <div className="app-shell">
       <TitleBar
         theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'ink' ? 'paper' : 'ink'))}
+        onToggleTheme={toggleTheme}
         query={query}
         onQueryChange={onQueryChange}
         onFocusSearch={focusSearch}

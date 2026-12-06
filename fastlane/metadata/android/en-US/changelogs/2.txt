@@ -1,0 +1,10 @@
+First release on F-Droid.
+
+• Full CBETA Buddhist Canon bundled offline (4,849 works / 244,860,539 characters)
+• Full-text search over the whole corpus, works without a network
+• Simplified Chinese reading, with Traditional text and side-by-side comparison
+• Bookshelf, reading progress, annotations and errata reports
+• Export any work to Markdown or PDF
+• Interface available in English, Simplified and Traditional Chinese
+
+No accounts, no ads, no tracking, no network access.

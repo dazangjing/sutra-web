@@ -119,12 +119,12 @@ dist/               打包产物，按平台分目录
   白名单，AppGallery 拒收，报错 **993「Profile文件非法」**）。
   且 **profile 之 `version-name` 须与应用之 `versionName` 一致** ——
   不符者亦报 993（此坑已踩：profile 为 `2.0.0`，应用为 `0.2.0`）。
-  现全仓版本已统一为 **1.0.0**（`tauri.conf.json`／`package.json`／
+  现全仓版本已统一为 **1.0.1**（`tauri.conf.json`／`package.json`／
   `app.json5`／`build.gradle`／`pbxproj` 五处同源）。
   **注**：`versionCode`（安卓）／`CURRENT_PROJECT_VERSION`（iOS）者
   **递增之构建计数**，与 semver 无关 —— 应用商店据其判新旧，
   故**只增不减**（`release.mjs` 每次发版自动 +1）。
-  **⚠ 现 profile 之 `version-name` 仍为 `2.0.0`，而应用已改为 `1.0.0`** ——
+  **⚠ 现 profile 之 `version-name` 仍为 `2.0.0`，而应用已改为 `1.0.1`** ——
   二者不符，上架必报 993，须于 AGC 重新下载版本相符之 release profile
   （见 `keys/ohos/README.md`）。
 - **鸿蒙之 API 版本须取 release 线，勿取 beta** ——
@@ -159,10 +159,13 @@ dist/               打包产物，按平台分目录
   **勿凭档名判断「已签名」**：验其含 CodeSignBlock
   （魔数 `cdfc8953c6c846e0`，非 zip 条目）。
   今 `build-ohos.mjs` 归集前**必验**此，无则拒绝归集并报缺失材料。
-- `keys/github-token.txt` —— **建议功能**之 GitHub 令牌（个人访问令牌，
-  仓库 `dazangjing/sutra-web` 之 Issues 读写权限，有效期一年）；
+- `keys/github-issue-public-token.txt` —— **建议功能**之 GitHub 令牌
+  （个人访问令牌，**名称 `yuezang-public`**，细粒度 PAT；仓库
+  `dazangjing/sutra-web` 之 Issues 读写权限，有效期一年）；
   构建时由 `build-dist.mjs` 读之，注为 `VITE_GITHUB_TOKEN`。
-  详见 `keys/github-token.md`。**勿用全权之 classic token**。
+  详见 `keys/github-issue-public-token.md`。**勿用全权之 classic token**。
+  ⚠ **此乃随包分发之公开令牌**（嵌于安装包中，读者可提取）——
+  **切不可授其 Contents 写权限**；发布语料快照另用下一枚。
   **亦为「检查更新」所取** —— 未认证之 GitHub API 限 60 次/小时/IP，
   众人共用出口 IP 则额度易竭而误报「检查失败」；
   故检查更新亦带此令牌以增额度，令牌失效则回落未认证之请求。
@@ -173,6 +176,13 @@ dist/               打包产物，按平台分目录
   GitHub Releases 与百度网盘（提取码 `bdsq`）。
   比较规则、链接、速率限制之处理皆居共享层 `packages/sutra-shared/src/lib/version.ts`
   （两端共用之唯一真源，细则见共享层 `AGENTS.md`）。
+- `keys/github-release-token.txt` —— **发布语料快照专用**之令牌
+  （细粒度 PAT；权限为**仓库权限 → Contents: Read and write** ——
+  GitHub 官方文档明定「Create a release」「Upload a release asset」
+  「Create a tag」诸端点**皆归 Contents 之下**，细粒度模型**无独立之
+  Releases 权限项**）；**不随应用分发**，仅本机发布时经环境变量
+  `SUTRA_FDROID_TOKEN` 用之（`publish-snapshot.sh` 不读文件，
+  只认环境变量，令牌遂不落盘不入库）。
 
 **安卓出包管线自带签名**：`build-dist.mjs` 之 `buildAndroid` 默认以
 `keys/yuezang_android.jks` 注 gradle 环境（`YUEZANG_KEYSTORE` 等可覆写，
@@ -232,12 +242,12 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
 一级分类有二，皆为顶层（见 `packages/sutra-shared/src/config/collections.ts` 之
 `Collection.kind`）：
 
-- **固定分类**（`kind: 'category'`）：大藏经 / 禅宗 / 近代著作。
+- **固定分类**（`kind: 'category'`）：大藏经 / 禅宗。
 - **专辑**（`kind: 'album'`）：按宗派、门类的跨部类读本集合，15 个。
   —— **与固定分类同为一级**，非其下从属。
 
 故：导航中专辑以「专辑」下拉收纳（每一专辑皆为一等条目），
-首页专辑与三大固定分类平级陈列，页脚、统计页、专辑页皆依此措辞。
+首页专辑与两大固定分类平级陈列，页脚、统计页、专辑页皆依此措辞。
 
 专辑之篇目以**档号**为准（专题档 `sutra_subject/recipe/`，见 `config/albums.ts`），
 不依题名关键词猜测。`topics` 为 `albums` 之旧称别名，存旧以兼容既有引用。
@@ -264,9 +274,25 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
   否则标题栏之底线与背景缺一截。标题之内边距与正文同（10px），故与正文齐平。
 - 正文图片须加衬底：语料 GIF 多带透明通道且墨色纯黑，墨夜主题下
   不衬底则对比仅 1.13:1，几不可辨 —— 一律衬 `#f4f1e8`。
-- 正文字体苹方 Light（`PingFang SC` / `font-weight: 300`），篇首标题用宋体存层级。
+- 正文字体苹方（`PingFang SC`），字重 **400**（Regular）—— **非 300（Light）**：
+  Apple HIG 明言宜避 Light（「avoid light font weights… difficult to see,
+  especially when text is small」），而正文乃阅藏使用最久之处，可辨当先。
+  个性由**宋体之标题**、圆相与配色承载，不倚正文之轻体。
+  （改此须同步更新本条；回退只须改 `base.css` 之 `.prose-zen` 一行。）
+- **字号之下限为 11px**（共享层 `app.css`）—— Apple 之最低字号：
+  iOS 11 pt、macOS 10 pt，取其严者。计数、meta、眉标一类小字皆不得
+  低于此（此前有 9／9.5／10／10.5px 者，已一并提起）。
+- **对比度须实测，不得目测** —— 两主题之文字/强调色对页面底与正文纸面
+  皆须 ≥ 4.5:1（现最低者为素白三级墨色 4.80:1）。
+  改 `tokens.css` 之颜色后**必重算**（`tokens.css` 内已记各值之实测值）。
+- **触控目标之命中区 ≥ 44×44 pt**（Apple HIG）—— 移动端顶栏诸钮、
+  一级目录项、阅读器工具条诸钮皆须达此；桌面端则 28×28 为度。
+- **动效须随系统之「减弱动态效果」而止** —— `base.css` 末有
+  `@media (prefers-reduced-motion: reduce)` 降级（全站生效）。
+- **主题之初值随系统外观**（`prefers-color-scheme`），用户手动切换后
+  以 localStorage 覆写。
 - **导航菜单与 meta 信息之字号皆 14px**（统一之阅读字号）。
-- **含图标识**：正文含配图之篇目（`image_count > 0`，全库 515 篇、4,574 幅），
+- **含图标识**：正文含配图之篇目（`image_count > 0`，全库 462 篇、4,137 幅），
   凡标题出现处（列表卡片、阅读页大标题与上下篇、分类页各部类首篇、目录检索结果）
   皆以 `ImageMark.tsx` 标注图标。多图者图标后附幅数。
 
@@ -288,13 +314,117 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   **简繁缺一即构建失败** —— `build-corpus.py`
   于繁体目录缺失时报错退出（`--no-tw` 仅调试）；缺语料之包不能读，
   缺一式之包不能繁简切换，皆勿放出。
-  **v0.2 CI 语料源**：桌面发布工作流从 `corpus-v0.2.0` draft release 下载
-  版本化双端语料快照，并按 GitHub Release asset SHA-256 校验；移动端工作流
-  手动触发且同样使用该快照（Android 签名 secrets 未配置，勿由桌面 tag 自动触发）。
+  **CI 语料源**：桌面与移动端发布工作流（`release-app.yml`／`release-mobile.yml`）
+  从语料快照 release 下载**单个 zip** `sutra-md.zip`（仅含移动端语料包），
+  按 GitHub 资产之 `digest` 与随附 `.sha256` 双重校验（`download-corpus-snapshot.sh`）。
+  ⚠ **桌面工作流须两端语料包，而快照仅含移动端** —— 桌面发布须另取语料源
+  （或改快照含两端），现未决。快照 tag 须与应用版本同（`corpus-v<版本>`），
   语料更新时须重建并发布新快照、同步更新各工作流之 `CORPUS_RELEASE_TAG`。
   新鲜度之输入含**两端之构建脚本、生僻字表与手写导读**（`ensureCorpus` 之
   `scripts` 清单）—— 移动端脚本 import 桌面端模块，故桌面端脚本亦为其输入。
 - 改完须跑一次 build，并确认站内链接无失效、正文相对资源无失效。
+- **一键发布管线**（`sutra_lib_tool/sutra/release/`）——
+  `python3 sutra_lib_tool/main.py publish <版本>`（等价 `main.py release pipeline <版本>`），
+  五阶段：**校验 → 构建 → 发行包 → 上架文案 → 分发**。
+  - **校验**（阻断项不过即不予发布）：版本一致、产物齐备、安卓验签、
+    鸿蒙 CodeSignBlock、**语料授权范围**、**版权声明与实际授权相符**、
+    **许可档齐备合规**、上架说明页与免责声明俱在、管线内材料齐备。
+  - **发行包**：逐平台出 `manifest.json`（含 SHA-256）与 `UPLOAD.md`
+    （上传指引＋缺失资质）；安卓可出 AAB（`--aab`）。
+  - **上架文案**：中英双语（标题／描述／关键词／分类／内容分级／数据安全／
+    审核备注／免责／许可声明），数据居 `sutra/release/data/listing.*.json`。
+  - **分发**：自动渠道（GitHub Releases、发布站）实发；人工渠道只备材料。
+  - **分级**：`--tier required|optional|all`（默认 `required`）——
+    **必选**＝现阶段即可上架（GitHub Releases／发布站／第三方 APK 站／
+    F-Droid／Google Play 海外区／App Store 海外区）；
+    **可选**＝现阶段发不了（App Store 中国区／华为 AppGallery／
+    国内安卓商店 —— 资质所限；Mac App Store／Microsoft Store —— 工程所限）。
+    显式点名之平台不受此过滤。
+  - **闸门模型**：分「外部资质」（须向机关申请，编号登记于
+    `docs/publish-gates.json`）与「管线内材料」（由管线备齐）；
+    外部资质未齐之平台**本轮不予上架**，不阻断其他平台。
+  - 平台登记表与闸门（含法规依据 URL）为**单一真源**：
+    `sutra_lib_tool/sutra/release/platforms.py`。
+  - **F-Droid 收录** —— 非商店上传，乃**自源码构建**（F-Droid 构建机自行
+    clone、装依赖、跑构建、由 F-Droid 自签），材料居
+    `sutra-release/fdroid/`（构建脚本＋metadata＋说明）、
+    `fastlane/metadata/android/`（上游文案与图标截图）、
+    `docs/f-droid.md`（正式说明）。
+    ⚠ **三条硬约束**：
+    ① **依赖不得含 GMS／Firebase** —— 原带之 `com.google.gms:google-services`
+    **已移除**（阅藏不用推送；F-Droid 收录政策明文排斥）；
+    ② **构建超时默认 7200 秒** —— metadata 中已放宽至 14400 秒；
+    ③ **语料不入源码仓库**（逾 1.5 GB 且 F-Droid 扫描源码会报二进制），
+    故构建时自**公开且非 draft** 之 Release 取已校验之语料快照
+    （**单个 zip** `sutra-md.zip`，SHA-256 取自 GitHub 资产之 `digest`
+    字段并固定于 metadata，故构建可复现）—— **构建机无 GitHub 令牌**，
+    故不可用 `gh`。
+    ⚠ **APK 体积无上限** —— 官方仓库现存最大 1494.8 MB（实测 `repo/index.xml`），
+    阅藏 771 MB 在先例之内（此与 Google Play 之 150 MB 上限不同）。
+  - **语料快照（F-Droid 等自建渠道所取）** —— 发布为**公开且非 draft** 之
+    Release `corpus-v<版本>`（**版本号与应用之 release 版本相同**，
+    如应用 v1.0.0 → 快照 corpus-v1.0.0），资产为**单个 zip** `sutra-md.zip`
+    （内含移动端语料包 `sutra-app/public/corpus/`）＋ `sutra-md.zip.sha256`。
+    发布脚本：`sutra-release/fdroid/publish-snapshot.sh`
+    （令牌须有**仓库权限 → Contents → Read and write** —— GitHub 官方
+    文档明定「Create a release」「Upload a release asset」皆须此权限；
+    ⚠ 随包分发之公开令牌（`keys/github-issue-public-token.txt`）
+    **无此权限**（且**不可**授之 —— 随包分发故），实测 403
+    `Resource not accessible by personal access token`；
+    **发布专用令牌**居 `keys/github-release-token.txt`，用法：
+    `SUTRA_FDROID_TOKEN=$(cat keys/github-release-token.txt) \
+      bash sutra-release/fdroid/publish-snapshot.sh --version 1.0.1`）。
+    ⚠ **release 须公开且非 draft** —— F-Droid 之构建机**无 GitHub 令牌**，
+    只能直取公开 URL（draft 取不到）。
+    另：`.github/workflows/publish-corpus-snapshot.yml` 可由 CI 自动重建
+    并发布（**以 push tag `corpus-v*` 触发** —— 现有令牌无 Actions dispatch
+    权限，push tag 则可）。
+  - **发布方主体档案** —— `docs/publisher.json`（法定名称、主体类型、
+    法定地址、联系电话、电子邮箱、开发者名称）：各商店之开发者申报
+    之**单一真源**，由 `listing.*.json` 之 `developer` 段与
+    `UPLOAD.md` 之「发布方信息」段读取；校验入管线
+    （`main.py publish` 之「发布方档案」，缺项即阻断）。
+    ⚠ **本项目之发布主体为个人（非企业）** —— 故
+    《互联网宗教信息服务管理办法》第六条之许可（须法人／非法人组织）
+    **个人不得申请** → App Store 中国区／华为／国内安卓商店
+    **非「资质未齐」而是「主体不能申请」**；
+    而 Google Play 个人账号与 App Store Individual 账号
+    **皆无须邓白氏编码**，海外渠道不受影响。
+    若日后改为组织主体，须补 `duns` 并重办大陆诸资质。
+  - 详见 `sutra_lib_tool/AGENTS.md` 与 `docs/发布规划.md`。
+- **界面国际化（i18n）** —— 文案之**唯一真源**居
+  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，229 键；
+  余八档 `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo`
+  须键集与占位符全同，由 `scripts/check-i18n.py` 校验，
+  另由 `src/i18n/i18n.test.ts` 金标准测试把关）。
+  组件以 `useT()` 取文案；语言择定存 `localStorage` 之
+  `yuezangjing.uiLocale`，侦测之序为**用户显择 ＞ 系统语言 ＞ 设备时区
+  ＞ 默认 `zh-CN`**；`<html lang>` 随之而变。
+  **正文不作国际化** —— 简繁二式由阅读器三钮切换，与界面语言互不相干；
+  篇名、部类、专辑名皆专名，不译。
+  ⚠ 改文案后须复跑 `python3 packages/sutra-shared/scripts/check-i18n.py`。
+  ⚠ **新增语种须三处同改** —— `locales/<id>.ts`（文案档）、
+  `detect.ts`（`Locale` 类型与 `localeFromTag`／时区推定）、
+  `index.ts`（`LOCALES` 之选项与 `DICTS` 之登记）；
+  漏一则该语种不可选或回落。语种既多，**语言菜单限高而可滚**
+  （`.titlebar-lang-menu` 之 `max-height`），勿令其溢出屏外。
+- **许可档（版权声明）须齐备且合规** ——
+  `LICENSE`（**双许可：MIT 或 Apache-2.0，择一即可**；阅藏编委会；
+  覆盖代码与**阅藏经之 Markdown 格式**；并明示语料**不适用**本许可）、
+  `LICENSE-APACHE`（Apache-2.0 全文）、
+  `sutra_md_zh/LICENSE` 与 `sutra_md_tw/LICENSE`（语料许可全文：
+  CBETA 声明要点、类别 B 四部及篇数、阅藏经编排成果之 MIT、
+  再传播之说明、版本信息）、
+  `sutra-release/copyright.html`（发布站「许可与授权」页，
+  含「阅藏经（软件）之版权说明」一节）、
+  共享层 `info.ts` 之「阅藏经之版权说明」（应用内「关于」页，两端同见）。
+  ⚠ **语料不得称 MIT／ApacheV2** —— CBETA 之核心授权为
+  **CC BY-NC-SA 4.0**。类别 B 四部（印顺 42、吕澂 7、太虚 21、演培 32，
+  共 102 篇）不适用 CC 条款、权利各归其著作权人，**已于 v1.0.1 整体移除**
+  （不收录、不分发；`main.py md drop --canon Y,LC,TX,YP`）—— 故现存语料
+  **全库皆适用 CC BY-NC-SA 4.0，无例外**。校验已入管线且为**阻断项**
+  （`main.py publish --stage preflight` 之「语料授权范围」：发现类别 B
+  残留即 BLOCK）。删除工具与流程见 `sutra_lib_tool/AGENTS.md`。
 - Rust 测试：`cd sutra-desktop/src-tauri && cargo test --release`
   （语料未构建时自动跳过）。
 - 本机若无 pnpm，可用 `sutra_lib_tool/scripts/pnpm.sh`（内含 DSH 运行时之 pnpm）。
@@ -306,6 +436,14 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   maven → 阿里云（`maven-init.gradle`，管线已注 `-PmavenMirror`）；
   CocoaPods 无大厂国内镜像（本项目 pods 皆本地 `:path` 引用，不取远端
   specs），维持 trunk CDN（IPv6 偶败时 `--no-repo-update` 重试）。
+- **shell 脚本中 `$var` 紧接全角标点者，须写 `${var}`** —— bash 在 UTF-8
+  locale 下会把全角括号（如 `（`）并入变量名，故 `$checksum（` 报
+  「unbound variable」。此坑**已踩四处**
+  （`sutra-release/fdroid/build.sh`、`sutra-release/fdroid/publish-snapshot.sh`、
+  `sutra_lib_tool/scripts/release-desktop.sh`、
+  `keys/desktop/导入证书.sh`），皆已改。
+  ⚠ **改后必跑** `python3 sutra_lib_tool/scripts/check-shell-var.py .`
+  （**单一真源**）—— 该检查已入发布管线（「Shell 脚本变量引用」）。
 - **macOS 代码签名**：DSH 运行时之 node 有 Team ID，rolldown 之原生绑定无签名，
   故须用 Homebrew 之 node（`/opt/homebrew/bin/node`）构建，否则报
   「Cannot find native binding」。

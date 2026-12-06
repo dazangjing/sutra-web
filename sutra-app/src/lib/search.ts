@@ -33,7 +33,7 @@ export { tokenize };
  * 索引之装载（惰性，仅 `index.bin`）。
  *
  * **篇目元数据不由此载入** —— `docs-index.json` 与 `manifest.json` 之
- * `docs` 字段**完全重复**（各 1.8 MB、同样 4,849 篇、同样 18 字段），
+ * `docs` 字段**完全重复**（各 1.8 MB、同样 4,747 篇、同样 18 字段），
  * 昔者此处另载一份，遂致同一份数据两度解析、两度常驻内存。
  * 今改由调用方（`api.search`）自 `manifest` 缓存传入（见 `searchIndex`
  * 之 `docs` 参数）—— 省 1.8 MB 语料包体积与一份内存。

@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react';
+import { useT } from 'sutra-shared/i18n';
 import { collections } from 'sutra-shared/lib/collections';
 import { useSpacePaging } from 'sutra-shared/lib/space-paging';
 import { computeDivisionRows, computeGroupStats } from 'sutra-shared/lib/stats';
@@ -14,19 +15,19 @@ interface Props {
   onExpandAlbums: () => void;
 }
 
-/** 首页之各板块，两端（桌面／移动）依同一结构与文案。 */
-const HERO_BADGE = '开源 · 自律 · 深入经藏 · 智慧增长';
-const HERO_LEAD =
-  '佛经从第一次结集至今，语言文化迭代，整理翻译偏差，本站按照经律论和近现代著述分类，转为markdown格式阅读。阅藏先祛魅, 高效读原典。';
-const HERO_ACTIONS: { label: string; kind: 'primary' | 'ghost'; route?: Route }[] = [
-  { label: '开始阅读', kind: 'primary', route: { kind: 'collection', slug: 'tripitaka' } },
-  { label: '藏经统计', kind: 'ghost' },
-  { label: '检索目录', kind: 'ghost' },
+/**
+ * 首页之各板块，两端（桌面／移动）依同一结构与文案。
+ *
+ * 文案皆取自共享层之 i18n（`sutra-shared/i18n`），故随界面语言而变；
+ * 「引文」（VERSE）则为**经文引用**，不作国际化（保留原文）。
+ */
+const HERO_ACTIONS: { labelKey: string; kind: 'primary' | 'ghost'; route?: Route }[] = [
+  { labelKey: 'home.cta.read', kind: 'primary', route: { kind: 'collection', slug: 'tripitaka' } },
+  { labelKey: 'home.cta.stats', kind: 'ghost' },
+  { labelKey: 'home.cta.search', kind: 'ghost' },
 ];
 
-const ALBUM_INTRO =
-  '专辑不拘于部类，而以宗派、门类为线索，横跨经律论注疏诸部，择取一组可连缀而读之典籍。专辑与上方三大分类同为一级，各有其门径。';
-
+/** 引文：经文原文，不作国际化 */
 const VERSE = ['自性本来是佛，恁麽事却要修。', '本自天真，不假修成。'];
 const VERSE_CITE = '— 六祖大师 · 无相颂';
 
@@ -40,6 +41,7 @@ const ACCENT: Record<string, string> = {
 };
 
 export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums }: Props) {
+  const t = useT();
   const pageRef = useRef<HTMLDivElement>(null);
   // 空格＝首页向下翻一页（一屏），Shift+空格 向上（见 space-paging.ts）
   useSpacePaging(pageRef);
@@ -69,7 +71,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
           <div className="home-hero-main">
             <p className="home-badge">
               <span className="home-badge-dot" />
-              {HERO_BADGE}
+              {t('home.badge')}
             </p>
 
             <h1 className="home-title">
@@ -80,29 +82,29 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
               ))}
             </h1>
 
-            <p className="home-motto serif">行到水穷处，坐看云起时</p>
+            <p className="home-motto serif">{t('home.motto')}</p>
 
-            <p className="home-lead">{HERO_LEAD}</p>
+            <p className="home-lead">{t('home.heroLead')}</p>
 
             <div className="home-actions">
               {HERO_ACTIONS.map((a) => (
                 <button
-                  key={a.label}
+                  key={a.labelKey}
                   type="button"
                   className={`home-action${a.kind === 'primary' ? ' is-primary' : ''}`}
                   onClick={() => {
                     if (a.route) onNavigate(a.route);
-                    else if (a.label === '藏经统计') {
+                    else if (a.labelKey === 'home.cta.stats') {
                       document.getElementById('home-statistics')?.scrollIntoView({
                         behavior: 'smooth',
                         block: 'start',
                       });
-                    } else if (a.label === '检索目录') {
+                    } else if (a.labelKey === 'home.cta.search') {
                       onNavigate({ kind: 'search' });
                     }
                   }}
                 >
-                  {a.label}
+                  {t(a.labelKey)}
                   {a.kind === 'primary' && (
                     <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
                       <path
@@ -121,10 +123,13 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
 
             <ul className="home-stats">
               {[
-                { value: corpus?.docCount ?? totalWorks, unit: '篇入库' },
-                { value: corpus?.totalJuan ?? totalJuan, unit: '卷' },
-                { value: Math.round((corpus?.totalChars ?? totalChars) / 1e4), unit: '万字正文' },
-                { value: albums.length, unit: '专辑' },
+                { value: corpus?.docCount ?? totalWorks, unit: t('home.stat.works') },
+                { value: corpus?.totalJuan ?? totalJuan, unit: t('home.stat.juan') },
+                {
+                  value: Math.round((corpus?.totalChars ?? totalChars) / 1e4),
+                  unit: t('home.stat.chars'),
+                },
+                { value: albums.length, unit: t('home.stat.albums') },
               ].map((item) => (
                 <li key={item.unit}>
                   <b className="mono">{item.value.toLocaleString('en-US')}</b>
@@ -160,7 +165,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
         {/* ══ 大藏经统计 ══ */}
         <section id="home-statistics" className="home-section">
           <div className="home-section-head">
-            <h2>大藏经统计</h2>
+            <h2>{t('home.stats.title')}</h2>
             <span className="home-section-rule" />
             <span className="home-section-meta mono">
               {totalWorks.toLocaleString('en-US')} 篇 · {totalJuan.toLocaleString('en-US')} 卷 ·{' '}
@@ -391,17 +396,17 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
             })}
           </div>
 
-          {/* 专辑：与三大固定分类同为一级，故另起一段，同等分量陈之 */}
+          {/* 专辑：与两大固定分类同为一级，故另起一段，同等分量陈之 */}
           <div className="home-albums">
             <div className="home-section-head home-section-head-sub">
-              <h3>专辑</h3>
+              <h3>{t('home.albumsTitle')}</h3>
               <span className="home-section-rule" />
               <span className="home-section-meta mono">
                 {albums.length} 个 · 一级分类
               </span>
             </div>
 
-            <p className="home-albums-intro">{ALBUM_INTRO}</p>
+            <p className="home-albums-intro">{t('home.albumsIntro')}</p>
 
             <div className="home-album-grid">
               {albums.map((a) => {
@@ -432,7 +437,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
 
             <div className="home-center">
               <button type="button" className="home-chip" onClick={onExpandAlbums}>
-                全部专辑 →
+                {t('home.allAlbums')}
               </button>
             </div>
           </div>

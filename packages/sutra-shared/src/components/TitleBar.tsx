@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { ACCENT_VAR } from '../lib/collections.ts';
+import { LOCALES, getLocale, setLocale, useT } from '../i18n/index.ts';
+import type { Locale } from '../i18n/index.ts';
 import type { Route } from '../lib/types.ts';
 
 /** 篇目之一节（卷／品） */
@@ -115,6 +117,35 @@ interface Props {
   openMoreSignal?: number;
 }
 
+/**
+ * 菜单之**键盘导航**（ARIA 菜单模式）——
+ * ↑↓ 于诸项间循环移动、Home／End 至首尾。
+ *
+ * 菜单本已具 `role="menu"`／`role="menuitem"` 与 `aria-expanded`
+ * （语义已备），然**方向键不可用** —— 键盘用户只可 Tab 而来，
+ * 逐项按 Tab 甚缓，且与 macOS 之习惯相悖。
+ * （此坑已踩：语义备而不用，等于未备。）
+ *
+ * @param e 键盘事件（须自菜单容器上接）
+ */
+function menuNavKeys(e: React.KeyboardEvent<HTMLElement>): void {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') {
+    return;
+  }
+  const items = Array.from(
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'),
+  );
+  if (!items.length) return;
+  e.preventDefault();
+  const cur = items.indexOf(document.activeElement as HTMLElement);
+  let next: number;
+  if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = items.length - 1;
+  else if (e.key === 'ArrowDown') next = cur < 0 ? 0 : (cur + 1) % items.length;
+  else next = cur < 0 ? items.length - 1 : (cur - 1 + items.length) % items.length;
+  items[next]?.focus();
+}
+
 export default function TitleBar({
   theme,
   onToggleTheme,
@@ -145,8 +176,12 @@ export default function TitleBar({
   activeSlug = null,
   openMoreSignal = 0,
 }: Props) {
+  const t = useT();
+  const locale = getLocale();
   // ── 设置（齿轮）下拉 ──────────────────────────────────────
   const [menuOpen, setMenuOpen] = useState(false);
+  // ── 语言（地球）下拉 ──────────────────────────────────────
+  const [langOpen, setLangOpen] = useState(false);
   // ── 更多（三横）下拉 —— 窄屏时收纳一级目录与顶栏工具 ──────
   const [moreOpen, setMoreOpen] = useState(false);
   // ── 卷品目录（下拉） ──────────────────────────────────────
@@ -156,6 +191,7 @@ export default function TitleBar({
   const [exporting, setExporting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
 
   /** 点外部或按 Escape 时收起 */
   useEffect(() => {
@@ -166,7 +202,10 @@ export default function TitleBar({
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuRef.current?.querySelector<HTMLElement>('button')?.focus();
+      }
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -175,6 +214,28 @@ export default function TitleBar({
       document.removeEventListener('keydown', onKey);
     };
   }, [menuOpen]);
+
+  /** 语言下拉：点外部或按 Escape 时收起 */
+  useEffect(() => {
+    if (!langOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+        setLangOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLangOpen(false);
+        langRef.current?.querySelector<HTMLElement>('button')?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [langOpen]);
 
   /** 更多下拉：点外部或按 Escape 时收起 */
   useEffect(() => {
@@ -185,7 +246,10 @@ export default function TitleBar({
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMoreOpen(false);
+      if (e.key === 'Escape') {
+        setMoreOpen(false);
+        moreRef.current?.querySelector<HTMLElement>('button')?.focus();
+      }
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -194,6 +258,24 @@ export default function TitleBar({
       document.removeEventListener('keydown', onKey);
     };
   }, [moreOpen]);
+
+  /**
+   * 菜单开启则**焦点落于首项**，关闭则**归予触发之钮** ——
+   * 键盘用户据此知身在何处（ARIA 菜单模式之通例）。
+   */
+  useEffect(() => {
+    const pairs: [boolean, React.RefObject<HTMLDivElement> | null][] = [
+      [menuOpen, menuRef],
+      [langOpen, langRef],
+      [moreOpen, moreRef],
+    ];
+    for (const [open, ref] of pairs) {
+      const box = ref?.current;
+      if (!open || !box) continue;
+      const first = box.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])');
+      first?.focus();
+    }
+  }, [menuOpen, langOpen, moreOpen]);
 
   /** 首页「全部专辑」之请求：开「更多」下拉（专辑组在其中） */
   useEffect(() => {
@@ -260,15 +342,15 @@ export default function TitleBar({
   }[] = [
     {
       key: 'export-my',
-      label: '导出我的',
-      desc: '书架、已读、大家热度、批注、纠错，导出为一个文件',
+      label: t('titlebar.menu.export'),
+      desc: t('titlebar.menu.export.desc'),
       disabled: exporting,
       onClick: runExport,
     },
     {
       key: 'check-update',
-      label: '检查更新',
-      desc: '比对远端版本与本地版本，提示升级',
+      label: t('titlebar.menu.update'),
+      desc: t('titlebar.menu.update.desc'),
       onClick: () => {
         setMenuOpen(false);
         onCheckUpdate();
@@ -276,8 +358,8 @@ export default function TitleBar({
     },
     {
       key: 'about-software',
-      label: '关于软件',
-      desc: '软件版本信息',
+      label: t('titlebar.menu.about'),
+      desc: t('titlebar.menu.about.desc'),
       onClick: () => {
         setMenuOpen(false);
         onAboutSoftware();
@@ -316,7 +398,7 @@ export default function TitleBar({
   /**
    * 窄屏（移动端）「更多」下拉之构成。
    *
-   * 手机之宽不足以陈顶栏之六工具与一级目录之七项，故二者皆并入此：
+   * 手机之宽不足以陈顶栏之六工具与一级目录之六项，故二者皆并入此：
    * 上为**一级目录**（自左侧菜单移来），下为**功能**（顶栏工具）。
    *
    * 目录中可含可展开之组（专辑）—— 组本身不可点（盖其非一集合），
@@ -329,7 +411,7 @@ export default function TitleBar({
    * 顶栏之通览条（一级目录平陈）与其量测。
    *
    * 需求：移动端顶栏**通览**一级目录（首页、大藏经、入门、禅宗、专辑、
-   * 近代著作、关于），自左至右依次；**宽度不足则折叠下拉**（余者入
+   * 关于），自左至右依次；**宽度不足则折叠下拉**（余者入
    * 「更多」）。
    *
    * 折叠之判据须**实测**：目录项之宽随文之长短与字体而异（且「专辑」
@@ -434,12 +516,12 @@ export default function TitleBar({
    * 「建议」一项可由 `showSuggest` 隐去（鸿蒙端不显）。
    */
   const moreTools: { key: string; label: string; count?: number; onClick: () => void }[] = [
-    { key: 'hot', label: '大家热读', onClick: onOpenHot },
-    { key: 'shelf', label: '书架', count: shelfCount, onClick: onOpenShelf },
-    { key: 'read', label: '已读', count: readCount, onClick: onOpenRead },
-    { key: 'notes', label: '批注', count: notesCount, onClick: onOpenNotes },
-    { key: 'errata', label: '纠错', count: errataCount, onClick: onOpenErrata },
-    { key: 'suggest', label: '建议', onClick: onOpenSuggest },
+    { key: 'hot', label: t('titlebar.hot'), onClick: onOpenHot },
+    { key: 'shelf', label: t('titlebar.shelf'), count: shelfCount, onClick: onOpenShelf },
+    { key: 'read', label: t('titlebar.read'), count: readCount, onClick: onOpenRead },
+    { key: 'notes', label: t('titlebar.notes'), count: notesCount, onClick: onOpenNotes },
+    { key: 'errata', label: t('titlebar.errata'), count: errataCount, onClick: onOpenErrata },
+    { key: 'suggest', label: t('titlebar.suggest'), onClick: onOpenSuggest },
   ].filter((it) => showSuggest || it.key !== 'suggest');
 
   /**
@@ -456,17 +538,19 @@ export default function TitleBar({
       onMouseDown={(e) => e.stopPropagation()}
       onClick={compact ? () => inputRef.current?.focus() : undefined}
     >
-      <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
-        <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M12.8 12.8 L17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+        <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="10.5" cy="10.5" r="6.4" fill="none" />
+          <path d="M15.4 15.4 L20.4 20.4" />
+        </g>
       </svg>
       <input
         ref={inputRef}
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         onFocus={onFocusSearch}
-        placeholder="检索全库（篇名 / 译者 / 藏经编号 / 正文）"
-        aria-label="检索全库"
+        placeholder={t('titlebar.search.placeholder')}
+        aria-label={t('titlebar.search.aria')}
       />
       {/* 快捷键提示与清空钮：窄屏收窄时无地可陈，故隐之 */}
       {!compact &&
@@ -475,9 +559,9 @@ export default function TitleBar({
             type="button"
             className="tool-text"
             onClick={() => onQueryChange('')}
-            title="清空"
+            title={t('titlebar.search.clear')}
           >
-            清空
+            {t('titlebar.search.clear')}
           </button>
         ) : (
           <span className="search-kbd">⌘K</span>
@@ -516,8 +600,8 @@ export default function TitleBar({
             />
           </svg>
         </span>
-        <span className="titlebar-name">阅藏</span>
-        <span className="titlebar-tag">遍阅大藏 · 云水禅心</span>
+        <span className="titlebar-name">{t('app.name')}</span>
+        <span className="titlebar-tag">{t('app.tagline')}</span>
       </div>
 
       {/* 左：大家热读、书架、已读、批注、纠错、建议
@@ -528,29 +612,29 @@ export default function TitleBar({
           type="button"
           className="titlebar-tool"
           onClick={onOpenHot}
-          title="大家热读 —— 众人共读之篇，依阅读量排序"
+          title={t('titlebar.hot.title')}
         >
-          <span className="serif">大家热读</span>
+          <span className="serif">{t('titlebar.hot')}</span>
         </button>
-        <button type="button" className="titlebar-tool" onClick={onOpenShelf} title="书架">
-          <span className="serif">书架</span>
+        <button type="button" className="titlebar-tool" onClick={onOpenShelf} title={t('titlebar.shelf')}>
+          <span className="serif">{t('titlebar.shelf')}</span>
           {shelfCount > 0 && <span className="titlebar-tool-count">({shelfCount})</span>}
         </button>
         <button
           type="button"
           className="titlebar-tool"
           onClick={onOpenRead}
-          title="已读 —— 所读过之篇目，依阅读进度排序"
+          title={t('titlebar.read.title')}
         >
-          <span className="serif">已读</span>
+          <span className="serif">{t('titlebar.read')}</span>
           {readCount > 0 && <span className="titlebar-tool-count">({readCount})</span>}
         </button>
-        <button type="button" className="titlebar-tool" onClick={onOpenNotes} title="批注">
-          <span className="serif">批注</span>
+        <button type="button" className="titlebar-tool" onClick={onOpenNotes} title={t('titlebar.notes')}>
+          <span className="serif">{t('titlebar.notes')}</span>
           {notesCount > 0 && <span className="titlebar-tool-count">({notesCount})</span>}
         </button>
-        <button type="button" className="titlebar-tool" onClick={onOpenErrata} title="纠错">
-          <span className="serif">纠错</span>
+        <button type="button" className="titlebar-tool" onClick={onOpenErrata} title={t('titlebar.errata')}>
+          <span className="serif">{t('titlebar.errata')}</span>
           {errataCount > 0 && <span className="titlebar-tool-count">({errataCount})</span>}
         </button>
         {showSuggest && (
@@ -558,9 +642,9 @@ export default function TitleBar({
             type="button"
             className="titlebar-tool"
             onClick={onOpenSuggest}
-            title="建议 —— 陈述您之改进意见，将自动提交为 GitHub issue"
+            title={t('titlebar.suggest.title')}
           >
-            <span className="serif">建议</span>
+            <span className="serif">{t('titlebar.suggest')}</span>
           </button>
         )}
 
@@ -576,10 +660,10 @@ export default function TitleBar({
               type="button"
               className={`titlebar-toc-btn${tocOpen ? ' is-open' : ''}`}
               onClick={() => setTocOpen((v) => !v)}
-              title="卷品目录 —— 依卷（品）分层，点之即至"
+              title={t('titlebar.toc.title')}
               aria-expanded={tocOpen}
             >
-              <span className="serif">目录</span>
+              <span className="serif">{t('titlebar.toc')}</span>
               <span className="mono titlebar-toc-count">{toc.length}</span>
               <svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true">
                 <path
@@ -636,7 +720,7 @@ export default function TitleBar({
       {/* 窄屏：「更多」下拉 —— 收纳一级目录与顶栏工具
           （宽屏则此钮不显，各项仍平陈于顶栏与左栏）。 */}
       {/* 窄屏：顶栏「通览」—— 一级目录自左至右平陈
-          （首页、大藏经、入门、禅宗、专辑、近代著作、关于），
+          （首页、大藏经、入门、禅宗、专辑、关于），
           宽度不足者折入右侧之「更多」下拉。 */}
       {compact && (
         <>
@@ -649,7 +733,7 @@ export default function TitleBar({
             ))}
           </div>
 
-          <nav ref={navStripRef} className="titlebar-nav" aria-label="一级目录">
+          <nav ref={navStripRef} className="titlebar-nav" aria-label={t('titlebar.nav.aria')}>
             {nav.slice(0, inlineCount).map((item) =>
               item.kind === 'leaf' ? (
                 <button
@@ -675,7 +759,7 @@ export default function TitleBar({
                     className={`titlebar-nav-item${inlineGroupOpen ? ' is-open' : ''}`}
                     onClick={() => setInlineGroupOpen((v) => !v)}
                     aria-expanded={inlineGroupOpen}
-                    title={`${item.label} —— 点之展其专辑`}
+                    title={t('titlebar.albumGroup', { label: item.label })}
                   >
                     <span className="serif">{item.label}</span>
                     <svg viewBox="0 0 10 6" width="8" height="5" aria-hidden="true">
@@ -744,23 +828,23 @@ export default function TitleBar({
             type="button"
             className={`titlebar-btn${moreOpen ? ' is-open' : ''}`}
             onClick={() => setMoreOpen((v) => !v)}
-            title="更多 —— 目录与功能"
-            aria-label="更多"
+            title={t('titlebar.more.title')}
+            aria-label={t('titlebar.more')}
             aria-expanded={moreOpen}
           >
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-              <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+              <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </g>
             </svg>
           </button>
 
           {moreOpen && (
-            <div className="titlebar-more-menu" role="menu">
+            <div className="titlebar-more-menu" role="menu" onKeyDown={menuNavKeys}>
               {/* 折叠之目录项（宽度不足者） */}
               {foldedItems.length > 0 && (
                 <div className="more-menu-group">
-                  <div className="more-menu-title">目录</div>
+                  <div className="more-menu-title">{t('titlebar.nav.group')}</div>
                   {foldedItems.map((it) => (
                     <div key={it.key}>
                       <button
@@ -828,9 +912,44 @@ export default function TitleBar({
                 </div>
               )}
 
+              {/* 外观与语言（窄屏时自顶栏移来 —— 顶栏之地不足以容
+                  三枚 44pt 之触控钮，故入「更多」） */}
+              <div className="more-menu-group">
+                <div className="more-menu-title">{t('titlebar.appearance.group')}</div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="more-menu-item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onToggleTheme();
+                  }}
+                >
+                  <span className="more-menu-label">
+                    {theme === 'ink' ? t('titlebar.theme.toPaper') : t('titlebar.theme.toInk')}
+                  </span>
+                </button>
+                {LOCALES.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    role="menuitem"
+                    className={`more-menu-item${l.id === locale ? ' is-active' : ''}`}
+                    aria-current={l.id === locale ? 'true' : undefined}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setLocale(l.id as Locale);
+                    }}
+                  >
+                    <span className="more-menu-label">{l.label}</span>
+                    {l.id === locale && <span className="more-menu-count">✓</span>}
+                  </button>
+                ))}
+              </div>
+
               {/* 功能（自顶栏工具组移来） */}
               <div className="more-menu-group">
-                <div className="more-menu-title">功能</div>
+                <div className="more-menu-title">{t('titlebar.nav.func')}</div>
                 {moreTools.map((it) => (
                   <button
                     key={it.key}
@@ -859,6 +978,54 @@ export default function TitleBar({
         {/* 宽屏：检索框置于「设置」下拉之前；窄屏则已置于「更多」之前（见上） */}
         {!compact && searchBox}
 
+        {/* 界面语言（地球）—— 置于「设置」之前
+            窄屏（移动端）则移入「更多」下拉（见上）：顶栏之地不足以
+            容三枚 44pt 之触控钮，且溢出之项宜入「更多」（Apple HIG）。 */}
+        {!compact && (
+        <div
+          ref={langRef}
+          className="titlebar-lang"
+          data-tauri-drag-region="false"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className={`titlebar-btn${langOpen ? ' is-open' : ''}`}
+            onClick={() => setLangOpen((v) => !v)}
+            title={t('titlebar.lang.title')}
+            aria-label={t('titlebar.lang.aria')}
+            aria-expanded={langOpen}
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+              <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="8.6" />
+                <path d="M3.4 12h17.2M12 3.4c2.4 2.5 3.6 5.4 3.6 8.6s-1.2 6.1-3.6 8.6c-2.4-2.5-3.6-5.4-3.6-8.6S9.6 5.9 12 3.4z" />
+              </g>
+            </svg>
+          </button>
+          {langOpen && (
+            <div className="titlebar-lang-menu" role="menu" onKeyDown={menuNavKeys}>
+              {LOCALES.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="menuitem"
+                  className={`settings-menu-item${l.id === locale ? ' is-active' : ''}`}
+                  aria-current={l.id === locale ? 'true' : undefined}
+                  onClick={() => {
+                    setLocale(l.id as Locale);
+                    setLangOpen(false);
+                  }}
+                >
+                  <span className="settings-menu-label">{l.label}</span>
+                  {l.id === locale && <span className="settings-menu-desc">✓</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        )}
+
         {/* 设置（齿轮）+ 下拉菜单：贴按钮下缘、右对齐（菜单结构可扩展） */}
         <div
           ref={menuRef}
@@ -870,11 +1037,11 @@ export default function TitleBar({
             type="button"
             className="titlebar-btn"
             onClick={() => setMenuOpen((v) => !v)}
-            title="设置"
-            aria-label="设置"
+            title={t('titlebar.settings')}
+            aria-label={t('titlebar.settings')}
             aria-expanded={menuOpen}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
               <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -882,7 +1049,7 @@ export default function TitleBar({
             </svg>
           </button>
           {menuOpen && (
-            <div className="titlebar-settings-menu" role="menu">
+            <div className="titlebar-settings-menu" role="menu" onKeyDown={menuNavKeys}>
               {/* 「关于阅藏」：窄屏时一级目录移入「更多」，故此页另置于设置。 */}
               {aboutNavItem && (
                 <button
@@ -894,8 +1061,8 @@ export default function TitleBar({
                     onNavigate?.(aboutNavItem.route);
                   }}
                 >
-                  <span className="settings-menu-label">关于阅藏</span>
-                  <span className="settings-menu-desc">缘起、内容来源与体例说明</span>
+                  <span className="settings-menu-label">{t('titlebar.menu.aboutYuezan')}</span>
+                  <span className="settings-menu-desc">{t('titlebar.menu.aboutYuezan.desc')}</span>
                 </button>
               )}
               {menuItems.map((it) => (
@@ -915,29 +1082,32 @@ export default function TitleBar({
           )}
         </div>
 
+        {/* 切换主题：宽屏独立成钮；窄屏移入「更多」下拉（见上） */}
+        {!compact && (
         <button
           type="button"
           className="titlebar-btn"
           onClick={onToggleTheme}
-          title={theme === 'ink' ? '切换至素白' : '切换至墨夜'}
-          aria-label="切换主题"
+          title={theme === 'ink' ? t('titlebar.theme.toPaper') : t('titlebar.theme.toInk')}
+          aria-label={t('titlebar.theme.aria')}
         >
           {theme === 'ink' ? (
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <circle cx="8" cy="8" r="3.2" fill="currentColor" />
-              <g stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
-                <path d="M8 1v1.8M8 13.2V15M1 8h1.8M13.2 8H15M3.1 3.1l1.3 1.3M11.6 11.6l1.3 1.3M12.9 3.1l-1.3 1.3M4.4 11.6l-1.3 1.3" />
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.8" fill="currentColor" />
+              <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M19.4 4.6l-1.7 1.7M6.3 17.7l-1.7 1.7" />
               </g>
             </svg>
           ) : (
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
               <path
-                d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8 5.6 5.6 0 1 0 13.2 9.6Z"
+                d="M19.8 14.4A8.4 8.4 0 0 1 9.6 4.2 8.4 8.4 0 1 0 19.8 14.4Z"
                 fill="currentColor"
               />
             </svg>
           )}
         </button>
+        )}
       </div>
     </header>
   );

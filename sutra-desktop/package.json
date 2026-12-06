@@ -1,8 +1,9 @@
 {
   "name": "sutra-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.1",
   "type": "module",
+  "license": "MIT OR Apache-2.0",
   "description": "阅藏 · 桌面端（macOS / Windows）",
   "scripts": {
     "dev": "vite",

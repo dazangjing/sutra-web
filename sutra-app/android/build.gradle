@@ -14,7 +14,11 @@ buildscript {
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.7.2'
-        classpath 'com.google.gms:google-services:4.4.2'
+        // ⚠ **勿加 `com.google.gms:google-services`** ——
+        //   阅藏不用推送（建议与纠错皆经 GitHub Issue），故无此需；
+        //   且 F-Droid 之收录政策明文排斥 GMS
+        //   （"Firebase and GMS are some notable examples of non-FOSS
+        //     libs that are not accepted"），故不可声明之。
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files

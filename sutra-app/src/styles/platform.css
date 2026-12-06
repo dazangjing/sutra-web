@@ -60,7 +60,7 @@
 }
 
 /* ── 品牌之副题「遍阅大藏 · 云水禅心」：移动端一律不显 ────────────
-   顶栏须容一级目录之通览（七项），副题徒占其位。
+   顶栏须容一级目录之通览（六项），副题徒占其位。
    **此非窄屏之限** —— 移动端之平板（>560px）亦不显，
    故此规则置于媒体查询之外（桌面端则保留其副题，
    见 `sutra-desktop/src/styles/platform.css` —— 桌面端无此条）。
@@ -78,7 +78,7 @@
 
    今之制（窄屏重构）：
    ① 左侧一级目录移至顶栏**通览**（`TitleBar` 之 `compact`）——
-      一级目录七项（首页、大藏经、入门、禅宗、专辑、近代著作、
+      一级目录六项（首页、大藏经、入门、禅宗、专辑、
       关于）自左至右平陈于顶栏，**宽度不足者折入右侧「更多」下拉**
       （折叠之界由 JS 实测各项目之实宽而定）；
       故**左栏不复存在**（`App.tsx` 不渲染 `Sidebar`）；
@@ -110,19 +110,29 @@
     padding: 0 8px;
   }
 
-  /* 检索：窄屏收为 15px（放大镜之钮），聚焦方展开
+  /* 检索：窄屏收为放大镜之钮，聚焦方展开
      —— 共享层 `.titlebar-search.is-compact` 已定其宽度与展开之动画，
-     此处只须免其夺取弹性空间（否则目录通览无地可陈）。 */
+     此处只须免其夺取弹性空间（否则目录通览无地可陈）。
+     ⚠ **其宽须为 44px**（非 15px）—— 触控目标之命中区不得小于
+     44×44 pt（Apple HIG）；15px 之钮虽小，命中区不可小。
+     故其占 44px 之槽，而放大镜之图仍为 18px，居于槽心。 */
   .titlebar-search.is-compact {
-    flex: 0 0 15px;
-    width: 15px;
-    min-width: 15px;
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .titlebar-search.is-compact svg {
+    width: 18px;
+    height: 18px;
   }
 
   .titlebar-search.is-compact:focus-within {
     flex: 0 0 140px;
     width: 140px;
     min-width: 140px;
+    height: 44px;
   }
 
   /* 目录通览：弹性占满余宽；不足者由 JS 折入「更多」 */
@@ -140,6 +150,20 @@
   .titlebar-more {
     flex-shrink: 0;
   }
+
+  /* 触控区：图标钮之命中区不得小于 44×44 pt（Apple HIG:
+     "a button needs a hit region of at least 44x44 pt"）。
+     移动端之顶栏诸钮（更多／设置）皆至 44×44 —— 视觉尺寸本
+     28×26，命中区则外扩；各钮各占一槽，故命中区不重叠。 */
+  .titlebar-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* 一级目录之项亦为触控目标，高度亦至 44 */
+  .titlebar-nav-item {
+    height: 44px;
+  }
 }
 
 /* 侧栏：左侧避让（横屏刘海）
@@ -151,7 +175,7 @@
 
 /* ── 主体：单栏 ────────────────────────────────────────────────
    移动端无左栏 —— 一级目录（首页、大藏经、入门、禅宗、专辑、
-   近代著作、关于）移至顶栏「更多」下拉，故主体只余内容区。
+   关于）移至顶栏「更多」下拉，故主体只余内容区。
    共享层 `.app-body` 为两栏网格（auto + 1fr），于移动端改为
    单栏（内容区独占）。 */
 .app-body {
@@ -174,4 +198,32 @@
 /* 正文纸面：底部避让手势条，末行不致被遮 */
 .reader-paper {
   padding-bottom: calc(30px + var(--yzj-safe-bottom));
+}
+
+/* ── 阅读器工具条：触控区 ──────────────────────────────────────
+   工具条诸钮（字号／简繁三钮／搜索／书架／批注／全屏／导出）
+   于移动端皆为触控目标，命中区不得小于 44×44 pt（Apple HIG）。
+   共享层 `.tool-btn` 为 26×24（桌面之鼠标环境足矣），故于
+   移动端放大至 44×44 —— 七钮并排则超一屏之宽，故令工具条
+   **横向可滚**（`overflow-x: auto`），钮之序不变。 */
+.reader-toolbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.reader-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 各项不压缩 —— 否则可滚之容器会挤扁分段控件（其三段遂折为三行） */
+.reader-toolbar > * {
+  flex-shrink: 0;
+}
+
+.tool-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
 }

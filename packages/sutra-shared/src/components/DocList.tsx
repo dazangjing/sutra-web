@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../i18n/index.ts';
 import type { Collection } from '../lib/collections.ts';
 import type { DocMeta } from '../lib/types.ts';
 import { useSpacePaging } from '../lib/space-paging.ts';
@@ -19,10 +20,18 @@ const PAGE = 20;
 const GROUP_PAGE = 20;
 /** 滚动距底多少像素之内即自动续载 */
 const NEAR_BOTTOM = 400;
-/** 五大归类之键序（DIVISION_GROUP 之值域），定部类 tab 次序 */
-const GROUP_ORDER = ['经', '律', '论', '注疏与史料', '近代撰述与其他'];
+/** 五大归类之键序（DIVISION_GROUP 之值域），定部类 tab 次序
+ *  —— 存**i18n 键**而非中文，故可随界面语言而变 */
+const GROUP_ORDER_KEYS = [
+  'doclist.group.sutra',
+  'doclist.group.vinaya',
+  'doclist.group.treatise',
+  'doclist.group.commentary',
+  'doclist.group.modern',
+];
 
 export default function DocList({ docs, onOpenDoc, title, subtitle, collection }: Props) {
+  const t = useT();
   const [shown, setShown] = useState(PAGE);
   const [filter, setFilter] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
@@ -68,13 +77,14 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
     if (!isTripitaka) return null;
     const counts = new Map<string, number>();
     for (const d of docs) {
-      const name = d.division || '未分部类';
+      const name = d.division || t('doclist.undivided');
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     if (counts.size === 0) return null;
     const ordered: string[] = [];
     const seen = new Set<string>();
-    for (const group of GROUP_ORDER) {
+    for (const groupKey of GROUP_ORDER_KEYS) {
+      const group = t(groupKey);
       for (const [name, g] of Object.entries(DIVISION_GROUP)) {
         if (g === group && counts.has(name)) {
           seen.add(name);
@@ -94,7 +104,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
   /** 先依部类页签取子集，再施文本过滤（先 tab 后过滤） */
   const divisionFiltered = useMemo(() => {
     if (!division) return docs;
-    return docs.filter((d) => (d.division || '未分部类') === division);
+    return docs.filter((d) => (d.division || t('doclist.undivided')) === division);
   }, [docs, division]);
 
   const filtered = useMemo(() => {
@@ -108,7 +118,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
         d.canon.toLowerCase().includes(q) ||
         d.division.toLowerCase().includes(q),
     );
-  }, [divisionFiltered, filter]);
+  }, [divisionFiltered, filter, t]);
 
   /** 按集合之部类分组；无部类者返回 null（平铺陈列） */
   const groups = useMemo(() => {
@@ -126,7 +136,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
       })
       .filter((g) => g.items.length > 0);
     const rest = filtered.filter((d) => !used.has(d.id));
-    if (rest.length > 0) list.push({ key: '__rest', title: '其他', items: rest });
+    if (rest.length > 0) list.push({ key: '__rest', title: t('doclist.group.rest'), items: rest });
     return list;
   }, [collection, filtered]);
 
@@ -155,7 +165,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
           {d.byline && `${d.byline} · `}
           {d.canon && `${d.canon} · `}
           {d.division && `${d.division} · `}
-          {d.juanCount > 0 && `${d.juanCount} 卷`}
+          {d.juanCount > 0 && t('unit.juan', { n: d.juanCount })}
         </span>
       </span>
     </button>
@@ -167,7 +177,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
         <div className="panel-title">{title}</div>
         <div className="panel-sub">{subtitle}</div>
         {divisionTabs && (
-          <div className="division-tabs" role="tablist" aria-label="部类">
+          <div className="division-tabs" role="tablist" aria-label={t('doclist.division')}>
             <button
               type="button"
               role="tab"
@@ -175,20 +185,20 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
               className={division === '' ? 'division-tab is-active' : 'division-tab'}
               onClick={() => selectDivision('')}
             >
-              全部
+              {t('doclist.all')}
               <span className="division-tab-count">{docs.length.toLocaleString('en-US')}</span>
             </button>
-            {divisionTabs.map((t) => (
+            {divisionTabs.map((tab) => (
               <button
                 key={t.name}
                 type="button"
                 role="tab"
-                aria-selected={division === t.name}
-                className={division === t.name ? 'division-tab is-active' : 'division-tab'}
-                onClick={() => selectDivision(t.name)}
+                aria-selected={division === tab.name}
+                className={division === tab.name ? 'division-tab is-active' : 'division-tab'}
+                onClick={() => selectDivision(tab.name)}
               >
-                {t.name}
-                <span className="division-tab-count">{t.count.toLocaleString('en-US')}</span>
+                {tab.name}
+                <span className="division-tab-count">{tab.count.toLocaleString('en-US')}</span>
               </button>
             ))}
           </div>
@@ -204,8 +214,8 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
               setFilter(e.target.value);
               setShown(PAGE);
             }}
-            placeholder="在本篇目内过滤（篇名 / 译者 / 藏经编号 / 部类）"
-            aria-label="过滤篇目"
+            placeholder={t('doclist.filter.placeholder')}
+            aria-label={t('doclist.filter.aria')}
           />
           {filter && (
             <button
@@ -216,7 +226,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
                 setShown(PAGE);
               }}
             >
-              清空
+              {t('doclist.clear')}
             </button>
           )}
         </div>
@@ -225,8 +235,8 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
       <div className="panel-scroll" ref={scrollRef} onScroll={onScroll}>
         {filtered.length === 0 ? (
           <div className="empty">
-            <div className="empty-mark">空</div>
-            <div>无匹配篇目</div>
+            <div className="empty-mark">{t('empty.mark.empty')}</div>
+            <div>{t('doclist.empty')}</div>
           </div>
         ) : groups ? (
           <div className="doc-groups">
@@ -249,7 +259,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
                           setExpandedGroups((prev) => ({ ...prev, [g.key]: true }))
                         }
                       >
-                        展开其余 {(g.items.length - GROUP_PAGE).toLocaleString('en-US')} 篇
+                        {t('doclist.expandRest', { n: (g.items.length - GROUP_PAGE).toLocaleString('en-US') })}
                       </button>
                     </div>
                   )}
@@ -271,7 +281,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
                 setShown((s) => Math.min(s + PAGE, filtered.length));
               }}
             >
-              载入更多（尚余 {(filtered.length - shown).toLocaleString('en-US')} 篇）
+              {t('doclist.loadMore', { n: (filtered.length - shown).toLocaleString('en-US') })}
             </button>
           </div>
         )}

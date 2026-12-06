@@ -1,0 +1,153 @@
+# 阅藏 · F-Droid 元数据（fdroiddata 之 metadata/com.yuezangjing.app.yml）
+#
+# 提交至 <https://gitlab.com/fdroid/fdroiddata> 之合并请求。
+# 字段之义见 <https://f-droid.org/docs/Build_Metadata_Reference/>。
+#
+# ⚠ **提交前须完成者**（详见 sutra-release/fdroid/README.md）：
+#   1. `commit` 改为**完整之 commit 哈希**（官方明文：「Don't use branch
+#      name or tag name. The full commit hash should be used」）；
+#   2. `CORPUS_SHA256` 之实值填入 `build:` 段之环境变数；
+#   3. 语料快照之 release 须为**已发布且公开**者（构建机无令牌，
+#      draft 或私有者取不到）；
+#   4. ~~类别 B 四部之授权说明~~ —— 类别 B 已于 v1.0.1 整体移除，
+#      全库皆 CC BY-NC-SA 4.0，此审核疑虑随之消解。
+
+Categories:
+  - Reading
+  - Religion
+
+License: MIT
+AuthorName: 传魁居士 / Jinkui
+AuthorEmail: yuezangjing@163.com
+AuthorWebSite: https://yuezangjing.com/
+
+Name: 阅藏 · 大藏经阅读
+Summary: 完全离线之中文简体佛学阅读软件，内置 CBETA 大藏经全量语料
+
+WebSite: https://yuezangjing.com/
+SourceCode: https://github.com/dazangjing/sutra-web
+IssueTracker: https://github.com/dazangjing/sutra-web/issues
+
+Translation: https://github.com/dazangjing/sutra-web/tree/main/fastlane/metadata/android
+
+Description: |
+  阅藏是免费的中文简体佛学阅读软件 —— 简体阅读，全程离线，永久免费。
+
+  本应用内置 CBETA 中華電子佛典協會 XML P5 整理本之全量大藏经语料，
+  下载安装即用，全程不依赖网络。
+
+  ◆ 全量语料
+  4,747 篇（简体）／4,733 篇（繁体）· 232,743,071 字 · 18,161 卷，
+  经律论注疏，按二十六部类分置，另有 15 个专辑横跨全藏。
+
+  ◆ 简体优先，繁简可对
+  正文为简体中文，减少阅读障碍；同时提供繁体底本与简繁对照阅读 ——
+  繁体底本逐字未改，可按原典核对。
+
+  ◆ 离线
+  语料、倒排索引与阅读进度皆存于本机，无账号、无广告、无追踪，
+  不向任何服务器发送数据。
+
+  ◆ 检索与批注
+  全库全文检索（本地索引，毫秒级响应）；划线、批注、纠错皆可导出
+  为 Markdown；任一篇正文可导出为 PDF（篇末附版权声明）。
+
+  ◆ 界面语言
+  简体中文、繁體中文、English、日本語、한국어、ภาษาไทย、မြန်မာစာ、
+  Tiếng Việt、བོད་སྐད 共九语；正文之简繁二式与界面语言互不相干。
+
+MaintainerNotes: |
+  ## 语料之来源与授权
+
+  本应用之**代码与「阅藏经之 Markdown 格式」**（抬头字段与顺序、目录与
+  正文之界、卷品层级、偈颂引用块、段序 data-para、图片与字形图引用写法、
+  繁简对照左右栏之约定）以 **MIT License 或 Apache License 2.0** 双许可
+  释出，著作权人为阅藏编委会（Yuezangjing Editorial Board）。
+
+  **经文正文**依 CBETA 電子佛典基金會 XML P5 整理本：
+
+  本应用收录之全部经文（**无一例外**）皆适用 **CC BY-NC-SA 4.0**。
+  CBETA 类别 B 之四部著作（《印順法師佛學著作集》《呂澂佛學著作集》
+  《太虛大師全書》《演培法師全集》，共 102 篇）不适用 CC 条款、
+  权利各归其著作权人，故**不收录、不分发**（v1.0.1 起）。
+
+  许可与授权之完整说明见 <https://yuezangjing.com/copyright.html>；
+  语料目录内之 LICENSE 档逐项载明（简体版与繁体版各一）。
+
+  ## 语料之取得（F-Droid 构建时）
+
+  语料**不在源码仓库内**（体积逾 1.5 GB），故于构建时自
+  **已发布且公开**之 GitHub Release 取**已校验之语料快照**：
+  下载单个 zip 资产 `sutra-md.zip`，核对**整包之 SHA-256**
+  （固定于构建命令内，故构建可复现；GitHub 资产另载 `digest`
+  字段可资比对）。
+  快照之制作见 sutra-release/fdroid/publish-snapshot.sh。
+
+  先例可循：F-Droid 官方仓库之 LibreBible 亦为「GPL 应用 ＋ 外取之
+  圣经数据库」之同构设计。
+
+  ## 构建之耗时
+
+  语料快照之下载与解包约需 10–20 分钟（视构建机之带宽而定），
+  故于 `timeout` 段放宽至 4 小时（默认 7200 秒不足）。
+
+  ## 无追踪
+
+  本应用不含任何第三方 SDK（分析／广告／崩溃上报皆无），不收集
+  任何数据，不向任何服务器发送数据。唯二之对外请求为：
+  ①「检查更新」向 GitHub API 只读请求版本号；②「提交建议／纠错」
+  点击后打开浏览器前往 GitHub Issues（由用户自行提交）。
+
+  ## 内容分级
+
+  经文为历史文献之数字化呈现，不含暴力、情色、赌博或粗俗语；
+  不提供算命、占卜、开光、择日、法会安排、募捐、代祈、代修等服务，
+  亦不提供讲经讲道、传法授戒、主持仪式等服务。
+
+RepoType: git
+Repo: https://github.com/dazangjing/sutra-web
+
+Builds:
+  - versionName: '1.0.1'
+    versionCode: 3
+    # ⚠ **须改为完整之 commit 哈希**（官方明文要求）
+    commit: 0000000000000000000000000000000000000000
+    # 构建超时：默认 7200 秒不足（语料快照之下载与解包逾之），
+    # 故放宽至 4 小时（14400 秒）。
+    timeout: 14400
+    # 构建：先取 Node 与 pnpm，再装依赖、取语料快照、构建前端与 APK。
+    #
+    # ⚠ **环境变量须内联于命令** —— `build:` 以 `bash -e -u` 执行，
+    #   而 metadata 之 `Builds` 并无 `env` 字段（fdroidserver 之
+    #   `metadata.Build` 白名单：无 `env`），故不可另设 `env:` 段。
+    #
+    # 语料快照之 tag、资产名与整包 SHA-256。
+    # 快照 release 之 tag 为 `corpus-v<版本>`（**版本号与应用之 release
+    # 版本相同** —— 如应用 v1.0.0 → 快照 corpus-v1.0.0），
+    # 资产为**单个 zip** `sutra-md.zip`（内含移动端语料包
+    # `sutra-app/public/corpus/` —— F-Droid 只构建 Android，故此即足）。
+    # SHA-256 一变即构建不复现，故其值须随快照之制作而更新，
+    # 并与 `docs/f-droid.md` 所记一致。
+    build: |
+      SUTRA_FDROID_CORPUS_TAG=corpus-v1.0.1 SUTRA_FDROID_CORPUS_REPO=dazangjing/sutra-web SUTRA_FDROID_CORPUS_ASSET=sutra-md.zip SUTRA_FDROID_CORPUS_SHA256=a0a88f0c74cb684b72454bf51a4c37b1338e05b8d6818328862a329f2ce75903 bash sutra-release/fdroid/build.sh
+    # 产物路径（相对 subdir）
+    output: sutra-app/android/app/build/outputs/apk/release/app-release-unsigned.apk
+    # 语料快照之分卷（构建时下载）—— 免其入源码 tarball
+    # （F-Droid 扫描源码时会发现二进制文件）
+    scanignore:
+      - fdroid-corpus
+      - sutra-app/public/corpus
+      - sutra-app/android/app/src/main/assets/public
+      - '*.apk'
+      - '*.tar.gz'
+      - '*.part-*'
+
+# ℹ **不设 `AllowedAPKSigningKeys`** —— 该段用于「上游提供已签名之
+#   二进制」之情形（以其签名钥为凭，校验所收之 APK 皆为上游所签）。
+#   阅藏之 APK 由 F-Droid 自源码构建、由 F-Droid 自签，故无须此段；
+#   误设反而会以错误之钥拒收己身所建之包。
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: '1.0.0'
+CurrentVersionCode: 2

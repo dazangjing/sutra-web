@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useT } from '../i18n/index.ts';
 import type { DocMeta, LocalState } from '../lib/types.ts';
 
 interface Props {
@@ -21,18 +22,20 @@ export default function NotesPanel({ docs, local, onOpenDoc, onRemove, onExport 
 
   const total = groups.reduce((n, g) => n + g.list.length, 0);
 
+  const t = useT();
+
   return (
     <>
       <div className="panel-head">
-        <div className="panel-title">批注</div>
+        <div className="panel-title">{t('panel.notes.title')}</div>
         <div className="panel-sub">
-          {total} 条批注 · 涉 {groups.length} 篇
-          {total > 0 && ' · 可导出为 Markdown'}
+          {t('panel.notes.count', { n: total, m: groups.length })}
+          {total > 0 && ` ${t('panel.notes.exportable')}`}
         </div>
         {total > 0 && (
           <div style={{ marginTop: 11 }}>
             <button type="button" className="chip is-active" onClick={onExport}>
-              导出摘录与批注
+              {t('panel.notes.export')}
             </button>
           </div>
         )}
@@ -41,10 +44,10 @@ export default function NotesPanel({ docs, local, onOpenDoc, onRemove, onExport 
       <div className="panel-scroll">
         {groups.length === 0 ? (
           <div className="empty">
-            <div className="empty-mark">注</div>
-            <div>尚无批注</div>
+            <div className="empty-mark">{t('empty.mark.notes')}</div>
+            <div>{t('panel.notes.empty')}</div>
             <div style={{ fontSize: 11.5, opacity: 0.75 }}>
-              阅读时选中正文文字，即可添加批注
+              {t('panel.notes.hint')}
             </div>
           </div>
         ) : (
@@ -65,7 +68,7 @@ export default function NotesPanel({ docs, local, onOpenDoc, onRemove, onExport 
                       <div className={a.underline ? 'annotation-text is-underlined' : 'annotation-text'}>
                         「{a.quote}」
                       </div>
-                      {a.underline && <div className="annotation-tag">划线</div>}
+                      {a.underline && <div className="annotation-tag">{t('panel.notes.underline')}</div>}
                       {a.note && <div className="annotation-note">{a.note}</div>}
                       <div className="mono" style={{ marginTop: 5, fontSize: 10.5, opacity: 0.6 }}>
                         第 {a.paragraph + 1} 段
@@ -75,8 +78,8 @@ export default function NotesPanel({ docs, local, onOpenDoc, onRemove, onExport 
                       type="button"
                       className="annotation-del"
                       onClick={() => onRemove(g.doc.id, i)}
-                      title="删除批注"
-                      aria-label="删除批注"
+                      title={t('panel.notes.delete')}
+                      aria-label={t('panel.notes.delete')}
                     >
                       ✕
                     </button>

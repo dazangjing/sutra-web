@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n/index.ts';
 import type { SearchHit } from '../lib/types.ts';
 import ImageMark from './ImageMark';
 
@@ -39,6 +40,7 @@ export default function SearchPanel({
   onRequestSnippet,
   docCount,
 }: Props) {
+  const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   /** 卡片元素（id → 元素），供 IntersectionObserver 观察 */
   const cardRefs = useRef(new Map<string, HTMLElement>());
@@ -90,12 +92,16 @@ export default function SearchPanel({
   return (
     <>
       <div className="panel-head">
-        <div className="panel-title">检索</div>
-        <div className="panel-sub">全站 {total.toLocaleString('en-US')} 篇 · 本地索引，离线可用</div>
+        <div className="panel-title">{t('panel.search.title')}</div>
+        <div className="panel-sub">
+          {t('panel.search.corpus', { n: total.toLocaleString('en-US') })}
+        </div>
         {query && (
           <div className="search-meta">
             <span>
-              {searching ? '检索中…' : `命中 ${total.toLocaleString('en-US')} 篇`}
+              {searching
+                ? t('panel.search.searching')
+                : t('panel.search.hits', { n: total.toLocaleString('en-US') })}
             </span>
             {!searching && total > 0 && <span>· {elapsedMs} ms</span>}
             {hits.length < total && !searching && (
@@ -108,10 +114,12 @@ export default function SearchPanel({
       <div className="panel-scroll" ref={scrollRef}>
         {!query ? (
           <div className="empty">
-            <div className="empty-mark">寻</div>
+            <div className="empty-mark">{t('empty.mark.search')}</div>
             <div>
-              于顶栏输入关键词，检索全站
-              {docCount !== undefined ? ` ${docCount.toLocaleString('en-US')} 篇` : ''}经文
+              {t('panel.search.hint')}
+              {docCount !== undefined
+                ? ` ${t('panel.search.inText', { n: docCount.toLocaleString('en-US') })}`
+                : ''}
             </div>
             <div style={{ fontSize: 11.5, opacity: 0.75 }}>
               支持篇名、繁体题名、译者、藏经编号、部类与正文全文
@@ -122,8 +130,8 @@ export default function SearchPanel({
           </div>
         ) : hits.length === 0 && !searching ? (
           <div className="empty">
-            <div className="empty-mark">空</div>
-            <div>未检索到匹配篇目</div>
+            <div className="empty-mark">{t('empty.mark.empty')}</div>
+            <div>{t('panel.search.empty')}</div>
           </div>
         ) : (
           <div className="doc-columns">

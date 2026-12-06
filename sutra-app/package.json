@@ -1,8 +1,9 @@
 {
   "name": "sutra-app",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
+  "license": "MIT OR Apache-2.0",
   "description": "阅藏 · 移动端（Android / iOS / 鸿蒙 OHOS）",
   "scripts": {
     "dev": "vite",

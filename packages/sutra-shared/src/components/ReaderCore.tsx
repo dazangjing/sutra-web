@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../i18n/index.ts';
 // 注：`html2canvas` 与 `jsPDF` **不静态引入** —— 二者（含 DOMPurify）
 // 占主包 672 KB / 905 KB（74%），而 PDF 导出乃鲜用之操作。改为
 // `handleExport` 内 `await import(...)`，俾启动不解析此 672 KB。
@@ -150,6 +151,7 @@ export default function Reader({
   onTocChange,
   onScrollToRegister,
 }: Props) {
+  const t = useT();
   const bodyRef = useRef<HTMLDivElement>(null);
   const stickyRef = useRef<HTMLElement>(null);
 
@@ -523,7 +525,7 @@ export default function Reader({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });
       const sheet = printSheetRef.current;
-      if (!sheet) throw new Error('PDF 渲染源未能就位');
+      if (!sheet) throw new Error(t('reader.pdfSourceMissing'));
       // 配图改写为 dataURL 并待加载毕（超时 3 秒放行，免个别图挂起整个导出）
       await prepareSheetImages(sheet);
       // 整幅渲染（2 倍取样），按 A4 切片组页
@@ -548,9 +550,15 @@ export default function Reader({
         pages.length,
       );
       if (!delivered) return; // 用户取消
-      alert(`已导出 PDF（${pages.length} 页，${(bytes.byteLength / 1024).toFixed(1)} KB）\n${delivered}`);
+      alert(
+        t('reader.exportPdfOk', {
+          pages: pages.length,
+          size: (bytes.byteLength / 1024).toFixed(1),
+          path: delivered,
+        }),
+      );
     } catch (e) {
-      alert(`导出 PDF 失败：${e instanceof Error ? e.message : String(e)}`);
+      alert(t('reader.exportPdfFail', { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setExportDoc(null);
     }
@@ -1092,17 +1100,17 @@ export default function Reader({
               <div className="boot-mark" style={{ width: 44, height: 44, fontSize: 22 }}>
                 阅
               </div>
-              <div className="reader-empty-text">正在开启…</div>
+              <div className="reader-empty-text">{t('reader.loading')}</div>
             </>
           ) : error ? (
             <>
               <div className="boot-mark err" style={{ width: 44, height: 44, fontSize: 22 }}>
                 阅
               </div>
-              <div className="reader-empty-text">此篇装载失败</div>
+              <div className="reader-empty-text">{t('reader.loadFailed')}</div>
               <div style={{ fontSize: 12, opacity: 0.7, maxWidth: 420 }}>{error}</div>
               <button type="button" className="chip" onClick={onBack}>
-                ← 返回目录
+                ← {t('reader.backToToc')}
               </button>
             </>
           ) : (
@@ -1121,7 +1129,9 @@ export default function Reader({
                   opacity="0.6"
                 />
               </svg>
-              <div className="reader-empty-text">阅 行到水穷处，坐看云起时</div>
+              <div className="reader-empty-text">
+                {t('reader.emptyLoading')} {t('reader.emptyMotto')}
+              </div>
               <div style={{ fontSize: 12, opacity: 0.7 }}>
                 自左侧目录择一篇，或于顶栏检索
               </div>
@@ -1147,7 +1157,11 @@ export default function Reader({
             {progressPercent !== null && (
               <span
                 className="reader-progress-num mono"
-                title={`已读 ${progressPercent}%（第 ${progressIndex + 1} / ${totalParas} 段）`}
+                title={t('reader.progress', {
+                  percent: progressPercent,
+                  index: progressIndex + 1,
+                  total: totalParas,
+                })}
               >
                 {progressPercent}%
               </span>
@@ -1156,8 +1170,8 @@ export default function Reader({
               type="button"
               className={`reader-bookmark${inShelf ? ' is-active' : ''}`}
               onClick={() => onToggleShelf(doc.id)}
-              title={inShelf ? '移出书架' : '加入书架'}
-              aria-label={inShelf ? '移出书架' : '加入书架'}
+              title={inShelf ? t('reader.removeShelf') : t('reader.addShelf')}
+              aria-label={inShelf ? t('reader.removeShelf') : t('reader.addShelf')}
               aria-pressed={inShelf}
             >
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -1236,8 +1250,8 @@ export default function Reader({
                 type="button"
                 className="tool-btn"
                 onClick={() => onReaderSize(Math.max(10, readerSize - 1))}
-                title="缩小字号"
-                aria-label="缩小字号"
+                title={t('reader.fontSmaller')}
+                aria-label={t('reader.fontSmaller')}
               >
                 A−
               </button>
@@ -1245,39 +1259,42 @@ export default function Reader({
                 type="button"
                 className="tool-btn"
                 onClick={() => onReaderSize(Math.min(26, readerSize + 1))}
-                title="放大字号"
-                aria-label="放大字号"
+                title={t('reader.fontLarger')}
+                aria-label={t('reader.fontLarger')}
               >
                 A+
               </button>
               <span className="tool-sep" />
-              <span className="tool-seg" role="group" aria-label="正文语言">
+              <span className="tool-seg" role="group" aria-label={t('reader.textLang')}>
                 <button
                   type="button"
                   className={`tool-text${mode === 'zh' ? ' is-active' : ''}`}
                   onClick={() => pickMode('zh')}
-                  title="简体中文"
+                  title={t('reader.lang.hans')}
+                  aria-label={t('reader.lang.hans')}
                   aria-pressed={mode === 'zh'}
                 >
-                  简体
+                  {t('reader.lang.hansShort')}
                 </button>
                 <button
                   type="button"
                   className={`tool-text${mode === 'tw' ? ' is-active' : ''}`}
                   onClick={() => pickMode('tw')}
-                  title="繁體中文"
+                  title={t('reader.lang.hant')}
+                  aria-label={t('reader.lang.hant')}
                   aria-pressed={mode === 'tw'}
                 >
-                  繁體
+                  {t('reader.lang.hantShort')}
                 </button>
                 <button
                   type="button"
                   className={`tool-text${mode === 'side' ? ' is-active' : ''}`}
                   onClick={() => pickMode('side')}
-                  title={mode === 'side' ? '退出繁简对照' : '繁简对照（简体左、繁体右）'}
+                  title={mode === 'side' ? t('reader.parallelOff') : t('reader.parallel')}
+                  aria-label={mode === 'side' ? t('reader.parallelOff') : t('reader.parallel')}
                   aria-pressed={mode === 'side'}
                 >
-                  对照
+                  {t('reader.parallelShort')}
                 </button>
               </span>
               <span className="tool-sep" />
@@ -1286,8 +1303,8 @@ export default function Reader({
                 className={`tool-btn${searchOpen ? ' is-active' : ''}`}
                 onClick={() => setSearchOpen((s) => !s)}
                 disabled={loading}
-                title="正文内搜索"
-                aria-label="正文内搜索"
+                title={t('reader.searchInDoc')}
+                aria-label={t('reader.searchInDoc')}
               >
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <circle
@@ -1311,8 +1328,8 @@ export default function Reader({
                 type="button"
                 className={`tool-btn${inShelf ? ' is-active' : ''}`}
                 onClick={() => onToggleShelf(doc.id)}
-                title={inShelf ? '移出书架' : '加入书架'}
-                aria-label={inShelf ? '移出书架' : '加入书架'}
+                title={inShelf ? t('reader.removeShelf') : t('reader.addShelf')}
+                aria-label={inShelf ? t('reader.removeShelf') : t('reader.addShelf')}
               >
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <path
@@ -1328,8 +1345,8 @@ export default function Reader({
                 type="button"
                 className={`tool-btn${showNotes ? ' is-active' : ''}`}
                 onClick={() => setShowNotes((s) => !s)}
-                title="批注"
-                aria-label="批注"
+                title={t('titlebar.notes')}
+                aria-label={t('titlebar.notes')}
               >
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <path
@@ -1345,8 +1362,8 @@ export default function Reader({
                 type="button"
                 className="tool-btn"
                 onClick={() => void getReaderPlatform().toggle()}
-                title="全屏阅读"
-                aria-label="全屏阅读"
+                title={t('reader.fullscreen')}
+                aria-label={t('reader.fullscreen')}
               >
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <path
@@ -1364,8 +1381,8 @@ export default function Reader({
                 className="tool-btn"
                 onClick={() => void handleExport()}
                 disabled={!!exportDoc}
-                title="导出 PDF（即时生成 PDF 文件）"
-                aria-label="导出 PDF"
+                title={t('reader.exportPdfTitle')}
+                aria-label={t('reader.exportPdf')}
               >
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <path
@@ -1399,16 +1416,16 @@ export default function Reader({
                           stepSearch(e.shiftKey ? -1 : 1);
                         }
                       }}
-                      placeholder="本篇内搜索"
+                      placeholder={t('reader.docSearch')}
                       autoFocus
-                      aria-label="本篇内搜索"
+                      aria-label={t('reader.docSearch')}
                     />
                     <button
                       type="button"
                       className="doc-search-close"
                       onClick={closeSearch}
-                      title="关闭正文内搜索"
-                      aria-label="关闭正文内搜索"
+                      title={t('reader.closeSearch')}
+                      aria-label={t('reader.closeSearch')}
                     >
                       <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
                         <path
@@ -1424,7 +1441,7 @@ export default function Reader({
                   <div className="doc-search-row">
                     <span className="doc-search-count mono">
                       {searchBusy
-                        ? '载入中…'
+                        ? t('reader.loading')
                         : searchHits.length === 0
                           ? '0/0'
                           : `${searchIdx + 1}/${searchHits.length}`}
@@ -1434,8 +1451,8 @@ export default function Reader({
                       className="tool-btn doc-search-nav"
                       onClick={() => stepSearch(-1)}
                       disabled={searchHits.length === 0}
-                      title="上一处"
-                      aria-label="上一处"
+                      title={t('reader.prevMatch')}
+                      aria-label={t('reader.prevMatch')}
                     >
                       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                         <path
@@ -1453,8 +1470,8 @@ export default function Reader({
                       className="tool-btn doc-search-nav"
                       onClick={() => stepSearch(1)}
                       disabled={searchHits.length === 0}
-                      title="下一处"
-                      aria-label="下一处"
+                      title={t('reader.nextMatch')}
+                      aria-label={t('reader.nextMatch')}
                     >
                       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                         <path
@@ -1504,16 +1521,18 @@ export default function Reader({
           {mode === 'side' ? (
             <div className="reader-cols">
               <div className="reader-col reader-col-zh">
-                <div className="reader-col-cap mono">简体</div>
+                <div className="reader-col-cap mono">{t('reader.lang.hans')}</div>
                 <div className="prose-zen">{renderParas(doc.paragraphs, true)}</div>
               </div>
               <div className="reader-col reader-col-tw" data-side-tw="1">
-                <div className="reader-col-cap mono">繁体</div>
+                <div className="reader-col-cap mono">{t('reader.lang.hant')}</div>
                 <div className="prose-zen">
                   {tw.error ? (
-                    <div className="reader-col-note">繁体正文載入失败：{tw.error}</div>
+                    <div className="reader-col-note">
+                      {t('reader.traditionalFailed', { error: tw.error })}
+                    </div>
                   ) : tw.paragraphs.length === 0 ? (
-                    <div className="reader-col-note">繁体正文載入中…</div>
+                    <div className="reader-col-note">{t('reader.traditionalLoading')}</div>
                   ) : (
                     renderParas(tw.paragraphs, false)
                   )}
@@ -1523,9 +1542,11 @@ export default function Reader({
           ) : mode === 'tw' ? (
             <div className="prose-zen">
               {tw.error ? (
-                <div className="reader-col-note">繁体正文載入失败：{tw.error}</div>
+                <div className="reader-col-note">
+                  {t('reader.traditionalFailed', { error: tw.error })}
+                </div>
               ) : tw.paragraphs.length === 0 ? (
-                <div className="reader-col-note">繁体正文載入中…</div>
+                <div className="reader-col-note">{t('reader.traditionalLoading')}</div>
               ) : (
                 renderParas(tw.paragraphs, true)
               )}
@@ -1554,7 +1575,7 @@ export default function Reader({
                         「{a.quote}」
                       </div>
                       {a.underline && (
-                        <div className="annotation-tag">划线</div>
+                        <div className="annotation-tag">{t('reader.underline')}</div>
                       )}
                       {a.note && <div className="annotation-note">{a.note}</div>}
                       <div style={{ marginTop: 5, fontSize: 10.5, opacity: 0.6 }} className="mono">
@@ -1565,8 +1586,8 @@ export default function Reader({
                       type="button"
                       className="annotation-del"
                       onClick={() => onRemoveAnnotation(doc.id, i)}
-                      title="删除批注"
-                      aria-label="删除批注"
+                      title={t('panel.notes.delete')}
+                      aria-label={t('panel.notes.delete')}
                     >
                       ✕
                     </button>
@@ -1586,7 +1607,7 @@ export default function Reader({
                 className="reader-nav-item"
                 onClick={() => onOpenDoc(prev.id)}
               >
-                <span className="reader-nav-label">← 上一篇</span>
+                <span className="reader-nav-label">{t('reader.prevDoc')}</span>
                 <span className="reader-nav-title">{prev.title}</span>
               </button>
             ) : (
@@ -1598,7 +1619,7 @@ export default function Reader({
                 className="reader-nav-item is-next"
                 onClick={() => onOpenDoc(next.id)}
               >
-                <span className="reader-nav-label">下一篇 →</span>
+                <span className="reader-nav-label">{t('reader.nextDoc')}</span>
                 <span className="reader-nav-title">{next.title}</span>
               </button>
             ) : (
@@ -1622,7 +1643,7 @@ export default function Reader({
               type="button"
               className={`sel-pop-tool${copied ? ' is-active' : ''}`}
               onClick={() => void commitCopy()}
-              title="复制选中之文字"
+              title={t('reader.copySelection')}
             >
               <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
                 <rect
@@ -1643,13 +1664,13 @@ export default function Reader({
                   strokeLinecap="round"
                 />
               </svg>
-              {copied ? '已复制' : '复制'}
+              {copied ? t('reader.copied') : t('reader.copy')}
             </button>
             <button
               type="button"
               className={`sel-pop-tool${popMode === 'underline' ? ' is-active' : ''}`}
               onClick={() => togglePop('underline')}
-              title="为选中文字加横线，并记入批注"
+              title={t('reader.markUnderline')}
             >
               <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
                 <path
@@ -1667,7 +1688,7 @@ export default function Reader({
               type="button"
               className={`sel-pop-tool${popMode === 'errata' ? ' is-active' : ''}`}
               onClick={() => togglePop('errata')}
-              title="指出正文之讹误"
+              title={t('reader.errata')}
             >
               <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
                 <path
@@ -1685,7 +1706,7 @@ export default function Reader({
               type="button"
               className={`sel-pop-tool${popMode === 'note' ? ' is-active' : ''}`}
               onClick={() => togglePop('note')}
-              title="就此文字加批注"
+              title={t('reader.noteOnText')}
             >
               <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
                 <path
@@ -1709,7 +1730,7 @@ export default function Reader({
               <textarea
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
-                placeholder="写下你的批注…"
+                placeholder={t('reader.notePlaceholder')}
                 autoFocus
               />
               <button
@@ -1728,7 +1749,7 @@ export default function Reader({
               <textarea
                 value={errataText}
                 onChange={(e) => setErrataText(e.target.value)}
-                placeholder="指出此处之讹误…"
+                placeholder={t('reader.errataPlaceholder')}
                 autoFocus
               />
               <button
@@ -1769,9 +1790,9 @@ export default function Reader({
             {(exportDoc.canon || exportDoc.division || exportDoc.juanCount > 0) && (
               <div className="print-meta">
                 {[
-                  exportDoc.canon ? `藏经 ${exportDoc.canon}` : '',
+                  exportDoc.canon ? t('reader.canon', { canon: exportDoc.canon }) : '',
                   exportDoc.division,
-                  exportDoc.juanCount > 0 ? `${exportDoc.juanCount} 卷` : '',
+                  exportDoc.juanCount > 0 ? t('unit.juan', { n: exportDoc.juanCount }) : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')}

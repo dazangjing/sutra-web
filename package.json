@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "阅藏 —— AI大藏经全集离线阅读（桌面端 / 移动端 两端一体，语料同源）",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "scripts": {
     "build": "node sutra_lib_tool/scripts/build-dist.mjs desktop",
     "build:all": "node sutra_lib_tool/scripts/build-dist.mjs all",

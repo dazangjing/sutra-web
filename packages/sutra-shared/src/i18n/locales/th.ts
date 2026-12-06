@@ -1,0 +1,285 @@
+/**
+ * ข้อความส่วนติดต่อผู้ใช้ · ภาษาไทย
+ *
+ * ชุดของกุญและลำดับของคีย์ยึดตาม `zh-CN.ts` (หลักฐานของคีย์) ——
+ * หากขาดคีย์ใดคีย์หนึ่ง คีย์นั้นจะย้อนกลับไปยังไฟล์หลักฐาน
+ * (`i18n/index.ts` ของ `t`).
+ *
+ * ศัพท์พุทธศาสนาเลือกใช้ตามความเข้าถึงของชาวพุทธแบบเถรวาท (นิกาย):
+ * พระไตรปิฎก = พระไตรปิฎก; สูตร = สูตร; ลักษณะ = ลักษณะ;
+ * คัมภีร์ = คัมภีร์; วินัย = วินัย; อรรถะ = อรรถะ; บทนิยาย = บทนิยาย;
+ * ชุดสังคม = ชุดสังคม; หมวดรวม = หมวดรวม; หมวดหมู่ = หมวดหมู่;
+ * ฉบับ = ฉบับ; เล่ม = เล่ม; บท = บท; ย่อหน้า = ย่อหน้า;
+ * ชั้นหนังสือ = ชั้นหนังสือ; รายการอ่าน = รายการอ่าน;
+ * ประวัติการอ่าน = ประวัติการอ่าน; หนังสือยอดนิยม = หนังสือยอดนิยม;
+ * บันทึกอ่าน = บันทึกอ่าน; ขีดเส้นใต้ = ขีดเส้นใต้; แจ้งแก้ไข = แจ้งแก้ไข;
+ * ตัวย่อ = ตัวย่อ; ตัวเต็ม = ตัวเต็ม; เทียบคู่ = เทียบคู่;
+ * คำแนะนำในการอ่าน = คำแนะนำในการอ่าน.
+ *
+ * ชื่อผลิตภัณฑ์: 「อ่านไตรปิฎก」 (อ่านไตรปิฎก) ——
+ * ใช้ชื่อเดียวกันทั้งเอกสาร; โครงการ/บัญชีสาธารณะของซอฟต์แวร์
+ * = อ่านไตรปิฎก-คัมภีร์.
+ *
+ * @module i18n/locales/th
+ */
+
+export const th: Record<string, string> = {
+  // ── ทั่วไป ──────────────────────────────────────────────────────
+  'app.name': 'อ่านไตรปิฎก',
+  'app.tagline': 'อ่านครบไตรปิฎก · ใจสงบดังเมฆน้ำ',
+  'app.close': 'ปิด',
+
+  // ── การนำทางระดับหลัก ─────────────────────────────────────────
+  'nav.home': 'หน้าแรก',
+  'nav.tripitaka': 'พระไตรปิฎก',
+  'nav.beginners': 'สำหรับผู้เริ่มต้น',
+  'nav.chan': 'พุทธศาสนานิกายจีน',
+  'nav.albums': 'ชุดสังคม',
+  'nav.about': 'เกี่ยวกับ',
+  'nav.group': 'ชุดสังคม',
+
+  // ── แถบด้านบน ──────────────────────────────────────────────────
+  'titlebar.hot': 'ยอดนิยม',
+  'titlebar.hot.title': 'ยอดนิยม — หนังสือที่ผู้คนอ่านมากที่สุด เรียงตามจำนวนผู้อ่าน',
+  'titlebar.shelf': 'ชั้นหนังสือ',
+  'titlebar.read': 'ประวัติการอ่าน',
+  'titlebar.read.title': 'ประวัติการอ่าน — หนังสือที่คุณอ่านแล้ว เรียงตามความคืบหน้าการอ่าน',
+  'titlebar.notes': 'บันทึกอ่าน',
+  'titlebar.errata': 'แจ้งแก้ไข',
+  'titlebar.suggest': 'ข้อเสนอแนะ',
+  'titlebar.suggest.title': 'ข้อเสนอแนะ — บอกความคิดเห็นของคุณ ระบบจะส่งเป็น GitHub issue ให้อัตโนมัติ',
+  'titlebar.toc': 'สารบัญ',
+  'titlebar.toc.title': 'สารบัญเล่ม-บท — แบ่งเป็นชั้นตามเล่ม (บท) แตะเพื่อไปยังที่ต้องการ',
+  'titlebar.more': 'อื่น ๆ',
+  'titlebar.more.title': 'อื่น ๆ — สารบัญและเครื่องมือ',
+  'titlebar.settings': 'ตั้งค่า',
+  'titlebar.nav.aria': 'การนำทางระดับหลัก',
+  'titlebar.nav.group': 'การนำทาง',
+  'titlebar.nav.func': 'เครื่องมือ',
+  'titlebar.appearance.group': 'รูปลักษณ์และภาษา',
+  'titlebar.search.placeholder': 'ค้นทั้งคลัง (ชื่อเรื่อง / ผู้แปล / เลขที่คัมภีร์ / เนื้อหา)',
+  'titlebar.search.aria': 'ค้นทั้งคลัง',
+  'titlebar.search.clear': 'ล้าง',
+  'titlebar.menu.export': 'ส่งออกของฉัน',
+  'titlebar.menu.export.desc': 'ชั้นหนังสือ ประวัติการอ่าน ความนิยม บันทึกอ่าน และการแจ้งแก้ไข รวมเป็นไฟล์เดียว',
+  'titlebar.menu.update': 'ตรวจสอบการอัปเดต',
+  'titlebar.menu.update.desc': 'เปรียบเทียบเวอร์ชันระยะไกลกับเวอร์ชันในเครื่อง แล้วแจ้งให้อัปเดต',
+  'titlebar.menu.about': 'เกี่ยวกับโปรแกรม',
+  'titlebar.menu.about.desc': 'ข้อมูลเวอร์ชันของโปรแกรม',
+  'titlebar.menu.aboutYuezan': 'เกี่ยวกับอ่านไตรปิฎก',
+  'titlebar.menu.aboutYuezan.desc': 'ที่มา ต้นทางของเนื้อหา และหลักการเรียบเรียง',
+  'titlebar.theme.toPaper': 'เปลี่ยนเป็นธีมสีขาว',
+  'titlebar.theme.toInk': 'เปลี่ยนเป็นธีมสีดำ',
+  'titlebar.theme.aria': 'เปลี่ยนธีม',
+  'titlebar.lang.aria': 'ภาษาของส่วนติดต่อผู้ใช้',
+  'titlebar.lang.title': 'ภาษาของส่วนติดต่อผู้ใช้ — แตะเพื่อเลือก',
+  'titlebar.lang.current': 'ปัจจุบัน: {name}',
+
+  // ── แถบด้านข้าง ────────────────────────────────────────────────
+  'sidebar.expand': 'ขยายแถบด้านข้าง',
+  'sidebar.collapse': 'ยุบแถบด้านข้าง',
+  'sidebar.expandKbd': 'ขยายแถบด้านข้าง (⌘B)',
+  'sidebar.collapseKbd': 'ยุบแถบด้านข้าง (⌘B)',
+
+  // ── แผงต่าง ๆ ───────────────────────────────────────────────────
+  'panel.search.title': 'ค้นหา',
+  'panel.search.searching': 'กำลังค้นหา…',
+  'panel.search.hits': 'พบ {n} เรื่อง',
+  'panel.search.corpus': 'ทั้งคลัง {n} เรื่อง · ดัชนีในเครื่อง ใช้ได้แบบออฟไลน์',
+  'panel.search.hint': 'พิมพ์คำค้นในแถบด้านบนเพื่อค้นทั้งคลัง',
+  'panel.search.inText': '{n} ย่อหน้าในเนื้อหา',
+  'panel.search.empty': 'ไม่พบเรื่องที่ตรงกัน',
+  'panel.hot.title': 'ยอดนิยม',
+  'panel.hot.count': '{n} เรื่อง · เรียงตามจำนวนผู้อ่าน',
+  'panel.hot.readers': 'มีผู้อ่าน {n} คน',
+  'panel.hot.empty': 'ยังไม่มีหนังสือยอดนิยม',
+  'panel.shelf.title': 'ชั้นหนังสือ',
+  'panel.shelf.count': '{n} เรื่องในชั้นหนังสือ',
+  'panel.shelf.exportable': '· ส่งออกเป็น Markdown ได้ทั้งหมด',
+  'panel.shelf.hint': 'ระหว่างอ่าน กดปุ่มที่คั่นหน้าเพื่อเก็บเรื่องไว้ในชั้นหนังสือ',
+  'panel.shelf.readTo': 'อ่านถึงย่อหน้าที่ {n}',
+  'panel.shelf.exportAll': 'ส่งออกทั้งหมดเป็น Markdown',
+  'panel.shelf.empty': 'ชั้นหนังสือยังว่างอยู่',
+  'panel.read.title': 'ประวัติการอ่าน',
+  'panel.read.count': 'อ่านแล้ว {n} เรื่อง',
+  'panel.read.sorted': '· เรียงตามความคืบหน้าการอ่าน',
+  'panel.read.readTo': 'อ่านถึงย่อหน้าที่ {n}',
+  'panel.read.empty': 'ยังไม่มีเรื่องที่อ่านแล้ว',
+  'panel.read.hint': 'เมื่ออ่านย่อหน้าไปแล้ว เรื่องที่อ่านจะปรากฏที่นี่',
+  'panel.notes.title': 'บันทึกอ่าน',
+  'panel.notes.count': '{n} บันทึก · ใน {m} เรื่อง',
+  'panel.notes.exportable': '· ส่งออกเป็น Markdown ได้',
+  'panel.notes.export': 'ส่งออกข้อความที่คั่นและบันทึกอ่าน',
+  'panel.notes.hint': 'ระหว่างอ่าน เลือกข้อความในเนื้อหาเพื่อเพิ่มบันทึกอ่าน',
+  'panel.notes.underline': 'ขีดเส้นใต้',
+  'panel.notes.empty': 'ยังไม่มีบันทึกอ่าน',
+  'panel.notes.delete': 'ลบบันทึกอ่าน',
+  'panel.errata.title': 'แจ้งแก้ไข',
+  'panel.errata.count': '{n} รายการแก้ไข · ใน {m} เรื่อง',
+  'panel.errata.hint': 'ระหว่างอ่าน เลือกข้อความในเนื้อหา แล้วกด「แจ้งแก้ไข」เพื่อชี้ข้อผิดพลาด',
+  'panel.errata.unique': 'รหัสระบุเอกลักษณ์',
+  'panel.errata.empty': 'ยังไม่มีรายการแก้ไข',
+  'panel.errata.delete': 'ลบรายการแก้ไข',
+  'panel.suggest.title': 'ข้อเสนอแนะ',
+  'panel.suggest.done': 'ส่งข้อเสนอแนะเรียบร้อยแล้ว ขอบคุณสำหรับความคิดเห็นของคุณ',
+  'panel.suggest.proposer': 'ผู้เสนอแนะ',
+  'panel.suggest.sign': '(เซ็นชื่อก็ได้)',
+  'panel.suggest.namePlaceholder': 'เช่น: คุณผู้ศรัทธา',
+  'panel.suggest.fieldTitle': 'หัวข้อ',
+  'panel.suggest.titlePlaceholder': 'สรุปข้อเสนอแนะของคุณในประโยคเดียว',
+  'panel.suggest.fieldBody': 'เนื้อหาข้อเสนอแนะ',
+  'panel.suggest.bodyPlaceholder': 'โปรดอธิบายข้อเสนอแนะของคุณอย่างละเอียด: ปัญหาที่พบ สิ่งที่ต้องการปรับปรุง และเหตุผล',
+  'panel.suggest.fieldTime': 'เวลาของระบบ',
+  'panel.suggest.submitting': 'กำลังส่ง…',
+  'panel.suggest.submit': 'ส่งข้อเสนอแนะ',
+
+  // ── แถบสถานะ ──────────────────────────────────────────────────
+  'statusbar.noDoc': 'ยังไม่ได้เลือกเรื่อง',
+  'statusbar.corpus': 'คลังในเครื่อง · ใช้ได้แบบออฟไลน์',
+  'statusbar.works': 'เรื่อง',
+  'statusbar.juan': 'จำนวนเล่ม',
+  'statusbar.chars': 'หมื่นตัวอักษร',
+  'statusbar.current': 'ปัจจุบัน',
+  'statusbar.paras': 'ย่อหน้า',
+  'statusbar.readTo': 'อ่านถึง',
+
+  // ── รายการเรื่อง ───────────────────────────────────────────────
+  'doclist.division': 'หมวดหมู่',
+  'doclist.filter.placeholder': 'กรองในรายการนี้ (ชื่อเรื่อง / ผู้แปล / เลขที่คัมภีร์ / หมวดหมู่)',
+  'doclist.filter.aria': 'กรองเรื่อง',
+  'doclist.empty': 'ไม่มีเรื่องที่ตรงกัน',
+  'doclist.undivided': 'ไม่ได้แยกหมวดหมู่',
+  'doclist.group.sutra': 'สูตร',
+  'doclist.group.vinaya': 'วินัย',
+  'doclist.group.treatise': 'อรรถะ',
+  'doclist.group.commentary': 'อรรถะประกอบและบันทึกประวัติ',
+  'doclist.group.modern': 'งานร่วมสมัยและอื่น ๆ',
+  'doclist.group.rest': 'อื่น ๆ',
+
+  // ── ตัวอ่าน ────────────────────────────────────────────────────
+  'reader.loading': 'กำลังเปิด…',
+  'reader.loadFailed': 'เปิดเรื่องนี้ไม่สำเร็จ',
+  'reader.progress': 'อ่านแล้ว {percent}% (ย่อหน้าที่ {index} จาก {total})',
+  'reader.addShelf': 'เพิ่มลงชั้นหนังสือ',
+  'reader.removeShelf': 'นำออกจากชั้นหนังสือ',
+  'reader.fontSmaller': 'ลดขนาดตัวอักษร',
+  'reader.fontLarger': 'เพิ่มขนาดตัวอักษร',
+  'reader.textLang': 'ภาษาของเนื้อหา',
+  'reader.lang.hans': 'ภาษาจีนตัวย่อ',
+  'reader.lang.hant': 'ภาษาจีนตัวเต็ม',
+  'reader.lang.hansShort': 'ย่อ',
+  'reader.lang.hantShort': 'เต็ม',
+  'reader.parallel': 'เทียบคู่ (ตัวย่อทางซ้าย ตัวเต็มทางขวา)',
+  'reader.parallelShort': 'เทียบคู่',
+  'reader.parallelOff': 'ออกจากการเทียบคู่',
+  'reader.traditionalLoading': 'กำลังโหลดเนื้อหาตัวเต็ม…',
+  'reader.traditionalFailed': 'โหลดเนื้อหาตัวเต็มไม่สำเร็จ: {error}',
+  'reader.exportPdfOk': 'ส่งออก PDF แล้ว ({pages} หน้า, {size} KB)\n{path}',
+  'reader.exportPdfFail': 'ส่งออก PDF ไม่สำเร็จ: {error}',
+  'reader.searchInDoc': 'ค้นหาในเนื้อหา',
+  'reader.docSearch': 'ค้นหาในเรื่องนี้',
+  'reader.closeSearch': 'ปิดการค้นหาในเนื้อหา',
+  'reader.fullscreen': 'อ่านเต็มหน้าจอ',
+  'reader.exportPdf': 'ส่งออก PDF',
+  'reader.exportPdfTitle': 'ส่งออก PDF (สร้างไฟล์ PDF ทันที)',
+  'reader.prevMatch': 'ผลก่อนหน้า',
+  'reader.nextMatch': 'ผลถัดไป',
+  'reader.underline': 'ขีดเส้นใต้',
+  'reader.copy': 'คัดลอก',
+  'reader.copySelection': 'คัดลอกข้อความที่เลือกไว้',
+  'reader.copied': 'คัดลอกแล้ว',
+  'reader.markUnderline': 'ขีดเส้นใต้ข้อความที่เลือกไว้ และบันทึกเข้าบันทึกอ่าน',
+  'reader.errata': 'ชี้ข้อผิดพลาดในเนื้อหา',
+  'reader.noteOnText': 'เพิ่มบันทึกอ่านในข้อความนี้',
+  'reader.notePlaceholder': 'เขียนบันทึกอ่านของคุณ…',
+  'reader.errataPlaceholder': 'ชี้ข้อผิดพลาดตรงนี้…',
+  'reader.prevDoc': '← เรื่องก่อนหน้า',
+  'reader.nextDoc': 'เรื่องถัดไป →',
+  'reader.pdfCanvasFailed': 'ไม่สามารถสร้างผืนผ้าแบบแบ่งหน้าได้',
+
+  // ── กล่องโต้ตอบ ────────────────────────────────────────────────
+  'dialog.aboutSoftware': 'เกี่ยวกับโปรแกรม',
+  'dialog.about.name': 'ชื่อโปรแกรม',
+  'dialog.about.version': 'หมายเลขเวอร์ชัน',
+  'dialog.about.platform': 'แพลตฟอร์มที่ใช้งาน',
+  'dialog.about.type': 'ประเภทโปรแกรม',
+  'dialog.about.typeValue': 'โปรแกรมอ่านพระไตรปิฎกแบบออฟไลน์ (โอเพนซอร์สและไม่หวังผลกำไรโดยสิ้นเชิง)',
+  'dialog.about.repo': 'คลังซอร์สโค้ด',
+  'dialog.about.download': 'ที่ดาวน์โหลด',
+  'dialog.about.author': 'ผู้จัดทำ',
+  'dialog.about.authorValue': 'ชวนกุ่ยจูชื่อ',
+  'dialog.about.contact': 'ช่องทางติดต่อ',
+  'dialog.about.license': 'สัญญาอนุญาต',
+  'dialog.about.licenseValue': 'โค้ด MIT; คลังคัมภีร์ตามฉบับเรียบเรียงของ CBETA (หมวด A เป็น CC BY-NC-SA 4.0; หมวด B อนุญาตตามสิทธิของเจ้าของแต่ละราย)',
+  'dialog.about.offlineNote': 'โปรแกรมใช้งานได้ทั้งหมดแบบออฟไลน์; การ「ตรวจสอบการอัปเดต」และการส่ง「ข้อเสนอแนะ」ต้องต่ออินเทอร์เน็ต',
+  'dialog.about.offlineNoteShort': 'โปรแกรมใช้งานได้ทั้งหมดแบบออฟไลน์; การ「ตรวจสอบการอัปเดต」ต้องต่ออินเทอร์เน็ต',
+  'dialog.update.title': 'ตรวจสอบการอัปเดต',
+  'dialog.update.current': 'เวอร์ชันปัจจุบัน',
+  'dialog.update.checking': 'กำลังตรวจสอบ…',
+  'dialog.update.latest': 'เป็นเวอร์ชันล่าสุดแล้ว',
+  'dialog.update.found': 'พบเวอร์ชันใหม่',
+  'dialog.update.manual': 'อัปเดตด้วยตนเอง',
+  'dialog.update.tag': 'แท็กเวอร์ชัน',
+  'dialog.update.allTags': 'ดูแท็กเวอร์ชันทั้งหมดที่อยู่ระยะไกล',
+
+  // ── หน้าเกี่ยวกับ ──────────────────────────────────────────────
+  'about.title': 'เกี่ยวกับอ่านไตรปิฎก',
+  'about.subtitle': 'ที่มา ต้นทางของเนื้อหา และหลักการเรียบเรียง',
+  'about.publisher': 'ผู้เผยแพร่และช่องทางติดต่อ',
+  'about.publisherDesc': 'ผู้เผยแพร่: ชวนกุ่ยจูชื่อ / Jinkui (บุคคลส่วนตัว ไม่ใช่องค์กร) · ถนนจุ่ยฮวน เขตหางโจว เมืองหังโจว มณฑลเจี้ยเจีย ประเทศจีน · อีเมล yuezangjing@163.com (คำถาม การแจ้งแก้ไข และข้อเสนอแนะ โปรดส่งมาที่นี่)',
+  'about.wechat': 'วีแชท',
+  'about.wechatDesc': 'ค้นหา「อ่านไตรปิฎก」ในวีแชท',
+  'about.wechatAlt': 'คิวอาร์โค้ดของบัญชีวีแชท「อ่านไตรปิฎก」— ค้นหา「อ่านไตรปิฎก」ในวีแชท',
+  'about.tech': 'เทคโนโลยี',
+  'about.license': 'สัญญาอนุญาตและที่มาของข้อมูล',
+
+  // ── หน้าแรก ────────────────────────────────────────────────────
+  'home.badge': 'โอเพนซอร์ส · การสำรวมตน · เจาะลึกเข้าไตรปิฎก · ปัญญาเติบโต',
+  'home.heroLead':
+    'พระคัมภีร์ได้รวบรวมและแปลตั้งแต่การสังเคราะห์ครั้งแรกจนถึงปัจจุบัน ผ่านการเปลี่ยนแปลงของภาษาและวัฒนธรรม ทั้งนี้เว็บไซต์นี้จัดเรียงตามสูตร วินัย อรรถะ และงานร่วมสมัย แล้วแปลงเป็นรูปแบบ markdown เพื่ออ่าน อ่านไตรปิฎก ช่วยลดทอนความลึกลับของศาสตร์ อ่านต้นฉบับได้อย่างมีประสิทธิภาพ',
+  'home.albumsIntro':
+    'ชุดสังคมไม่ได้จำกัดอยู่ที่หมวดหมู่ แต่ใช้สายสายของมหาสัยหรือวิชาชีพเป็นเส้น ครอบคลุมทั้งสูตร วินัย อรรถะ และอรรถะประกอบ เลือกมาหนึ่งชุดที่อ่านต่อเนื่องได้ แต่ละชุดมีทางเดินของตัวเอง และอยู่ในระดับเดียวกับสองหมวดใหญ่ข้างต้น',
+  'home.motto': 'เดินไปจนสุดสายน้ำ แล้วนั่งดูเมฆลอยขึ้น',
+  'home.albumsTitle': 'ชุดสังคม',
+  'home.allAlbums': 'ชุดสังคมทั้งหมด →',
+  'home.cta.read': 'เริ่มอ่าน',
+  'home.cta.stats': 'สถิติไตรปิฎก',
+  'home.cta.search': 'ค้นหาสารบัญ',
+  'home.stats.title': 'สถิติพระไตรปิฎก',
+  'home.stat.works': 'เรื่องที่รวบรวมไว้',
+  'home.stat.juan': 'เล่ม',
+  'home.stat.chars': 'หมื่นตัวอักษรในเนื้อหา',
+  'home.stat.albums': 'ชุดสังคม',
+
+  // ── เครื่องหมายบอกภาพ ─────────────────────────────────────────
+  'imageMark.text': 'เนื้อหามีภาพประกอบ',
+  'imageMark.count': 'เนื้อหามีภาพประกอบ {count} ภาพ',
+
+  // ── เครื่องหมายของสถานะว่าง (ตัวอักษรเดี่ยว) ───────────────
+  'empty.mark.search': 'ค้น',
+  'empty.mark.empty': 'ว่าง',
+  'empty.mark.hot': 'ยอดนิยม',
+  'empty.mark.shelf': 'ชั้น',
+  'empty.mark.read': 'อ่าน',
+  'empty.mark.notes': 'บันทึก',
+  'empty.mark.errata': 'แก้ไข',
+
+  // ── ข้อความเบ็ดเตล็ดอื่น ๆ ─────────────────────────────────────
+  'unit.juan': '{n} เล่ม',
+  'doclist.all': 'ทั้งหมด',
+  'doclist.clear': 'ล้าง',
+  'doclist.expandRest': 'ขยายอีก {n} เรื่อง',
+  'doclist.loadMore': 'โหลดเพิ่ม (เหลืออีก {n} เรื่อง)',
+  'errata.openDoc': 'เปิด《{title}》',
+  'reader.canon': 'คัมภีร์ {canon}',
+  'reader.emptyLoading': 'อ่าน',
+  'reader.emptyMotto': 'เดินไปจนสุดสายน้ำ แล้วนั่งดูเมฆลอยขึ้น',
+  'reader.pdfSourceMissing': 'แหล่งข้อมูลสำหรับเรนเดอร์ PDF ไม่พร้อมใช้งาน',
+  'reader.toc': 'สารบัญ',
+  'reader.backToToc': 'ย้อนกลับไปสารบัญ',
+  'suggest.cooldown': 'โปรดลองอีกครั้งใน {t}',
+  'suggest.minutes': '{m} นาที {s} วินาที',
+  'suggest.seconds': '{s} วินาที',
+  'suggest.rateLimit': 'ส่งได้เพียงครั้งเดียวในห้านาที (เหลืออีก {t})',
+  'titlebar.albumGroup': '{label} — แตะเพื่อดูชุดสังคมของหมวดนี้',
+};

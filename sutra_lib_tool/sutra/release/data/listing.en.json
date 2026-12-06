@@ -1,0 +1,57 @@
+{
+  "locale": "en",
+  "developer": {
+    "display_name": "Yuezang",
+    "legal_name": "Jinkui (传魁居士)",
+    "entity_type": "Individual (non-enterprise)",
+    "legal_address": "Cuiyuan Subdistrict, Hangzhou, Zhejiang, China",
+    "phone": "+8618806718330",
+    "email": "yuezangjing@163.com"
+  },
+  "app_name": "Yuezang",
+  "subtitle": "Free & Offline Canon Reader",
+  "short_description": "Read the complete CBETA Buddhist Canon offline: search, bookmarks, notes",
+  "full_description": "Yuezang is a free Simplified-Chinese reader for the Buddhist Canon — read in Simplified Chinese, fully offline, free forever. The whole canon in your hand, no worry for study or practice.\n\nThe complete corpus from the CBETA Foundation's XML P5 edition ships inside the app: install it and read, with no network connection required at any point.\n\n◆ The complete corpus\n4,747 works (Simplified) / 4,733 works (Traditional) · 232,743,071 characters · 18,161 fascicles — sutras, vinaya, shastras and sub-commentaries, arranged in 26 divisions, with 15 thematic collections spanning the whole canon.\n\n◆ Simplified first, Traditional alongside\nThe body text is in Simplified Chinese, to remove obstacles to reading; the Traditional base text and a parallel side-by-side mode are also provided. The Traditional edition preserves the CBETA base text verbatim and can be checked against the printed canon.\n\n◆ Offline full-text search\nA local binary inverted index of roughly 2.14 million entries searches the whole corpus in 0–2 ms, with long-term dominance, field weighting and title-length normalisation, so short and precise titles rank first.\n\n◆ Reading tools\nBookshelf, reading progress and resume, annotations, underlines and errata are all stored on device. Any work can be exported as a PDF (with a copyright notice appended); bookshelves and annotations can be exported as Markdown or plain text.\n\n◆ Rare characters and illustrations\n10,793 rare characters are rendered with CBETA glyph images instead of tofu boxes, and 4,137 illustrations are bundled with the app, so no image ever breaks.\n\n◆ 16 introductory guides\nEditorial summaries and reading pointers written by the editor are appended to the end of the works they belong to.\n\n◆ Two themes\nAn ink-dark and a paper-light theme, with a body-text contrast ratio of 15.6:1 (WCAG AAA).\n\n◆ Free and private\nFree forever: no accounts, no ads, no in-app purchases, no subscriptions. Apart from two read-only requests — “check for updates” and “submit a suggestion” — the app makes no network calls at all. Nothing is collected, uploaded or tracked.\n\n◆ Disclaimer\nThe texts are a digital presentation of historical documents, offered for study, research and reference only. They are not religious instruction, and the app provides no fortune-telling, divination, consecration, date selection, ritual scheduling, fundraising or similar services.",
+  "keywords": [
+    "Buddhist canon",
+    "CBETA",
+    "sutra",
+    "free",
+    "free forever",
+    "offline reader",
+    "full-text search",
+    "Traditional Chinese",
+    "Simplified Chinese",
+    "parallel text",
+    "bookmarks",
+    "annotations",
+    "PDF"
+  ],
+  "category": "Books",
+  "content_rating": {
+    "violence": "None — historical religious texts contain no violent depiction",
+    "sexuality": "None",
+    "language": "None — Classical Chinese and Sanskrit mantras, no profanity",
+    "controlled_substances": "None",
+    "gambling": "None",
+    "user_interaction": "None — no accounts, no social features, no user-to-user sharing",
+    "user_generated_content": "None — errata and suggestions are submitted via GitHub Issues, not shared in-app",
+    "location": "Not collected",
+    "personal_info": "Not collected",
+    "expected_rating": "Everyone"
+  },
+  "data_safety": {
+    "collected": false,
+    "shared": false,
+    "optional": "The app collects no data. “Check for updates” and “Submit a suggestion” are read-only requests and transmit no personal information.",
+    "encrypted_in_transit": "Not applicable (no personal data is transmitted)",
+    "deletable": "All data is stored on device and removed on uninstall"
+  },
+  "disclaimer": "The texts are a digital presentation of historical documents, offered for study, research and reference only. They are not religious instruction and carry no ritual efficacy. The app provides no fortune-telling, divination, charting, consecration, date selection, ritual scheduling, fundraising, proxy prayer or proxy observance services, nor any scripture teaching, Dharma transmission, ordination or ritual conducting.",
+  "license_statement": "The application code and the editorial works of the Yuezangjing Editorial Board (16 introductory guides, the collection and classification arrangements, the Simplified/Traditional conversion rules and search specification, the iconography and the index/chunking formats) are released under the MIT License, © Yuezangjing Editorial Board. The scripture texts derive from the CBETA Foundation XML P5 edition: category A is released under CC BY-NC-SA 4.0; category B (Works of Master Yinshun, Works of Lü Cheng, Complete Works of Taixu, Complete Works of Yanpei — 102 texts in total) is not covered by CC and remains with its respective rightsholders; it is therefore not included and not distributed. The corpus of this application falls entirely within CC BY-NC-SA 4.0. The Traditional edition preserves the base text verbatim; the Simplified edition is converted from it. Full statement: https://yuezangjing.com/copyright.html",
+  "app_review_notes": "【Nature of the app】A fully offline reader of Buddhist scriptures. The entire corpus and search index are bundled inside the package; at runtime the app contacts no server of its own. There are no accounts, no ads, no in-app purchases, no subscriptions, and no third-party SDKs (no analytics, advertising or crash reporting).\n\n【The only outbound requests】(1) “Check for updates” performs a read-only request to the GitHub API (api.github.com) for version information. (2) “Submit a suggestion / errata” opens the browser to the project's public GitHub Issues page. Neither transmits personal information, and no reading history, bookmarks or annotations are uploaded. Users may disable network permission; all other functionality is unaffected.\n\n【Yuezangjing's own copyright】The application code and the editorial works of the Yuezangjing Editorial Board (16 introductory guides, the collection and classification arrangements, the Simplified/Traditional conversion rules and search specification, the iconography and the index/chunking formats) are released under the MIT License, © Yuezangjing Editorial Board. This app is a downstream user and reading tool of the CBETA archive — not a CBETA member, licensee or agent.\n\n【Content provenance and licensing】The corpus comes from the CBETA Foundation's XML P5 edition (https://github.com/cbeta-org/xml-p5). Per its copyright statement (https://www.cbeta.org/copyright), category A works are released under CC BY-NC-SA 4.0; category B (Works of Master Yinshun, Works of Lü Cheng, Complete Works of Taixu, Complete Works of Yanpei — 102 texts) is not covered by CC and remains with its respective rightsholders. It is therefore not included and not distributed; the corpus falls entirely within CC BY-NC-SA 4.0. The full statement — including version information and the attribution required for redistribution — is at https://yuezangjing.com/copyright.html , and equivalent notices appear in the app's About page and in the footer of every exported PDF.\n\n【Textual accuracy】The Traditional edition is the CBETA base text verbatim, punctuation included, and can be checked against the printed edition. The Simplified edition is converted from it (only unambiguous mappings are converted; ambiguous characters keep their original form). The 16 short guides included at the end of selected works are neutral editorial summaries and reading pointers; they contain no doctrinal dispute, no sectarian disparagement and no inflammatory religious commentary (cf. guideline 1.1.5).\n\n【Functional boundaries】No live streaming, no recording of religious rituals, no fortune-telling / divination / consecration / date selection, no fundraising or proxy prayer, and no user-to-user content sharing. The errata feature is local-only; submission requires an explicit tap that opens a public GitHub Issue.\n\n【Note】This is a Traditional/Simplified Chinese app; please let us know if other locales are needed.",
+  "privacy_policy_url": "https://yuezangjing.com/privacy.html",
+  "license_url": "https://yuezangjing.com/copyright.html",
+  "support_url": "https://github.com/dazangjing/sutra-web/issues",
+  "marketing_url": "https://yuezangjing.com/"
+}

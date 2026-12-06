@@ -21,7 +21,7 @@ export type Collection = NormalizedCollection;
 
 export const collections: Collection[] = normalizedCollections;
 
-/** 三大固定分类 */
+/** 固定分类 */
 export const fixedCategories: Collection[] = normalizedFixedCategories;
 
 /** 专辑：与固定分类同为一级 */

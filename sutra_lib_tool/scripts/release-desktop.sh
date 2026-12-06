@@ -84,7 +84,7 @@ gh auth status --hostname github.com
 repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 branch="$(git branch --show-current)"
 if [[ "$branch" != main ]]; then
-  echo "请切换到 main 分支后再发起发布（当前：$branch）" >&2
+  echo "请切换到 main 分支后再发起发布（当前：${branch}）" >&2
   exit 1
 fi
 
@@ -97,7 +97,7 @@ fi
 
 configured_version="$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")"
 if [[ "$configured_version" != "$release_version" ]]; then
-  echo "标签 $release_tag 对应版本 $release_version，但 Tauri 配置版本为 $configured_version" >&2
+  echo "标签 $release_tag 对应版本 ${release_version}，但 Tauri 配置版本为 $configured_version" >&2
   exit 1
 fi
 
