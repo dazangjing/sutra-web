@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useT } from '../i18n/index.ts';
 import { ACCENT_VAR } from '../lib/collections.ts';
 import { buildNav } from '../lib/nav.ts';
 import type { Route } from '../lib/types.ts';
@@ -17,7 +18,7 @@ interface Props {
 /**
  * 左侧一级目录
  *
- * 七项：首页、大藏经、入门、禅宗、专辑、近代著作、关于。
+ * 六项：首页、大藏经、入门、禅宗、专辑、关于。
  * 「专辑」可展开为二级；其余直达内容区。
  *
  * 可折叠：收起时仅余一窄条（字形与图标），鼠标移入即展开 ——
@@ -30,7 +31,8 @@ export default function Sidebar({
   activeSlug,
   albumsPulse = 0,
 }: Props) {
-  const nav = useMemo(() => buildNav(), []);
+  const t = useT();
+  const nav = useMemo(() => buildNav(t), [t]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   /** 侧栏收起与否：收起时仅余字形（图标）一窄条 */
   const [collapsed, setCollapsed] = useState(false);
@@ -74,8 +76,8 @@ export default function Sidebar({
           type="button"
           className="sidebar-toggle"
           onClick={() => setCollapsed((c) => !c)}
-          title={collapsed ? '展开侧边栏（⌘B）' : '收起侧边栏（⌘B）'}
-          aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
+          title={collapsed ? t('sidebar.expandKbd') : t('sidebar.collapseKbd')}
+          aria-label={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
           aria-expanded={!collapsed}
         >
           {collapsed ? (
@@ -183,7 +185,7 @@ export default function Sidebar({
 
         <div className="sidebar-foot-note">
           <span className="serif">阅</span>
-          <span className="sidebar-foot-text">遍阅大藏 · 云水禅心</span>
+          <span className="sidebar-foot-text">{t('app.tagline')}</span>
         </div>
       </div>
 

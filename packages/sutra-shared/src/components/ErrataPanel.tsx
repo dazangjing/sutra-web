@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useT } from '../i18n/index.ts';
 import type { Errata, LocalState } from '../lib/types.ts';
 
 interface Props {
@@ -35,22 +36,24 @@ export default function ErrataPanel({ local, onOpenDoc, onRemove }: Props) {
 
   const docCount = useMemo(() => new Set(items.map((e) => e.doc)).size, [items]);
 
+  const t = useT();
+
   return (
     <>
       <div className="panel-head">
-        <div className="panel-title">纠错</div>
+        <div className="panel-title">{t('panel.errata.title')}</div>
         <div className="panel-sub">
-          {items.length} 条纠错 · 涉 {docCount} 篇
+          {t('panel.errata.count', { n: items.length, m: docCount })}
         </div>
       </div>
 
       <div className="panel-scroll">
         {items.length === 0 ? (
           <div className="empty">
-            <div className="empty-mark">校</div>
-            <div>尚无纠错</div>
+            <div className="empty-mark">{t('empty.mark.errata')}</div>
+            <div>{t('panel.errata.empty')}</div>
             <div style={{ fontSize: 11.5, opacity: 0.75 }}>
-              阅读时选中正文文字，点「纠错」即可指出讹误
+              {t('panel.errata.hint')}
             </div>
           </div>
         ) : (
@@ -62,19 +65,19 @@ export default function ErrataPanel({ local, onOpenDoc, onRemove }: Props) {
                     type="button"
                     className="errata-doc"
                     onClick={() => onOpenDoc(e.doc, e.paragraph)}
-                    title={`开启《${e.title}》`}
+                    title={t('errata.openDoc', { title: e.title })}
                   >
                     {e.title}
                   </button>
-                  <span className="errata-id mono" title="唯一标识">
+                  <span className="errata-id mono" title={t('panel.errata.unique')}>
                     {e.id}
                   </span>
                   <button
                     type="button"
                     className="annotation-del"
                     onClick={() => onRemove(e.doc, e.id)}
-                    title="删除纠错"
-                    aria-label="删除纠错"
+                    title={t('panel.errata.delete')}
+                    aria-label={t('panel.errata.delete')}
                   >
                     ✕
                   </button>

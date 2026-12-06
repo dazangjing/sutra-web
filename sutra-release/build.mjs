@@ -25,16 +25,21 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..');
 const distRoot = path.join(repoRoot, 'dist');
 
-/** 平台 → dist 子目录与后缀（顺序即页面陈列序） */
+/** 平台 → dist 子目录与后缀（顺序即页面陈列序）
+ *
+ * ⚠ 鸿蒙之产物为 **`.app`**（AppGallery 之应用包格式，内含 entry-default.hap），
+ * 非 `.hap`（后者为侧载用之单模块包）—— 见根 `AGENTS.md`「打包产物之规范」。
+ * Windows 只出 NSIS `exe`（MSI 逾 WiX 单 CAB 之 65535 上限，不可出）。
+ */
 const PLATFORMS = [
   { key: 'macos', dir: 'sutra-macos', exts: ['dmg'] },
-  { key: 'windows', dir: 'sutra-windows', exts: ['msi', 'exe'] },
+  { key: 'windows', dir: 'sutra-windows', exts: ['exe'] },
   { key: 'android', dir: 'sutra-android', exts: ['apk'] },
   { key: 'ios', dir: 'sutra-ios', exts: ['ipa'] },
-  { key: 'ohos', dir: 'sutra-ohos', exts: ['hap'] },
+  { key: 'ohos', dir: 'sutra-ohos', exts: ['app'] },
 ];
 
-const NAME_RE = /^sutra-(macos|windows|android|ios|ohos)-(x64|arm64|universal)-jk-v(\d+\.\d+\.\d+)\.(dmg|msi|exe|apk|ipa|hap)$/;
+const NAME_RE = /^sutra-(macos|windows|android|ios|ohos)-(x64|arm64|universal)-jk-v(\d+\.\d+\.\d+)\.(dmg|exe|apk|ipa|app)$/;
 
 /** SHA-256 缓存：按「文件名＋体积＋修改时间」判键，免重复哈希 800 MB 之体量 */
 const CACHE_FILE = path.join(here, '.sha256-cache.json');

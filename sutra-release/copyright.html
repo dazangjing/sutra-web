@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>许可与授权 · 阅藏经</title>
+<meta name="description" content="阅藏经之许可与授权：软件代码双许可（MIT 或 Apache-2.0，择一即可）；语料依 CBETA 整理本，全库适用 CC BY-NC-SA 4.0。">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 412 412'%3E%3Crect width='412' height='412' rx='74' fill='%232c3137'/%3E%3Ccircle cx='206' cy='206' r='153' fill='none' stroke='%2368d8c0' stroke-width='10'/%3E%3Ccircle cx='206' cy='206' r='121' fill='none' stroke='%233fa995' stroke-width='3.5'/%3E%3Ctext x='206' y='206' font-size='100' text-anchor='middle' dominant-baseline='central' fill='%2368d8c0' font-family='PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif'%3E阅%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="brand">
+      <span class="brand-name">阅藏</span>
+      <span class="brand-sep"></span>
+      <span class="brand-sub">许可与授权</span>
+    </div>
+    <nav class="site-nav">
+      <a href="index.html">发布页</a>
+      <a href="privacy.html">隐私政策</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <article class="doc">
+    <header class="prose-page-head">
+      <h1>阅藏经 · 许可与授权</h1>
+      <p class="lede">本页说明「阅藏经」（本软件）与其所载语料之授权归属、许可条件与版本信息。本页同时是 CBETA 对再传播之要求（须附「本说明及版本信息」）所对应之说明文件。</p>
+      <p class="doc-meta">最近更新：2026 年 12 月 6 日　·　适用版本：v1.0.0 及以后</p>
+    </header>
+
+    <h2>一、总览</h2>
+    <table class="doc-table">
+      <thead><tr><th>组成</th><th>授权</th><th>要点</th></tr></thead>
+      <tbody>
+        <tr><td>阅藏经 · 代码（桌面端、移动端、公共层、工具链）</td><td>MIT 或 Apache-2.0</td><td><strong>双许可</strong>，择一即可；可自由使用、修改、再发布，含闭源商用；须保留版权声明与许可声明。</td></tr>
+        <tr><td>阅藏经 · <strong>Markdown 格式</strong>（抬头字段与顺序、目录／正文之界、卷品层级、偈颂引用块、段序 <code>data-para</code>、图片与字形图引用写法、繁简对照左右栏之约定）</td><td>MIT 或 Apache-2.0</td><td>连同由此格式产出之语料目录、段落化 JSON 与倒排索引（<code>YZJI</code>）格式，皆双许可释出。</td></tr>
+        <tr><td>阅藏经 · 编排成果（导读、专辑与分类编排、繁简转换规则、检索规范、界面与图标）</td><td>MIT 或 Apache-2.0</td><td>不含经文正文之实质内容，故与语料之许可互不冲突。</td></tr>
+        <tr><td>语料 · CBETA 全库（<strong>无一例外</strong>）</td><td>CC BY-NC-SA 4.0</td><td>须署名、须非营利、须以相同方式共享。</td></tr>
+        <tr><td>正文配图、生僻字字形图</td><td>CBETA <code>gaiji-CB</code> 等</td><td>随 CBETA 授权条款使用。</td></tr>
+      </tbody>
+    </table>
+    <p class="doc-meta">「阅藏经」之代码许可（MIT）与语料许可（CC BY-NC-SA 4.0 及各权利人授权）彼此独立：语料不因代码之 MIT 而成为 MIT，代码亦不因语料之 CC 而成为 CC。</p>
+
+    <h2>二、阅藏经（软件）之版权说明</h2>
+
+    <h3>2.1 著作权人与许可</h3>
+    <ul>
+      <li><strong>著作权人</strong> —— 阅藏编委会（Yuezangjing Editorial Board）。</li>
+      <li><strong>许可</strong> —— <strong>双许可：MIT License 或 Apache License 2.0，择一即可</strong>（Copyright (c) 2026 阅藏编委会）。二者皆为宽松之自由软件许可，可自由使用、修改、再发布，含闭源商用，唯须保留版权声明与许可声明全文。许可声明全文见仓库根目录之 <code>LICENSE</code>（MIT）与 <code>LICENSE-APACHE</code>（Apache-2.0）。</li>
+      <li><strong>⚠ 格式采双许可，不等于经文正文亦然</strong> —— 「阅藏经之 Markdown 格式」与编排成果可自由使用；而<strong>经文正文仍受 CBETA 之条款约束</strong>（非营利、署名、相同方式共享）。详见第三节。</li>
+    </ul>
+
+    <h3>2.2 阅藏经之著作权所覆盖者</h3>
+    <ul>
+      <li>桌面端（Tauri 2 ＋ Rust）与移动端（Capacitor 7 ＋ React 18 ＋ TypeScript）之全部源代码；</li>
+      <li>公共层（共用组件、业务逻辑、配置、类型、设计令牌、导读）；</li>
+      <li>语料处理工具链（CBETA XML P5 → 统一 JSON → 结构化 Markdown）；</li>
+      <li><strong>阅藏经之 Markdown 格式</strong> —— 篇首抬头之字段与顺序、目录区与正文区之界、卷／品标题层级、偈颂引用块、段序（<code>data-para</code>）、图片与生僻字字形图之引用写法、繁简对照之左右栏约定，以及由此格式产出之语料目录、段落化 JSON 与二进制倒排索引（<code>YZJI</code>）之产出格式；</li>
+      <li>由编委会创作或编排之成果：16 篇手写导读、十五个专辑与两级分类之编排、繁简转换规则与检索规范、界面与图标（「圆相闭环」）、分块装载之约定。</li>
+    </ul>
+
+    <h3>2.3 阅藏经之著作权<strong>不</strong>覆盖者</h3>
+    <p>经文正文、正文配图与生僻字字形图 —— 此三者属 CBETA 電子佛典基金會及其各底本著作权人，其授权条件见第三节。</p>
+
+    <h3>2.4 演绎与共享</h3>
+    <p>由繁体版转换而成之简体阅读版，属「相同方式共享」之演绎，依与原文相同之许可释出。</p>
+
+    <h3>2.5 名称与商标</h3>
+    <p>「阅藏」「阅藏经」为本项目之名称，尚未注册为商标。任何第三方若认为其权利受损，可来函告知，核实后即行移除相关标识。</p>
+
+    <h3>2.6 与 CBETA 之关系</h3>
+    <p>本项目为 CBETA 资料库之<strong>下游使用者与阅读工具</strong>，非 CBETA 成员、授权方或代理人；一切以 CBETA 名义作出之表述，均非本项目之意思表示。</p>
+
+    <h3>2.7 更正与留痕</h3>
+    <p>凡经文文字、标点、编排之更正，皆记于变更日志（<code>CHANGELOG.md</code>）与语料谱系图，可回溯至具体批次，以供查考。</p>
+
+    <h2>三、语料之来源与授权</h2>
+    <p>正文依<strong>財團法人佛教電子佛典基金會</strong>（CBETA Foundation；2023 年 8 月 7 日起承接「中華電子佛典協會」之全部业务与文献维护及相关权利）之 <strong>CBETA XML P5</strong> 整理本录入。</p>
+    <p>CBETA 版权声明全文见 <a href="https://www.cbeta.org/copyright" rel="noopener">https://www.cbeta.org/copyright</a>。其要点（依该页原文归纳）：</p>
+    <ul>
+      <li><strong>核心授权</strong> —— 本资料库未特别说明处皆采用「Creative Commons 姓名标示-非商业性-相同方式分享 4.0 国际授权条款」（CC BY-NC-SA 4.0）释出；<strong>全库皆适用，无一例外</strong>（类别 B 之文献已整体移除，见 3.2）。</li>
+      <li><strong>非营利使用</strong> —— 本资料库之使用限定于个人或团体非营利性用途。</li>
+      <li><strong>再传播规范</strong> —— 将本资料库以网路、光碟或其它媒体再传播、节录引用及再加工发行时，以不改变实质内容为原则，并须于成品附上 CBETA 之说明及版本信息，以利使用者查询相关修订资讯。</li>
+      <li><strong>错误回报</strong> —— 若发现本资料库中任何错误之处，请与 CBETA 联络。</li>
+      <li><strong>免责声明</strong> —— 若因使用本资料库所产生之任何损害，CBETA 一概不负任何责任。</li>
+    </ul>
+
+    <h3>3.1 本项目对上述条款之履行</h3>
+    <ul>
+      <li><strong>署名</strong> —— 应用「关于」页（专列「阅藏经之版权说明」与「内容来源」二节）、导出 PDF 之篇末声明、语料目录之 <code>LICENSE</code> 档、本页，皆标明来源为 CBETA 整理本，并附 CBETA 之说明与版本信息。</li>
+      <li><strong>非营利</strong> —— 本应用免费、开源、无广告、无内购、无订阅、不设任何付费或「打赏」入口，亦不出售任何功能。</li>
+      <li><strong>相同方式共享</strong> —— 语料部分（含简体转换版与并入之导读）以与原文相同之 CC BY-NC-SA 4.0 释出。</li>
+      <li><strong>不改變實質內容</strong> —— 繁体阅读版为 CBETA 底本原貌，逐字未改，标点依整理本之旧；简体阅读版系由繁体版经繁简转换而来（唯一对应才转换，歧义字保留繁体原字），转换不涉正文之增删与实质内容之改动。繁体版为本项目语料之准据。</li>
+      <li><strong>版本信息</strong> —— 见第六节；语料目录之 <code>LICENSE</code> 档亦逐项载明。</li>
+    </ul>
+
+    <h3>3.2 类别 B 文献（已整体移除）</h3>
+    <p>CBETA 版权声明将下列四部文献列为「不适用本会以创用 CC 条款授权之文献」，其权利属各著作权人或原出版单位，须另行洽询授权：</p>
+    <table class="doc-table">
+      <thead><tr><th>文献</th><th>权利人</th><th>藏经代码</th><th>原收录篇数</th></tr></thead>
+      <tbody>
+        <tr><td>《印順法師佛學著作集》</td><td>印順文教基金會</td><td><code>Y</code></td><td>42</td></tr>
+        <tr><td>《呂澂佛學著作集》</td><td>呂應中等</td><td><code>LC</code></td><td>7</td></tr>
+        <tr><td>《太虛大師全書》</td><td>印順文教基金會</td><td><code>TX</code></td><td>21</td></tr>
+        <tr><td>《演培法師全集》</td><td>演培法師全集出版委員會</td><td><code>YP</code></td><td>32</td></tr>
+        <tr><td colspan="3">合计</td><td><strong>102</strong></td></tr>
+      </tbody>
+    </table>
+    <p>上述四部之著作权非阅藏可得授权，故<strong>阅藏不收录、不分发</strong>之 —— 简体中文版原收 102 篇、繁体版原收 83 篇（繁体本较简体少 19 篇），现皆已移除。</p>
+    <p>移除前之版本（v1.0.0 及以前）曾收录之，如需查考，见阅藏之发布记录（GitHub Releases 之历史版本）。</p>
+    <p><strong>故本应用现存之全部语料，皆适用 CC BY-NC-SA 4.0，无一例外。</strong></p>
+
+    <h2>四、版式与新增内容之归属</h2>
+    <ul>
+      <li><strong>繁体底本</strong> —— 逐字未改，标点依 CBETA 整理本之旧，可回溯至纸本。</li>
+      <li><strong>简体阅读版</strong> —— 由繁体版转换而来，属「相同方式共享」之演绎，依 CC BY-NC-SA 4.0 释出。</li>
+      <li><strong>手写导读（16 篇）</strong> —— 由阅藏编委会撰写，以「义理提要」形式并入相应经典正文末尾，依 CC BY-NC-SA 4.0 释出。</li>
+      <li><strong>专辑与分类编排</strong> —— 由阅藏编委会完成，依 MIT 或 Apache-2.0 许可释出。</li>
+      <li><strong>Markdown 格式与产出格式</strong> —— 抬头、目录、卷品层级、偈颂块、段序、图片引用写法、繁简对照之约定，以及段落化 JSON 与倒排索引之产出格式，依 MIT 或 Apache-2.0 许可释出。</li>
+      <li><strong>配图（4,137 幅）与生僻字字形图（10,793 字）</strong> —— 随 CBETA 授权条款使用。</li>
+    </ul>
+
+    <h2>五、免责声明</h2>
+    <ul>
+      <li>本应用所载经文为历史文献之数字化呈现，仅供学习、研究与参考之用，<strong>不构成宗教活动之指导，亦不具任何宗教仪轨之效力</strong>。</li>
+      <li>本应用<strong>不提供</strong>算命、占卜、卜卦、看相、开光、择日、法会安排、募捐、代祈、代修等任何服务。</li>
+      <li>本应用<strong>不提供</strong>讲经讲道、传法授戒、主持仪式等服务，亦<strong>不建立</strong>任何宗教组织或宗教活动场所。</li>
+      <li>经文中之梵文咒音、真言、仪轨文字，为历史文本之原样保存，<strong>不得据以行仪</strong>；使用者自行判断其意涵与适用性。</li>
+      <li>若发现文字、标点或编排之错误，欢迎通过应用内「纠错」或 GitHub Issues 反馈，我们将核对原典后更正，并留存变更日志以供追溯。</li>
+    </ul>
+
+    <h2>六、版本信息</h2>
+    <table class="doc-table">
+      <tbody>
+        <tr><th>语料来源</th><td>CBETA XML P5（<a href="https://github.com/cbeta-org/xml-p5" rel="noopener">github.com/cbeta-org/xml-p5</a>）</td></tr>
+        <tr><th>底本修订资讯</th><td><a href="https://github.com/cbeta-org/xml-p5/commits/master" rel="noopener">CBETA xml-p5 提交记录</a>　·　<a href="https://www.cbeta.org/notice" rel="noopener">CBETA 公告与修订纪录</a></td></tr>
+        <tr><th>生僻字字形图</th><td>CBETA <code>gaiji-CB</code></td></tr>
+        <tr><th>本软件版本</th><td>v1.0.0</td></tr>
+        <tr><th>代码与格式许可</th><td>MIT License <strong>或</strong> Apache License 2.0（<code>LICENSE</code>／<code>LICENSE-APACHE</code>）</td></tr>
+        <tr><th>语料许可</th><td>CC BY-NC-SA 4.0（全库适用，无例外）</td></tr>
+        <tr><th>变更日志</th><td>仓库根目录 <code>CHANGELOG.md</code>　·　语料转换之逐档谱系见应用内「关于」页与 <code>sutra_lineage</code> 图</td></tr>
+      </tbody>
+    </table>
+
+    <h2>七、联络</h2>
+    <p>授权、版权与内容问题：<a href="mailto:yuezangjing@163.com">yuezangjing@163.com</a>　·　GitHub Issues：<a href="https://github.com/dazangjing/sutra-web/issues" rel="noopener">dazangjing/sutra-web</a></p>
+    <p class="doc-meta">阅藏经 · 非卖品 · 非营利性使用　·　Priceless, not to be sold · No Commercial Use Allowed</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>
+      <a href="index.html">发布页</a> ·
+      <a href="privacy.html">隐私政策</a> ·
+      代码与 Markdown 格式 MIT 或 Apache-2.0 · 语料 CC BY-NC-SA 4.0（全库适用）
+    </p>
+    <p class="footer-publisher">
+      发布方：传魁居士 / Jinkui（个人·非企业） ·
+      <a href="mailto:yuezangjing@163.com">yuezangjing@163.com</a> ·
+      浙江省杭州市翠苑街道
+    </p>
+    <p class="footer-sub">阅藏 · 遍阅大藏 云水禅心 · 完全离线 · 不联网 不上传 不追踪 永久免费</p>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "阅藏 · 公共层：全局配置、共享类型、设计令牌、两端共用之组件与业务逻辑",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "exports": {
     ".": "./src/config/index.ts",
     "./config": "./src/config/index.ts",
@@ -14,6 +14,9 @@
     "./config/hot-reads": "./src/config/hot-reads.ts",
     "./config/sutra": "./src/config/sutra.ts",
     "./types": "./src/types/index.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./i18n/detect": "./src/i18n/detect.ts",
+    "./i18n/locales/*": "./src/i18n/locales/*.ts",
     "./lib/api-contract": "./src/lib/api-contract.ts",
     "./lib/chunked-doc": "./src/lib/chunked-doc.ts",
     "./lib/collections": "./src/lib/collections.ts",

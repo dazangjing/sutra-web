@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useT } from '../i18n/index.ts';
 import type { DocMeta, LocalState } from '../lib/types.ts';
 import ImageMark from './ImageMark';
 
@@ -35,22 +36,24 @@ export default function ReadPanel({ docs, local, onOpenDoc }: Props) {
     return m;
   }, [docs]);
 
+  const t = useT();
+
   return (
     <>
       <div className="panel-head">
-        <div className="panel-title">已读</div>
+        <div className="panel-title">{t('panel.read.title')}</div>
         <div className="panel-sub">
-          {items.length} 篇读过
-          {items.length > 0 && ' · 依阅读进度排序'}
+          {t('panel.read.count', { n: items.length })}
+          {items.length > 0 && ` ${t('panel.read.sorted')}`}
         </div>
       </div>
 
       <div className="panel-scroll">
         {items.length === 0 ? (
           <div className="empty">
-            <div className="empty-mark">读</div>
-            <div>尚无已读之篇</div>
-            <div style={{ fontSize: 11.5, opacity: 0.75 }}>阅读一段之后，此处即列所读</div>
+            <div className="empty-mark">{t('empty.mark.read')}</div>
+            <div>{t('panel.read.empty')}</div>
+            <div style={{ fontSize: 11.5, opacity: 0.75 }}>{t('panel.read.hint')}</div>
           </div>
         ) : (
           <div className="doc-columns">
@@ -72,7 +75,7 @@ export default function ReadPanel({ docs, local, onOpenDoc }: Props) {
                     {doc.division && doc.division}
                   </span>
                   <span className="doc-card-tags">
-                    <span className="doc-tag">读至第 {para + 1} 段</span>
+                    <span className="doc-tag">{t('panel.read.readTo', { n: para + 1 })}</span>
                     {paraCount.get(doc.id) ? (
                       <span className="doc-tag">
                         {Math.min(100, Math.round(((para + 1) / paraCount.get(doc.id)!) * 100))}%

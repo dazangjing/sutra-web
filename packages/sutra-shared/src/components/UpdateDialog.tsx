@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useT } from '../i18n/index.ts';
 import {
   checkForUpdate,
   CURRENT_VERSION,
@@ -35,6 +36,7 @@ export default function UpdateDialog({
   onOpenUrl,
   onClose,
 }: Props) {
+  const t = useT();
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
 
   const runCheck = useCallback(async () => {
@@ -68,17 +70,17 @@ export default function UpdateDialog({
         className="modal-card update-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="检查更新"
+        aria-label={t('dialog.update.title')}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="modal-head">
-          <h2 className="modal-title">检查更新</h2>
+          <h2 className="modal-title">{t('dialog.update.title')}</h2>
           <button
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="关闭"
-            title="关闭"
+            aria-label={t('app.close')}
+            title={t('app.close')}
           >
             ✕
           </button>
@@ -86,18 +88,18 @@ export default function UpdateDialog({
 
         <div className="modal-body">
           <div className="update-status">
-            <span className="update-status-label">当前版本</span>
+            <span className="update-status-label">{t('dialog.update.current')}</span>
             <span className="mono update-version">{formatVersion(currentVersion)}</span>
           </div>
 
           {phase.kind === 'checking' && (
-            <p className="update-message">正在检查…</p>
+            <p className="update-message">{t('dialog.update.checking')}</p>
           )}
 
           {phase.kind === 'done' && phase.result.kind === 'latest' && (
             <div className="update-result is-latest">
               <p className="update-result-mark">✓</p>
-              <p className="update-message">已是最新版本。</p>
+              <p className="update-message">{t('dialog.update.latest')}</p>
               <p className="update-hint">
                 远端最新为 <span className="mono">{formatVersion(phase.result.version)}</span>。
               </p>
@@ -107,7 +109,7 @@ export default function UpdateDialog({
           {phase.kind === 'done' && phase.result.kind === 'outdated' && (
             <div className="update-result is-outdated">
               <p className="update-result-mark">!</p>
-              <p className="update-message">发现新版本。</p>
+              <p className="update-message">{t('dialog.update.found')}</p>
               <p className="update-hint">
                 最新为 <span className="mono">{formatVersion(phase.result.latest)}</span>
                 （当前 <span className="mono">{formatVersion(phase.result.version)}</span>），
@@ -127,7 +129,7 @@ export default function UpdateDialog({
           )}
 
           <section className="update-section">
-            <h3 className="update-section-title">手动更新</h3>
+            <h3 className="update-section-title">{t('dialog.update.manual')}</h3>
             <div className="update-links">
               {MANUAL_UPDATE_LINKS.map((l) => (
                 <button
@@ -146,8 +148,8 @@ export default function UpdateDialog({
                 className="update-link"
                 onClick={() => open(TAGS_URL)}
               >
-                <span className="update-link-label">版本标签</span>
-                <span className="update-link-desc">查看远端之全部版本标签</span>
+                <span className="update-link-label">{t('dialog.update.tag')}</span>
+                <span className="update-link-desc">{t('dialog.update.allTags')}</span>
                 <span className="update-link-url mono">{TAGS_URL}</span>
               </button>
             </div>

@@ -1,4 +1,5 @@
 import type { Doc } from '../lib/types.ts';
+import { useT } from '../i18n/index.ts';
 
 interface Props {
   docCount: number;
@@ -16,9 +17,6 @@ interface Props {
   compact?: boolean;
 }
 
-/** 题识（题字 + 副题）—— 窄屏之状态栏唯陈此 */
-const MOTTO = '遍阅大藏 · 云水禅心';
-
 export default function StatusBar({
   docCount,
   corpus,
@@ -26,11 +24,12 @@ export default function StatusBar({
   progress,
   compact = false,
 }: Props) {
+  const t = useT();
   // 窄屏：唯余题识（居中）
   if (compact) {
     return (
       <footer className="statusbar is-compact">
-        <span className="statusbar-motto">{MOTTO}</span>
+        <span className="statusbar-motto">{t('app.tagline')}</span>
       </footer>
     );
   }
@@ -38,15 +37,15 @@ export default function StatusBar({
   return (
     <footer className="statusbar">
       <span>
-        篇目 <b>{docCount.toLocaleString('en-US')}</b>
+        {t('statusbar.works')} <b>{docCount.toLocaleString('en-US')}</b>
       </span>
       {corpus && (
         <>
           <span>
-            卷数 <b>{corpus.totalJuan.toLocaleString('en-US')}</b>
+            {t('statusbar.juan')} <b>{corpus.totalJuan.toLocaleString('en-US')}</b>
           </span>
           <span>
-            <b>{(corpus.totalChars / 10000).toFixed(1)}</b> 万字
+            <b>{(corpus.totalChars / 10000).toFixed(1)}</b> {t('statusbar.chars')}
           </span>
         </>
       )}
@@ -54,21 +53,21 @@ export default function StatusBar({
       {currentDoc ? (
         <>
           <span>
-            当前 <b>{currentDoc.title}</b>
+            {t('statusbar.current')} <b>{currentDoc.title}</b>
           </span>
           <span>
-            段 <b>{currentDoc.paragraphs.length}</b>
+            {t('statusbar.paras')} <b>{currentDoc.paragraphs.length}</b>
           </span>
           {progress !== undefined && (
             <span>
-              读至 <b>{progress + 1}</b>
+              {t('statusbar.readTo')} <b>{progress + 1}</b>
             </span>
           )}
         </>
       ) : (
-        <span>未选篇目</span>
+        <span>{t('statusbar.noDoc')}</span>
       )}
-      <span>本地语料 · 离线可用</span>
+      <span>{t('statusbar.corpus')}</span>
     </footer>
   );
 }

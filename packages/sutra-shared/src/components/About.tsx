@@ -1,4 +1,5 @@
 import { aboutSections, techStack } from '../config/info.ts';
+import { useT } from '../i18n/index.ts';
 
 interface Props {
   /**
@@ -13,6 +14,7 @@ interface Props {
 
 /** 关于页：缘起、来源、结构、体例、技术与致谢 */
 export default function About({ assetPrefix = '' }: Props) {
+  const t = useT();
   // 桌面端走 asset:// 绝对 URL；预览时走同源路径
   const wechatSrc = assetPrefix
     ? `${assetPrefix}site/wechat.png`
@@ -22,8 +24,8 @@ export default function About({ assetPrefix = '' }: Props) {
     <div className="page-scroll">
       <article className="prose-page">
         <header className="prose-page-head">
-          <h1 className="prose-page-title">关于阅藏</h1>
-          <p className="prose-page-sub">缘起、内容来源与体例说明</p>
+          <h1 className="prose-page-title">{t('about.title')}</h1>
+          <p className="prose-page-sub">{t('about.subtitle')}</p>
         </header>
 
         {aboutSections.map((s) => (
@@ -37,27 +39,33 @@ export default function About({ assetPrefix = '' }: Props) {
           </section>
         ))}
 
+        {/* 发布方与联系方式 —— 各商店之申报亦用此一组信息 */}
+        <section className="prose-section">
+          <h2 className="prose-section-title">{t('about.publisher')}</h2>
+          <p className="prose-para">{t('about.publisherDesc')}</p>
+        </section>
+
         {/* 微信：搜一搜「阅藏经」即得 */}
         <section className="prose-section">
-          <h2 className="prose-section-title">微信</h2>
+          <h2 className="prose-section-title">{t('about.wechat')}</h2>
           <p className="prose-para">
             微信搜一搜「阅藏经」，即可关注本站之公众号。
           </p>
           <figure className="about-wechat">
             <img
               src={wechatSrc}
-              alt="阅藏经微信公众号二维码 —— 微信搜一搜「阅藏经」"
+              alt={t('about.wechatAlt')}
               width={1710}
               height={624}
               loading="lazy"
               decoding="async"
             />
-            <figcaption>微信搜一搜「阅藏经」</figcaption>
+            <figcaption>{t('about.wechatDesc')}</figcaption>
           </figure>
         </section>
 
         <section className="prose-section">
-          <h2 className="prose-section-title">技术</h2>
+          <h2 className="prose-section-title">{t('about.tech')}</h2>
           <dl className="tech-list">
             {techStack.map((t) => (
               <div key={t.k} className="tech-item">
@@ -69,7 +77,7 @@ export default function About({ assetPrefix = '' }: Props) {
         </section>
 
         <section className="prose-section">
-          <h2 className="prose-section-title">许可与出处</h2>
+          <h2 className="prose-section-title">{t('about.license')}</h2>
           <p className="prose-para">
             语料：CBETA 中華電子佛典協會 整理本，繁体底本，逐字未改。
             生僻字字形图：CBETA <code>gaiji-CB</code>。

@@ -5,8 +5,10 @@
 
 ## 产出与路径
 
-- 产出物位于**本项目根目录**：简体阅读版 `sutra_md_zh/`（4,849 篇）、
-  繁体阅读版 `sutra_md_tw/`（4,816 篇）、专题 `sutra_subject/`、资源 `sutra_assets/`。
+- 产出物位于**本项目根目录**：简体阅读版 `sutra_md_zh/`（4,745 篇）、
+  繁体阅读版 `sutra_md_tw/`（4,733 篇）、专题 `sutra_subject/`、资源 `sutra_assets/`。
+  **类别 B 四部（Y／LC／TX／YP，共 102 篇）已于 v1.0.1 删除**（不适用 CC
+  条款，不收录不分发；`md drop`，见下）。
   路径由 `config.json` 之 `md_root` / `lib_root` / `subject_root` / `assets_root` 决定，
   环境变数 `SUTRA_MD_ROOT` / `SUTRA_MD_ROOT_TW` / `SUTRA_SUBJECT_ROOT` /
   `SUTRA_ASSETS_ROOT` 可覆写之。
@@ -48,17 +50,89 @@
   目录区以**分隔线或标题**为界（无标题结构之平铺正文，目录后无
   `#` 行，以分隔线为界，否则正文尽被吞而误判近空）；
 - **繁简配对**：简体每篇于繁体须有对应档（只报告不阻断 ——
-  现存简体 4,847 篇、繁体缺 31 篇为预期，皆 G／YP 系）；
+  现存简体 4,745 篇、繁体缺 12 篇为预期，皆 G 系）；
 - **繁体图片比值**：繁体之图片引用数 ÷ 简体者 ≥ 90%
   （**阻断**）—— 此前繁体图片全缺（0 处 vs 4,572 处）而校验「通过」，
-  此坑已踩；今繁体版已补齐（4,381 处 vs 简体 2,171 处，
-  比值 201.9%），校验通过。
+  此坑已踩；今繁体版已补齐（繁体 4,058 处 vs 简体 4,179 处，
+  比值 97.1%），校验通过。
   **注**：两版之档号粒度不同（简体 `B000` 对繁体 `B0002` —— 两条输入
   路径不同源，见缺陷 #12），故比值只计总量、不逐档对照。
 - **繁简结构配对**：同档号之 `##`／`###` 数与抬头「卷／品」值之比对
-  （只报告）—— 实测 1,270 / 4,816 对（26.4%）不一致。
+  （只报告）—— 实测 1,230 / 4,745 对（25.9%）不一致。
 
 任一阻断项未过即退出码 1。
+
+## 删除藏经（`md drop`）
+
+`python3 main.py md drop --canon <代码,…> [--dry-run]` —— 删除指定藏经之
+**全部档案**并同步清理（简繁两版）。用于移除**不适用 CBETA CC 条款**之
+「类别 B」著作（权利各归其著作权人，故本项目不收录、不分发）：
+
+```bash
+python3 main.py md drop --canon Y,LC,TX,YP          # 类别 B 四部
+python3 main.py md drop --canon Y,LC,TX,YP --dry-run  # 仅预览
+```
+
+- **Y**＝印顺法师佛学著作集（42）、**LC**＝吕澂佛学著作集（7）、
+  **TX**＝太虚大师全书（21）、**YP**＝演培法师全集（32）—— 共 102 篇（简）。
+- 删除范围：两版之 `.md` 档、`index.json` 之 `works[]` 条目（并重算
+  `work_count`／`file_count`／`total_works`／`total_files`）、专题档
+  `sutra_subject/recipe/` 中指向已删档之链接行。
+- **幂等**：可重复运行 —— 档已删者跳过，但仍清理 `index.json` 之遗留
+  条目与专题档之死链（故历史死链亦一并清除）。
+- 抬头藏经名与档号前缀**交叉校验**不符者硬报错（绝不瞎猜而误删）。
+- 删除后须：重跑 `scripts/build-albums.py`（专辑篇目以档号为准，死档须除）、
+  重建两端语料包（`build-dist.mjs corpus`）、复跑 `md verify` 与发布管线
+  preflight（「语料授权范围」检查类别 B 残留，**阻断项**）。
+- CI 快照工作流（`.github/workflows/publish-corpus-snapshot.yml`）于
+  `md build` 后亦须跑此步 —— 否则自建语料会**重生类别 B**。
+
+## 发布管线（`sutra/release/`）
+
+一键发布之编排 —— 校验 → 构建 → 发行包 → 上架文案 → 分发。
+
+```bash
+python3 main.py publish <版本> [--stage all|preflight|bundle|listing|publish]
+                                  [--platforms all|<逗号分隔>] [--scope cn|global]
+                                  [--aab] [--copy] [--dry-run] [--no-build]
+                                  [--no-github] [--no-site]
+```
+
+（等价入口：`python3 main.py release pipeline <版本>`；
+`main.py release <版本>` 仍为原 `scripts/release.mjs` 之 GitHub 发布编排。）
+
+| 模组 | 职责 |
+| --- | --- |
+| `platforms.py` | **平台登记表与资质闸门之单一真源** —— 各平台之产物形态、地区、渠道（自动／人工）、**分级（`tier`：必选／可选）与阻塞之因（`blocked_by`）**、闸门（附法规依据 URL）。勿于他处另写一份 |
+| `preflight.py` | 发布前校验：版本一致、产物齐备、安卓验签、鸿蒙 CodeSignBlock、**语料授权范围**、**版权声明与实际授权相符**、**许可档齐备合规**、上架说明页与免责声明俱在、管线内材料齐备 |
+| `bundle.py` | 发行包：择取产物、计 SHA-256、出 `manifest.json` 与 `UPLOAD.md`；出 AAB；备商店素材（图标与截图） |
+| `listing.py` | 上架文案生成（中英双语）；文案之事实内容居 `data/listing.<locale>.json`（改文案只改该档） |
+| `publish.py` | 分发：自动渠道实发（GitHub Releases 复用 `scripts/release.mjs`）、人工渠道备料；出 `report.md`／`report.json` |
+
+**要点**
+
+- **分级** —— `tier='required'`（必选：现阶段即可上架）与 `tier='optional'`
+  （可选：现阶段发不了，因资质／工程／账号）。
+  CLI 之 `--tier` 默认 `required`；**显式点名之平台不受此过滤**
+  （点名即有意图）。中国大陆各商店与 App Store 中国区皆属「可选」——
+  宗教许可证、NPPA 许可、APP 备案之宗教主管部门同意文件，**个人主体不可得**。
+- **闸门分两类** —— 「外部资质」（须向机关申请，编号登记于
+  `docs/publish-gates.json`）与「管线内材料」（由管线备齐）。
+  外部资质未齐之平台**本轮不予上架**，**不阻断**其他平台。
+- **版权声明校验为阻断项** —— 语料授权实为 CBETA **CC BY-NC-SA 4.0**；
+  类别 B 四部（印顺 `Y`、吕澂 `LC`、太虚 `TX`、演培 `YP`，共 102 篇）
+  不适用 CC 条款、权利各归其著作权人，**已于 v1.0.1 整体删除**
+  （`md drop`）—— 故现存语料**全库皆 CC BY-NC-SA 4.0，无例外**
+  （preflight「语料授权范围」扫描两版抬头，发现类别 B 残留即 BLOCK）。
+  任何处若再宣称「佛经 MIT/ApacheV2」即阻断发布。
+  **许可档须齐备**：根 `LICENSE`、两版语料之 `LICENSE`、
+  发布站「许可与授权」页、应用内「阅藏经之版权说明」——
+  缺一或关键语不全即阻断。
+- **产物默认不复制** —— APK 逾 800 MB、鸿蒙 `.app` 近 2 GB，
+  清单只记源路径；`--copy` 方实际归集。
+- 产出目录 `dist/publish/<平台>/`：`manifest.json`、`UPLOAD.md`、
+  `listing.{zh-CN,en}.md`、`assets/`。
+- 规划与合规分析见 `docs/发布规划.md`。
 
 ## 工具链之缺陷修复记录
 

@@ -1,0 +1,74 @@
+{
+  "_说明": "上架资质登记 —— 发布管线（main.py publish）据此校验各平台之闸门。填入已取得之资质编号即视为该闸门已过；未登记者视同未取得。编号皆为公开编号，不涉密，可入版本库。",
+  "_格式": {
+    "<闸门 key>": {
+      "number": "资质编号（如备案号、许可证号）",
+      "issuedAt": "取得日期",
+      "issuer": "发证机关",
+      "note": "备注"
+    }
+  },
+  "_闸门 key 一览": {
+    "app-filing": "APP 备案（工信部）",
+    "religious-filing": "宗教主管部门审核同意文件（APP 备案之附呈文件）",
+    "internet-religion-permit": "《互联网宗教信息服务许可证》",
+    "nppa-publish": "《网络出版服务许可证》",
+    "icp-filing": "ICP 备案号",
+    "software-copyright": "软件著作权登记证书",
+    "content-rating": "内容分级问卷",
+    "data-safety": "数据安全表与隐私政策",
+    "ip-proof": "语料授权举证（知识产权审核）",
+    "apple-religion-1-1-5": "Apple 指南 1.1.5（宗教评论与经文准确性）",
+    "play-no-religion-ban": "Play 无宗教内容禁令（须知即可）",
+    "fdroid-binary": "F-Droid 收录方式（源码构建）",
+    "play-china-icp": "Google Play 中国开发者之 ICP 备案证明"
+  },
+  "app-filing": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "省级通信管理局（经接入服务商提交）",
+    "note": "与包名 com.yuezangjing.app、签名证书指纹一一对应"
+  },
+  "religious-filing": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "省级宗教事务部门（民宗委）",
+    "note": "工信部 105 号文第二条第(四)项所要求之附呈文件；各省口径不一"
+  },
+  "internet-religion-permit": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "省级宗教事务部门",
+    "note": "申请人须为境内依法设立之法人／非法人组织；个人不得申请"
+  },
+  "nppa-publish": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "国家新闻出版署（省局）",
+    "note": "含图书杂志内容者须具备"
+  },
+  "icp-filing": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "省级通信管理局",
+    "note": "与工信部备案信息须一致"
+  },
+  "software-copyright": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "中国版权保护中心",
+    "note": "以「应用软件」名义申办"
+  },
+  "ip-proof": {
+    "number": "CBETA XML P5 ／ CC BY-NC-SA 4.0（类别 A）＋ 各权利人授权（类别 B 四部）",
+    "issuedAt": "",
+    "issuer": "CBETA 電子佛典基金會",
+    "note": "完整声明见 https://yuezangjing.com/copyright.html"
+  },
+  "entity-eligibility": {
+    "number": "个人主体（非企业）",
+    "issuedAt": "",
+    "issuer": "——",
+    "note": "《互联网宗教信息服务管理办法》第六条：申请主体须为境内依法设立的法人组织或非法人组织，个人不得申请。故 App Store 中国区／华为 AppGallery／国内安卓商店之宗教与网络出版许可，本主体「不能申请」（非「尚未取得」）。详见 docs/publisher.json。"
+  }
+}

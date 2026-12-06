@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useT } from '../i18n/index.ts';
 import { CURRENT_VERSION, RELEASES_URL, UPDATE_REPO, formatVersion } from '../lib/version.ts';
 
 interface Props {
@@ -35,6 +36,7 @@ export default function AboutSoftwareDialog({
   showSuggest = true,
   onClose,
 }: Props) {
+  const t = useT();
   // Escape 关闭
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -55,17 +57,17 @@ export default function AboutSoftwareDialog({
         className="modal-card about-software-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="关于软件"
+        aria-label={t('dialog.aboutSoftware')}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="modal-head">
-          <h2 className="modal-title">关于软件</h2>
+          <h2 className="modal-title">{t('dialog.aboutSoftware')}</h2>
           <button
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="关闭"
-            title="关闭"
+            aria-label={t('app.close')}
+            title={t('app.close')}
           >
             ✕
           </button>
@@ -97,25 +99,25 @@ export default function AboutSoftwareDialog({
 
           <dl className="about-software-list">
             <div className="about-software-item">
-              <dt>软件名称</dt>
+              <dt>{t('dialog.about.name')}</dt>
               <dd>{appName}</dd>
             </div>
             <div className="about-software-item">
-              <dt>版本号</dt>
+              <dt>{t('dialog.about.version')}</dt>
               <dd className="mono">{formatVersion(version)}</dd>
             </div>
             {platform && (
               <div className="about-software-item">
-                <dt>运行平台</dt>
+                <dt>{t('dialog.about.platform')}</dt>
                 <dd>{platform}</dd>
               </div>
             )}
             <div className="about-software-item">
-              <dt>软件类型</dt>
-              <dd>大藏经离线阅读器（完全开源公益）</dd>
+              <dt>{t('dialog.about.type')}</dt>
+              <dd>{t('dialog.about.typeValue')}</dd>
             </div>
             <div className="about-software-item">
-              <dt>源码仓库</dt>
+              <dt>{t('dialog.about.repo')}</dt>
               <dd>
                 <button
                   type="button"
@@ -127,7 +129,7 @@ export default function AboutSoftwareDialog({
               </dd>
             </div>
             <div className="about-software-item">
-              <dt>下载地址</dt>
+              <dt>{t('dialog.about.download')}</dt>
               <dd>
                 <button
                   type="button"
@@ -139,23 +141,23 @@ export default function AboutSoftwareDialog({
               </dd>
             </div>
             <div className="about-software-item">
-              <dt>作者</dt>
-              <dd>传魁居士</dd>
+              <dt>{t('dialog.about.author')}</dt>
+              <dd>{t('dialog.about.authorValue')}</dd>
             </div>
             <div className="about-software-item">
-              <dt>联系方式</dt>
+              <dt>{t('dialog.about.contact')}</dt>
               <dd className="mono">yuezangjing@163.com</dd>
             </div>
             <div className="about-software-item">
-              <dt>许可</dt>
-              <dd>代码 MIT；语料依 CBETA 整理本，学习研究自由引用</dd>
+              <dt>{t('dialog.about.license')}</dt>
+              <dd>{t('dialog.about.licenseValue')}</dd>
             </div>
           </dl>
 
           <p className="about-software-note">
             {showSuggest
-              ? '应用完全离线可用；「检查更新」与「建议提交」须联网。'
-              : '应用完全离线可用；「检查更新」须联网。'}
+              ? t('dialog.about.offlineNote')
+              : t('dialog.about.offlineNoteShort')}
           </p>
         </div>
       </div>

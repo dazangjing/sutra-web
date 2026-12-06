@@ -466,16 +466,19 @@ async function collectAllPackages(srcDir, destDir, platform, arch, exts, version
 /**
  * 读建议功能之 GitHub 令牌（构建期注入前端产物）。
  *
- * 令牌本体居 `keys/github-token.txt`（**不入版本库** —— `keys/` 已列入
- * `.gitignore`）；环境变数 `YUEZANG_GITHUB_TOKEN` 优先之（CI 自 secrets 供给）。
- * 详见 `keys/github-token.md`。
+ * 令牌本体居 `keys/github-issue-public-token.txt`（**不入版本库** ——
+ * `keys/` 已列入 `.gitignore`）；环境变数 `YUEZANG_GITHUB_TOKEN` 优先之
+ * （CI 自 secrets 供给）。详见 `keys/github-issue-public-token.md`。
+ *
+ * ⚠ 此乃**随包分发之公开令牌**（仅 Issues 读写）—— 切不可授其
+ *   Contents 写权限。发布语料快照另用 `keys/github-release-token.txt`。
  *
  * 未设令牌者，**构建仍成** —— 惟建议提交之功能不可用
  * （提交时提示手动提交之网址）。
  */
 function githubTokenEnv() {
   const env = { ...process.env };
-  const fromFile = join(repoRoot, 'keys', 'github-token.txt');
+  const fromFile = join(repoRoot, 'keys', 'github-issue-public-token.txt');
   let token = env.YUEZANG_GITHUB_TOKEN ?? '';
   if (!token && existsSync(fromFile)) {
     try {
@@ -488,8 +491,9 @@ function githubTokenEnv() {
     env.VITE_GITHUB_TOKEN = token;
   } else if (!env.YUEZANG_GITHUB_TOKEN) {
     console.warn(
-      '未找到 GitHub 令牌（keys/github-token.txt 或 YUEZANG_GITHUB_TOKEN）—— ' +
-        '建议提交之功能将不可用（见 keys/github-token.md）。',
+      '未找到 GitHub 令牌（keys/github-issue-public-token.txt 或 ' +
+        'YUEZANG_GITHUB_TOKEN）—— 建议提交之功能将不可用' +
+        '（见 keys/github-issue-public-token.md）。',
     );
   }
   // 应用版本号（注入前端产物，供「关于软件」与「检查更新」显示）

@@ -27,8 +27,8 @@ android {
         applicationId "com.yuezangjing.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.0.0"
+        versionCode 3
+        versionName "1.0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -77,11 +77,8 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
-}
+// ⚠ **原此处有 `com.google.gms.google-services` 之条件 apply**（Capacitor
+//   模板所带，为推送而设）—— 已删：
+//   · 阅藏**不用推送**（建议与纠错皆经 GitHub Issue 提交）；
+//   · 且 F-Droid 明文排斥 GMS，故其 classpath 亦不可留
+//     （见根 `build.gradle` 之注）。

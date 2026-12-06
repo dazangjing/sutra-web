@@ -1,6 +1,9 @@
+import { useT } from '../i18n/index.ts';
 /** 含图标识：提示该篇正文内嵌有配图。两端（桌面／移动）形制一致。 */
 export default function ImageMark({ count = 1, size = 13 }: { count?: number; size?: number }) {
-  const label = count > 1 ? `正文含图 ${count} 幅` : '正文含图';
+  const t = useT();
+  const label =
+    count > 1 ? t('imageMark.count', { count }) : t('imageMark.text');
   return (
     <i className="image-mark" title={label} aria-label={label}>
       <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">

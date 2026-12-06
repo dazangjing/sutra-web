@@ -20,7 +20,7 @@ if [ ! -f "$P12" ]; then
   exit 1
 fi
 
-echo "· 解锁钥匙串「$KEYCHAIN」"
+echo "· 解锁钥匙串「${KEYCHAIN}」"
 security unlock-keychain -p "$PASS" "$KEYCHAIN" 2>/dev/null || true
 
 echo "· 导入证书与私钥"

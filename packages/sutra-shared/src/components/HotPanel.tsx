@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useT } from '../i18n/index.ts';
 import type { DocMeta } from '../lib/types.ts';
 import { HOT_READS, type HotRead } from '../config/hot-reads.ts';
 import ImageMark from './ImageMark';
@@ -35,6 +36,7 @@ export async function fetchHotReads(): Promise<HotRead[]> {
 }
 
 export default function HotPanel({ docs, onOpenDoc }: Props) {
+  const t = useT();
   const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
 
   const items = useMemo(() => {
@@ -48,17 +50,17 @@ export default function HotPanel({ docs, onOpenDoc }: Props) {
   return (
     <>
       <div className="panel-head">
-        <div className="panel-title">大家热读</div>
+        <div className="panel-title">{t('panel.hot.title')}</div>
         <div className="panel-sub">
-          {items.length} 篇 · 依众人共读之数排序
+          {t('panel.hot.count', { n: items.length })}
         </div>
       </div>
 
       <div className="panel-scroll">
         {items.length === 0 ? (
           <div className="empty">
-            <div className="empty-mark">热</div>
-            <div>暂无热读之篇</div>
+            <div className="empty-mark">{t('empty.mark.hot')}</div>
+            <div>{t('panel.hot.empty')}</div>
           </div>
         ) : (
           <div className="doc-columns">
@@ -82,7 +84,7 @@ export default function HotPanel({ docs, onOpenDoc }: Props) {
                   </span>
                   <span className="doc-card-tags">
                     <span className="doc-tag">
-                      {hot.reads.toLocaleString('zh-CN')} 人读过
+                      {t('panel.hot.readers', { n: hot.reads.toLocaleString('en-US') })}
                     </span>
                     <span
                       className="doc-tag"

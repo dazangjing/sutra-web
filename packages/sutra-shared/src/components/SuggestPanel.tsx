@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../i18n/index.ts';
 import {
   buildFallbackText,
   cooldownRemaining,
@@ -23,12 +24,12 @@ type Status =
   | { kind: 'done'; url: string }
   | { kind: 'failed'; message: string; text: string };
 
-/** 时限之显示（秒 → 分秒） */
-function fmtCooldown(ms: number): string {
+/** 时限之显示（秒 → 分秒）—— 经 i18n 之键 */
+function fmtCooldown(ms: number, t: (key: string, vars?: Record<string, string | number>) => string): string {
   const total = Math.ceil(ms / 1000);
   const m = Math.floor(total / 60);
   const s = total % 60;
-  return m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
+  return m > 0 ? t('suggest.minutes', { m, s }) : t('suggest.seconds', { s });
 }
 
 /**
@@ -41,6 +42,7 @@ function fmtCooldown(ms: number): string {
  * **无「返回」钮** —— 离开本页即关闭本页（故 `onBack` 遂废）。
  */
 export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
+  const t = useT();
   const [proposer, setProposer] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -109,14 +111,14 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
   return (
     <div className="suggest-panel">
       <header className="suggest-head">
-        <h2 className="suggest-title">建议</h2>
+        <h2 className="suggest-title">{t('panel.suggest.title')}</h2>
       </header>
 
       <div className="suggest-body">
         {status.kind === 'done' ? (
           <div className="suggest-done">
             <p className="suggest-done-mark">✓</p>
-            <p>建议已提交，感谢您之反馈。</p>
+            <p>{t('panel.suggest.done')}</p>
             {onOpenUrl && (
               <button
                 type="button"
@@ -131,35 +133,35 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
           <>
             <label className="suggest-field">
               <span className="suggest-label">
-                提议人 <em>（可署名）</em>
+                {t('panel.suggest.proposer')} <em>{t('panel.suggest.sign')}</em>
               </span>
               <input
                 className="suggest-input"
                 value={proposer}
                 onChange={(e) => setProposer(e.target.value)}
-                placeholder="如：某某居士"
+                placeholder={t('panel.suggest.namePlaceholder')}
                 maxLength={60}
               />
             </label>
 
             <label className="suggest-field">
-              <span className="suggest-label">标题</span>
+              <span className="suggest-label">{t('panel.suggest.fieldTitle')}</span>
               <input
                 className="suggest-input"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="一句话概括此建议"
+                placeholder={t('panel.suggest.titlePlaceholder')}
                 maxLength={120}
               />
             </label>
 
             <label className="suggest-field">
-              <span className="suggest-label">建议内容</span>
+              <span className="suggest-label">{t('panel.suggest.fieldBody')}</span>
               <textarea
                 className="suggest-textarea"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="请详述您之建议：所见之问题、所欲之改进、缘由等"
+                placeholder={t('panel.suggest.bodyPlaceholder')}
                 rows={9}
                 maxLength={4000}
               />
@@ -167,7 +169,7 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
             </label>
 
             <div className="suggest-time">
-              <span className="suggest-label">系统时间</span>
+              <span className="suggest-label">{t('panel.suggest.fieldTime')}</span>
               <span className="mono">{time.replace('T', ' ').slice(0, 19)}</span>
             </div>
 
@@ -203,14 +205,14 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
                 disabled={!canSubmit}
               >
                 {status.kind === 'sending'
-                  ? '提交中…'
+                  ? t('panel.suggest.submitting')
                   : cooldown > 0
-                    ? `请 ${fmtCooldown(cooldown)} 后再试`
-                    : '提交建议'}
+                    ? t('suggest.cooldown', { t: fmtCooldown(cooldown, t) })
+                    : t('panel.suggest.submit')}
               </button>
               {cooldown > 0 && (
                 <span className="suggest-cooldown">
-                  五分钟内仅可提交一次（余 {fmtCooldown(cooldown)}）
+                  {t('suggest.rateLimit', { t: fmtCooldown(cooldown, t) })}
                 </span>
               )}
             </div>

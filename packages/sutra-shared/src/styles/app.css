@@ -75,7 +75,8 @@
 .titlebar-btn {
   display: grid;
   place-items: center;
-  width: 30px;
+  /* 宽 28px（较 30 收 2）：语言／设置／主题三钮相接而不疏 */
+  width: 28px;
   height: 26px;
   border-radius: 6px;
   color: var(--yzj-ink-2);
@@ -95,6 +96,39 @@
   position: relative;
   display: flex;
   align-items: center;
+}
+
+/* ── 界面语言（地球）与下拉菜单 ─────────────────────────────── */
+/* 置于「设置」之前；菜单形制与设置菜单同（唯更窄，无说明行）。 */
+.titlebar-lang {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.titlebar-lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 100;
+  min-width: 132px;
+  /* 语种既多（九档），故限高而可滚 —— 否则菜单过长，
+     顶栏之下无处安放（尤以小窗为甚）。 */
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--yzj-surface);
+  border: 1px solid var(--yzj-line-2);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--yzj-ink) 22%, transparent);
+  animation: fade-in 0.16s var(--yzj-ease);
+}
+
+/* 当前语言之项：显勾，且文字取强调色 */
+.titlebar-lang-menu .settings-menu-item.is-active .settings-menu-label {
+  color: var(--yzj-jade);
+  font-weight: 500;
 }
 
 .titlebar-settings-menu {
@@ -535,7 +569,7 @@
   top: 3px;
   right: 6px;
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
 }
 
@@ -555,7 +589,7 @@
   gap: 7px;
   padding: 0 6px 7px;
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   color: var(--yzj-ink-3);
 }
@@ -614,7 +648,7 @@
 
 .sidebar-count {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -700,7 +734,7 @@
 
 .search-kbd {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
   border: 1px solid var(--yzj-line-2);
   border-radius: 4px;
@@ -760,7 +794,7 @@
 }
 
 .division-tab-count {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -792,7 +826,7 @@
   width: 30px;
   padding-top: 2px;
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -867,7 +901,7 @@
   border: 1px solid var(--yzj-line-2);
   background: var(--yzj-panel-2);
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
 }
 
@@ -908,7 +942,7 @@
 
 .image-mark span {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 9.5px;
+  font-size: 11px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -1033,7 +1067,7 @@
   align-items: center;
   gap: 6px;
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
 }
 
@@ -1083,7 +1117,7 @@
   border: 1px solid color-mix(in srgb, var(--yzj-gold) 30%, transparent);
   background: color-mix(in srgb, var(--yzj-gold) 12%, transparent);
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   color: var(--yzj-gold);
 }
@@ -1143,6 +1177,10 @@
   color: var(--yzj-ink-2);
   font-size: 11.5px;
   transition: all 0.18s;
+  /* 段内文字不折行 —— 段宽自适；窄时整段换行（见 `.tool-seg` 之 flex-wrap），
+     而非令「简体中文」折作「简体/中文」两行（此坑已踩）。
+     完整之义在 `title` 与 `aria-label`，可见者取短标签。 */
+  white-space: nowrap;
 }
 
 .tool-text:hover {
@@ -1154,6 +1192,7 @@
 .tool-seg {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;   /* 宽不足时整段换行，不令段内文字折行 */
   gap: 1px;
   padding: 1px;
   border-radius: 7px;
@@ -1457,7 +1496,7 @@
 
 /* 列首之语体标识 */
 .reader-col-cap {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   color: var(--yzj-ink-3);
   opacity: 0.8;
@@ -1523,7 +1562,7 @@
 
 .reader-nav-label {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   color: var(--yzj-ink-3);
 }
@@ -1594,7 +1633,7 @@
   border-radius: 4px;
   border: 1px solid var(--yzj-line-2);
   background: var(--yzj-panel-2);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
   letter-spacing: 0.02em;
 }
@@ -1617,7 +1656,7 @@
 
 .errata-meta {
   margin-top: 6px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
   opacity: 0.75;
 }
@@ -1663,7 +1702,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--yzj-gold) 16%, transparent);
   color: var(--yzj-gold);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.4px;
 }
 
@@ -1786,7 +1825,7 @@
   background: var(--yzj-titlebar);
   border-top: 1px solid var(--yzj-line-2);
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -1922,7 +1961,7 @@
 }
 
 .nav-group-caret {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
 }
 
@@ -2041,7 +2080,7 @@
 
 /* ── 窄屏之顶栏通览（一级目录平陈）─────────────────────────────
    一级目录自左至右平陈于顶栏（首页、大藏经、入门、禅宗、专辑、
-   近代著作、关于）；宽度不足者折入右侧「更多」下拉。
+   关于）；宽度不足者折入右侧「更多」下拉。
    折叠之界由 JS 实测（`ResizeObserver` 量各项目之实宽）而定，
    故此处只须容其不溢出、不换行。 */
 .titlebar-nav {
@@ -2137,25 +2176,28 @@ button.titlebar-nav-item:hover,
 }
 
 /* 顶栏右侧：检索（宽屏）、设置、切换 —— 恒居最右端 */
+/* 右侧簇：检索框＋语言＋设置＋主题。
+   三个图标钮**紧相接**（gap 0）—— 顶部图标排列紧凑，
+   免语言钮加入后右端疏散。 */
 .titlebar-right {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   margin-left: auto;
   flex-shrink: 0;
 }
 
 /* 宽屏之检索框：置于「设置」下拉之前，稍留其间距（窄屏者不在此簇内） */
 .titlebar-right .titlebar-search {
-  margin-right: 6px;
+  margin-right: 4px;
 }
 
 /* ══════════════════════════════════════════════════════════════
    顶栏「更多」下拉（窄屏专用）
    ──────────────────────────────────────────────────────────────
-   手机之宽不足以陈顶栏之六工具与一级目录之七项，故二者皆并入
+   手机之宽不足以陈顶栏之六工具与一级目录之六项，故二者皆并入
    此下拉（`TitleBar` 之 `compact` 模式）：
-     · 上为**目录** —— 自左侧菜单移来（七项，专辑为可展之组）；
+     · 上为**目录** —— 自左侧菜单移来（六项，专辑为可展之组）；
      · 下为**功能** —— 自顶栏工具组移来（热读／书架／已读／批注／
        纠错／建议）。
    故此下拉较「设置」下拉为高（可容十余项），且可滚动。 */
@@ -2193,7 +2235,7 @@ button.titlebar-nav-item:hover,
 .more-menu-title {
   padding: 7px 9px 4px;
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   color: var(--yzj-ink-3);
 }
@@ -2254,14 +2296,14 @@ button.titlebar-nav-item:hover,
 
 .more-menu-count {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 /* 组之展开标记（专辑之组） */
 .more-menu-caret {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
 }
 
@@ -2310,7 +2352,7 @@ button.titlebar-nav-item:hover,
 }
 
 .titlebar-toc-count {
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.7;
 }
 
@@ -2650,7 +2692,7 @@ button.titlebar-nav-item:hover,
 
 .doc-group-count {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 400;
   color: var(--yzj-ink-3);
 }
@@ -3162,7 +3204,7 @@ button.titlebar-nav-item:hover,
 
 .home-card-label {
   margin-bottom: 14px;
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   color: var(--yzj-ink-3);
 }
@@ -3181,7 +3223,7 @@ button.titlebar-nav-item:hover,
 
 .home-donut-label {
   fill: var(--yzj-ink-3);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .home-donut-legend {
@@ -3316,7 +3358,7 @@ button.titlebar-nav-item:hover,
 .home-cat-en {
   position: relative;
   margin-bottom: 14px;
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.24em;
   color: var(--accent);
 }
@@ -3464,14 +3506,14 @@ button.titlebar-nav-item:hover,
 
 .home-album-count {
   flex-shrink: 0;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--yzj-ink-3);
 }
 
 .home-album-en {
   display: block;
   margin-top: 3px;
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   color: var(--yzj-ink-3);
 }
@@ -3542,7 +3584,7 @@ button.titlebar-nav-item:hover,
 .home-feature-meta {
   display: block;
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   color: var(--yzj-ink-3);
 }

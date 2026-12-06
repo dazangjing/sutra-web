@@ -90,7 +90,8 @@ export type UpdateCheckResult =
  * 60 次/小时/IP（`rate_limit` 之 `core.limit`），
  * 而应用随包分发、众人共用同一出口 IP，额度易被耗尽，
  * 遂致「检查更新」误报失败。
- * 故取内置之令牌（与「建议提交」同一枚，见 `keys/github-token.md`）。
+ * 故取内置之令牌（与「建议提交」同一枚，见
+ * `keys/github-issue-public-token.md`）。
  *
  * **该令牌仅授权 Issues 读写**（fine-grained），读公开仓库之 tag
  * 本不需令牌（公开仓库之 tags 任何人可读）—— 故带令牌仅为**提高额度**，

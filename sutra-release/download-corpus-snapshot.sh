@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
-# 下载并校验 CI 语料快照（分卷 tar.gz），展开入工作区。
+# 下载并校验 CI 语料快照（单个 zip），展开入工作区。
 #
-# 分卷缘由：GitHub 单资产上限 2 GB，语料快照逾之，故切为 400 MB 分卷
-# （`sutra-<tag>.part-aa` 起），并附 `sutra-<tag>.sha256`（整包哈希）。
+# 快照为**单个 zip 资产** `sutra-md.zip`（内含移动端语料包
+# `sutra-app/public/corpus/`），附整包哈希档 `sutra-md.zip.sha256`。
+# 旧之分卷 tar.gz 格式已废弃 —— 语料包 zip 后约 720 MB，在 GitHub
+# 单资产 2 GB 上限之内，分卷反增复杂度（见 docs/f-droid.md）。
+#
+# 校验三重：① zip 对 GitHub 资产之 `digest` 字段；② zip 对随附之
+# `.sha256` 档；③ 解包后校 manifest 俱在。故构建可复现、可审计。
 #
 # **Windows 路径之坑**（windows-latest 之 `runner.temp` 居 D 盘）：
-# 原生 Windows 程序（`gh`、`node`）须 `D:\...` 式路径；而 bash／tar 若收到
-# 盘符路径，GNU tar 将 `D:` 误判为远程主机（「Cannot connect to D:」）。
-# 故本脚本分两式路径：`*_win` 供 gh／node，`*_posix` 供 bash 文件操作；
-# 归并分卷更以**相对路径**为之，彻底避开盘符。
+# 原生 Windows 程序（`gh`、`node`）须 `D:\...` 式路径；而 bash／unzip 若
+# 收到盘符路径，GNU 工具将 `D:` 误判为远程主机。故本脚本分两式路径：
+# `*_win` 供 gh／node，`*_posix` 供 bash 文件操作。
 
 set -euo pipefail
 
 tag="${1:?Usage: download-corpus-snapshot.sh <corpus-release-tag>}"
-prefix="sutra-${tag}.part-"
-checksum="sutra-${tag}.sha256"
-archive_name="sutra-${tag}.tar.gz"
+asset="sutra-md.zip"
+checksum="sutra-md.zip.sha256"
 
 runner_temp_win="${RUNNER_TEMP:?RUNNER_TEMP is required}"
 workspace_win="${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
@@ -43,7 +46,7 @@ mkdir -p "$archive_dir_posix"
 
 gh release download "$tag" \
   --repo "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}" \
-  --pattern "$prefix*" \
+  --pattern "$asset" \
   --dir "$archive_dir_win"
 gh release download "$tag" \
   --repo "$GITHUB_REPOSITORY" \
@@ -51,64 +54,51 @@ gh release download "$tag" \
   --dir "$archive_dir_win"
 
 release_json="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets)"
-node - "$archive_dir_win" "$prefix" "$checksum" "$release_json" <<'NODE'
+node - "$archive_dir_win" "$asset" "$release_json" <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const sha256File = async (file) => {
+  const hash = createHash('sha256');
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+};
 (async () => {
-  const [directory, prefix, checksumName, payload] = process.argv.slice(2);
+  const [directory, assetName, payload] = process.argv.slice(2);
   const assets = JSON.parse(payload).assets || [];
-  const parts = assets.filter((asset) => asset.name.startsWith(prefix)).sort((a, b) => a.name.localeCompare(b.name));
-  const checksumAsset = assets.find((asset) => asset.name === checksumName);
-  if (!parts.length || !checksumAsset) throw new Error('Corpus snapshot parts or checksum asset are missing');
-  for (let index = 0; index < parts.length; index += 1) {
-    const suffix = String.fromCharCode(97 + Math.floor(index / 26), 97 + (index % 26));
-    const expectedName = `${prefix}${suffix}`;
-    if (parts[index].name !== expectedName) throw new Error(`Missing or unexpected corpus part: ${expectedName}`);
-  }
-  for (const asset of [...parts, checksumAsset]) {
-    if (!/^sha256:[a-f0-9]{64}$/.test(asset.digest || '')) {
-      throw new Error(`Corpus asset has no SHA-256 digest: ${asset.name}`);
+  const zip = assets.find((a) => a.name === assetName);
+  const sha = assets.find((a) => a.name === `${assetName}.sha256`);
+  if (!zip || !sha) throw new Error('Corpus snapshot asset or checksum asset is missing');
+  // ① 各资产对其 GitHub digest
+  for (const a of [zip, sha]) {
+    if (!/^sha256:[a-f0-9]{64}$/.test(a.digest || '')) {
+      throw new Error(`Corpus asset has no SHA-256 digest: ${a.name}`);
     }
-    const hash = createHash('sha256');
-    const file = path.join(directory, asset.name);
-    for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
-    const actual = hash.digest('hex');
-    if (actual !== asset.digest.slice('sha256:'.length)) {
-      throw new Error(`Corpus asset SHA-256 mismatch: ${asset.name}`);
+    const actual = await sha256File(path.join(directory, a.name));
+    if (actual !== a.digest.slice('sha256:'.length)) {
+      throw new Error(`Corpus asset SHA-256 mismatch: ${a.name}`);
     }
   }
-  const line = fs.readFileSync(path.join(directory, checksumName), 'utf8').trim();
-  const expectedArchiveHash = line.match(/^([a-f0-9]{64})\s+sutra-[a-z0-9.-]+\.tar\.gz$/)?.[1];
-  if (!expectedArchiveHash) throw new Error('Corpus checksum file has an invalid format');
-  fs.writeFileSync(path.join(directory, 'expected.sha256'), expectedArchiveHash);
+  // ② zip 对随附之整包哈希档
+  const line = fs.readFileSync(path.join(directory, `${assetName}.sha256`), 'utf8').trim();
+  const expected = line.match(/^([a-f0-9]{64})/)?.[1];
+  if (!expected) throw new Error('Corpus checksum file has an invalid format');
+  const actual = await sha256File(path.join(directory, assetName));
+  if (actual !== expected) throw new Error('Corpus snapshot SHA-256 mismatch (checksum file)');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 NODE
 
-# 归并分卷 —— 于 POSIX 目录内以相对路径为之（盘符路径之 glob／重定向皆不可靠）
+# 解包 —— 于 POSIX 目录内为之（盘符路径之 glob 不可靠）
 cd "$archive_dir_posix"
-shopt -s nullglob
-parts=("$prefix"*)
-if [ "${#parts[@]}" -eq 0 ]; then
-  echo "::error::未找到分卷档：$archive_dir_posix/$prefix*"
+unzip -oq "$asset" -C "$workspace_posix"
+
+# ③ 解包后校 manifest：移动端语料包为硬校验（快照必含）；
+#    桌面端语料包为软校验 —— 本快照仅含移动端（F-Droid 只构建
+#    Android），桌面构建须另取语料源（见 docs/f-droid.md 与发布规划）。
+if [[ ! -s "$workspace_posix/sutra-app/public/corpus/manifest.json" ]]; then
+  echo "::error::Corpus snapshot is missing required file: sutra-app/public/corpus/manifest.json"
   exit 1
 fi
-rm -f "$archive_name"
-for part in "${parts[@]}"; do
-  cat "$part" >> "$archive_name"
-done
-if [ ! -s "$archive_name" ]; then
-  echo "::error::归并后之快照为空：$archive_dir_posix/$archive_name"
-  exit 1
+if [[ ! -s "$workspace_posix/sutra-desktop/src-tauri/resources/corpus/manifest.json" ]]; then
+  echo "::warning::语料快照无桌面端语料包（本快照仅含移动端）—— 桌面构建须另取语料源"
 fi
-ls -la
-tar -tzf "$archive_name" >/dev/null
-tar -xzf "$archive_name" -C "$workspace_posix"
-for manifest in \
-  "$workspace_posix/sutra-desktop/src-tauri/resources/corpus/manifest.json" \
-  "$workspace_posix/sutra-app/public/corpus/manifest.json"; do
-  if [[ ! -s "$manifest" ]]; then
-    echo "::error::Corpus snapshot is missing required file: $manifest"
-    exit 1
-  fi
-done

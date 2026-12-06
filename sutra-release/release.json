@@ -1,45 +1,57 @@
 {
   "name": "sutra-release",
   "title": "阅藏",
-  "version": "0.2.0",
-  "generatedAt": "2026-11-30T05:41:03.372Z",
-  "packageCount": 3,
+  "version": "1.0.0",
+  "generatedAt": "2026-12-06T02:18:47.690Z",
+  "packageCount": 4,
   "packages": [
     {
       "platform": "macos",
       "arch": "arm64",
-      "version": "0.2.0",
+      "version": "1.0.0",
       "ext": "dmg",
-      "name": "sutra-macos-arm64-jk-v0.2.0.dmg",
-      "size": 805345938,
-      "sha256": "7a118dda0d6dbf531ba28e556e8416bfe10d095e1b636acbf26030958c6c413a",
-      "packagedAt": "2026-11-29T11:31:06.049Z",
-      "path": "packages/sutra-macos-arm64-jk-v0.2.0.dmg",
-      "source": "dist/sutra-macos/sutra-macos-arm64-jk-v0.2.0.dmg"
+      "name": "sutra-macos-arm64-jk-v1.0.0.dmg",
+      "size": 808346140,
+      "sha256": "5712459ad92c80909105233c3369fc0052afd98aa1c4c2803fbec5a4f2c5447a",
+      "packagedAt": "2026-12-05T13:39:27.329Z",
+      "path": "packages/sutra-macos-arm64-jk-v1.0.0.dmg",
+      "source": "dist/sutra-macos/sutra-macos-arm64-jk-v1.0.0.dmg"
     },
     {
       "platform": "android",
       "arch": "universal",
-      "version": "0.2.0",
+      "version": "1.0.0",
       "ext": "apk",
-      "name": "sutra-android-universal-jk-v0.2.0.apk",
-      "size": 807466726,
-      "sha256": "89ae9e64eac77341ffa87e520a8d5ff21c7e270163270d20ca5900d5db9de7d6",
-      "packagedAt": "2026-11-29T12:43:26.184Z",
-      "path": "packages/sutra-android-universal-jk-v0.2.0.apk",
-      "source": "dist/sutra-android/sutra-android-universal-jk-v0.2.0.apk"
+      "name": "sutra-android-universal-jk-v1.0.0.apk",
+      "size": 808149857,
+      "sha256": "285da12ad1245302c3a108d3a044e9cb2e40674df6a32c197e25008bfd894643",
+      "packagedAt": "2026-12-05T13:45:07.325Z",
+      "path": "packages/sutra-android-universal-jk-v1.0.0.apk",
+      "source": "dist/sutra-android/sutra-android-universal-jk-v1.0.0.apk"
+    },
+    {
+      "platform": "ios",
+      "arch": "arm64",
+      "version": "1.0.0",
+      "ext": "ipa",
+      "name": "sutra-ios-arm64-jk-v1.0.0.ipa",
+      "size": 809295479,
+      "sha256": "419199212a277e859fbc7aabd8be67b64a3a7d90ca591d519672d86d71469946",
+      "packagedAt": "2026-12-05T13:51:35.772Z",
+      "path": "packages/sutra-ios-arm64-jk-v1.0.0.ipa",
+      "source": "dist/sutra-ios/sutra-ios-arm64-jk-v1.0.0.ipa"
     },
     {
       "platform": "ohos",
       "arch": "universal",
-      "version": "0.2.0",
-      "ext": "hap",
-      "name": "sutra-ohos-universal-jk-v0.2.0.hap",
-      "size": 1970765520,
-      "sha256": "be93e3f81c8d8e09fd5ebcdd7bfe4c0e5ffc256547a238a4c896e22c7671fdc5",
-      "packagedAt": "2026-11-29T20:12:03.997Z",
-      "path": "packages/sutra-ohos-universal-jk-v0.2.0.hap",
-      "source": "dist/sutra-ohos/sutra-ohos-universal-jk-v0.2.0.hap"
+      "version": "1.0.0",
+      "ext": "app",
+      "name": "sutra-ohos-universal-jk-v1.0.0.app",
+      "size": 875156476,
+      "sha256": "a041b85d66b9e8897abaa28f63d3657eb224f53e0d77ebd691b6327f1bd41328",
+      "packagedAt": "2026-12-05T13:58:29.272Z",
+      "path": "packages/sutra-ohos-universal-jk-v1.0.0.app",
+      "source": "dist/sutra-ohos/sutra-ohos-universal-jk-v1.0.0.app"
     }
   ]
 }

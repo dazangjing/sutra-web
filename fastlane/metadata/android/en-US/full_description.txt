@@ -1,0 +1,30 @@
+Yuezang is a free Simplified-Chinese reader for the Buddhist Canon — read in Simplified Chinese, fully offline, free forever. The whole canon in your hand, no worry for study or practice.
+
+The complete corpus from the CBETA Foundation's XML P5 edition ships inside the app: install it and read, with no network connection required at any point.
+
+◆ The complete corpus
+4,747 works (Simplified) / 4,733 works (Traditional) · 232,743,071 characters · 18,161 fascicles — sutras, vinaya, shastras and sub-commentaries, arranged in 26 divisions, with 15 thematic collections spanning the whole canon.
+
+◆ Simplified first, Traditional alongside
+The body text is in Simplified Chinese, to remove obstacles to reading; the Traditional base text and a parallel side-by-side mode are also provided. The Traditional edition preserves the CBETA base text verbatim and can be checked against the printed canon.
+
+◆ Offline full-text search
+A local binary inverted index of roughly 2.14 million entries searches the whole corpus in 0–2 ms, with long-term dominance, field weighting and title-length normalisation, so short and precise titles rank first.
+
+◆ Reading tools
+Bookshelf, reading progress and resume, annotations, underlines and errata are all stored on device. Any work can be exported as a PDF (with a copyright notice appended); bookshelves and annotations can be exported as Markdown or plain text.
+
+◆ Rare characters and illustrations
+10,793 rare characters are rendered with CBETA glyph images instead of tofu boxes, and 4,137 illustrations are bundled with the app, so no image ever breaks.
+
+◆ 16 introductory guides
+Editorial summaries and reading pointers written by the editor are appended to the end of the works they belong to.
+
+◆ Two themes
+An ink-dark and a paper-light theme, with a body-text contrast ratio of 15.6:1 (WCAG AAA).
+
+◆ Free and private
+Free forever: no accounts, no ads, no in-app purchases, no subscriptions. Apart from two read-only requests — “check for updates” and “submit a suggestion” — the app makes no network calls at all. Nothing is collected, uploaded or tracked.
+
+◆ Disclaimer
+The texts are a digital presentation of historical documents, offered for study, research and reference only. They are not religious instruction, and the app provides no fortune-telling, divination, consecration, date selection, ritual scheduling, fundraising or similar services.

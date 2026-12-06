@@ -74,10 +74,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 正文：苹方 Light（两端同一套） */
+/* 正文：苹方（两端同一套）
+ *
+ * 字重取 **400（Regular）**，非 300（Light）——
+ * Apple HIG  明言宜避 Light（"avoid light font weights… which can be
+ * difficult to see, especially when text is small"）；阅藏之正文乃
+ * 产品之主体与使用最久之处，字之可辨当先于「墨韵」。
+ * 个性由**宋体之标题**、圆相与配色承载，不倚正文之轻体。
+ */
 .prose-zen {
   font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  font-weight: 300;
+  font-weight: 400;
   font-size: var(--reader-size, 17px);
   line-height: 2.05;
   color: var(--yzj-ink);
@@ -89,7 +96,9 @@ body {
 }
 
 .prose-zen p {
-  margin: 0 0 1.15em;
+  /* 段距：1.15em → 0.7em —— 段首已有二字符之缩进可辨，
+     旧值加行高（2.05）致段间空档近三字符，偈颂一句一段时尤显稀落。 */
+  margin: 0 0 0.7em;
   text-indent: 2em;
 }
 
@@ -274,5 +283,33 @@ a {
   100% {
     stroke-dashoffset: 88;
     opacity: 0.25;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   动效之降级（prefers-reduced-motion）
+   ══════════════════════════════════════════════════════════════
+
+   阅藏含动效：首页「阅藏」逐字入场、圆相之描边循环（`yz-enso`）、
+   各元件之 `transition`、下拉之 `fade-in`、侧栏宽度之过渡。
+
+   然**动效不可为唯一之信息载体**，且须随人之设定而止 ——
+   故设此降级：系统开启「减弱动态效果」时，一切动效与过渡几近于无
+   （保留终态，不留动画）。此为 Apple HIG 之要求（accessibility.md）：
+   界面须随人之设定而适应。
+
+   置于文件末，故可覆写此前一切 `animation` 与 `transition`。
+   */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 }

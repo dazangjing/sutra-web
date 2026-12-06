@@ -2,8 +2,8 @@
  * 集合定义：一级分类。
  *
  * 一级分类有二，皆为导航与首页之顶层：
- *   1. **固定分类**（`kind: 'category'`）：大藏经 / 禅宗 / 近代著作
- *      —— 依部类、藏经编号或导读与否划分，涵盖全站。
+ *   1. **固定分类**（`kind: 'category'`）：大藏经 / 禅宗
+ *      —— 依部类、藏经编号划分，涵盖全站。
  *   2. **专辑**（`kind: 'album'`）：按宗派、门类组织的跨部类读本集合。
  *      —— 专辑与固定分类**同为一级**，不再从属其下；
  *      每一专辑在导航、首页各占一席，篇数以资料库专题档为准。
@@ -30,8 +30,6 @@ export type Rule = {
   title?: string[];
   canonName?: string[];
   exclude?: string[];
-  /** 仅取本站导读（近代著作） */
-  guidesOnly?: boolean;
 };
 
 export type Collection = {
@@ -80,7 +78,7 @@ const CHAN_TITLE = [
 ];
 
 export const collections: Collection[] = [
-  /* ── 固定三类 ─────────────────────────────────────────── */
+  /* ── 固定分类 ───────────────────────────────────────────── */
   {
     slug: 'tripitaka',
     name: '大藏经',
@@ -107,17 +105,6 @@ export const collections: Collection[] = [
       title: CHAN_TITLE,
     },
   },
-  {
-    slug: 'modern',
-    name: '近代著作',
-    en: 'MODERN SCHOLARSHIP',
-    glyph: '史',
-    accent: 'violet',
-    desc: '近代佛学家的读经笔记与通史断代。以史家之眼、哲人之笔，为旧典开出新的读法。',
-    kind: 'category',
-    keywords: ['教史', '目录学', '禅宗史', '常识', '工具书', '近代'],
-    rule: { guidesOnly: true },
-  },
 
   /* ── 专辑：自资料库之专题档，与固定分类同为一级 ─────────── */
   ...albumSource.map((a: Album): Collection => ({
@@ -137,7 +124,7 @@ export const collections: Collection[] = [
   })),
 ];
 
-/** 三大固定分类：按部类、藏经编号或导读与否划分 */
+/** 固定分类：按部类、藏经编号划分 */
 export const fixedCategories = collections.filter((c) => c.kind === 'category');
 /** 专辑：按宗派与门类组织的跨部类读本集合，与固定分类同为一级 */
 export const albums = collections.filter((c) => c.kind === 'album');
@@ -169,7 +156,7 @@ export const normalizeCollection = (c: Collection): NormalizedCollection => ({
 
 /** 归一后之全部一级分类（固定分类与专辑同列） */
 export const normalizedCollections: NormalizedCollection[] = collections.map(normalizeCollection);
-/** 归一后之三大固定分类 */
+/** 归一后之固定分类 */
 export const normalizedFixedCategories: NormalizedCollection[] =
   fixedCategories.map(normalizeCollection);
 /** 归一后之专辑 */

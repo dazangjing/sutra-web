@@ -1,0 +1,171 @@
+name: 发布语料快照（corpus snapshot）
+
+# ══════════════════════════════════════════════════════════════════
+# 语料快照之发布 —— 供 F-Droid 等「自源码构建」之渠道取用。
+#
+# 触发：以 tag `corpus-v<版本>` 推送即触发（如 `corpus-v1.0.1`）。
+#   ⚠ **为何以 tag 触发** —— 本项目之 GitHub 令牌（细粒度 PAT）有
+#   仓库之 push 权限，而**无 Actions dispatch 权限**（403
+#   "Resource not accessible by personal access token"），
+#   故不能用 `workflow_dispatch` 自动触发；而 push tag 则可。
+#   且 tag 触发不干扰 `pages.yml`（后者只监听 `branches: [main]`）。
+#
+# 产物：Release「语料快照 v<版本>」，资产 `sutra-md.zip`（语料包）。
+#   版本号与**应用之 release 版本相同**（如应用 v1.0.1 → 快照 corpus-v1.0.1）。
+#
+# 语料之由来（构建机上自建，故快照可复现）：
+#   CBETA xml-p5 → 统一 JSON → Markdown 阅读版（简繁两式）
+#   → **删除类别 B 四部**（不适用 CC 条款，不收录不分发）
+#   → 移动端语料包 → `sutra-md.zip`
+# ══════════════════════════════════════════════════════════════════
+
+on:
+  push:
+    tags:
+      - 'corpus-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: corpus-snapshot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 构建并发布语料快照
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout 阅藏
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ── CBETA 原始语料 ────────────────────────────────────────
+      #
+      # xml-p5 约 3.2 GB，浅克隆足矣（工具链只读其内容，不问其历史）
+      - name: Clone CBETA xml-p5
+        run: |
+          git clone --depth 1 https://github.com/cbeta-org/xml-p5.git "$RUNNER_TEMP/xml-p5"
+          echo "CBETA_XML_ROOT=$RUNNER_TEMP/xml-p5" >> "$GITHUB_ENV"
+
+      # ── XML → 统一 JSON ───────────────────────────────────────
+      - name: Convert XML to JSON
+        env:
+          CBETA_XML_ROOT: ${{ env.CBETA_XML_ROOT }}
+        run: |
+          # 工具链之路径由 `config.json` 定；此处以环境变数覆写之。
+          mkdir -p "$RUNNER_TEMP/sutra-config"
+          cat > "$RUNNER_TEMP/sutra-config/config.json" <<JSON
+          {
+            "src": "$CBETA_XML_ROOT",
+            "dst": "$RUNNER_TEMP/sutra_json"
+          }
+          JSON
+          # `config.json` 优先取工具链根，故临时置之
+          cp "$RUNNER_TEMP/sutra-config/config.json" sutra_lib_tool/config.json
+          python3 sutra_lib_tool/main.py convert
+
+      # ── 统一 JSON → Markdown 阅读版（简繁两式）────────────────
+      - name: Build Markdown reading edition
+        run: |
+          python3 sutra_lib_tool/main.py md build --all
+          # 繁体底本 → 简体（唯一对应才转换）
+          python3 sutra_lib_tool/main.py md t2s --all
+          # 图片／字体引用改指 assets
+          python3 sutra_lib_tool/main.py md assets
+
+      # ── 删除类别 B（不适用 CC 条款 → 不收录、不分发）──────────
+      #
+      # 类别 B 四部（印顺 42／吕澂 7／太虚 21／演培 32，共 102 篇）
+      # 不适用 CBETA 之 CC BY-NC-SA 4.0，权利各归其著作权人。本项目
+      # 决定不收录、不分发（见 docs/发布规划.md 与 LICENSE），故自建
+      # 语料后必须删除 —— 否则快照将含授权不确定之内容，且与仓库内
+      # 已删除之语料相左。此步亦同步清理 index.json 与专题档链接。
+      - name: Drop Category B works
+        env:
+          SUTRA_MD_ROOT: ${{ github.workspace }}/sutra_md_zh
+          SUTRA_MD_ROOT_TW: ${{ github.workspace }}/sutra_md_tw
+        run: python3 sutra_lib_tool/main.py md drop --canon Y,LC,TX,YP
+
+      # ── 移动端语料包 ──────────────────────────────────────────
+      - name: Build corpus packages
+        env:
+          SUTRA_MD_ROOT: ${{ github.workspace }}/sutra_md_zh
+          SUTRA_MD_ROOT_TW: ${{ github.workspace }}/sutra_md_tw
+        run: |
+          node sutra_lib_tool/scripts/build-dist.mjs corpus
+
+      # ── 打包为单个 zip ────────────────────────────────────────
+      #
+      # 资产名 `sutra-md.zip`（**固定名** —— 取用者据此下载）。
+      # 内含**移动端**语料包，路径与仓库内一致：
+      #   sutra-app/public/corpus/
+      # （F-Droid 只构建 Android，移动端语料包即足；桌面构建须另取
+      #   语料源 —— 见 docs/f-droid.md。）
+      - name: Package sutra-md.zip
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/snapshot"
+          rm -rf "$STAGE"; mkdir -p "$STAGE/sutra-app/public"
+          cp -a sutra-app/public/corpus "$STAGE/sutra-app/public/"
+          ( cd "$STAGE" && zip -qry "$RUNNER_TEMP/sutra-md.zip" sutra-app )
+          ls -la "$RUNNER_TEMP/sutra-md.zip"
+          sha256sum "$RUNNER_TEMP/sutra-md.zip" | tee "$RUNNER_TEMP/sutra-md.sha256"
+
+      # ── 发布为 release ────────────────────────────────────────
+      #
+      # ⚠ **release 须为公开且非 draft** —— F-Droid 之构建机
+      #   **无 GitHub 令牌**，只能直取公开 URL（draft 取不到）。
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#corpus-v}"
+          # 附 sha256 档（取用者可再作一重核对）
+          cp "$RUNNER_TEMP/sutra-md.sha256" "$RUNNER_TEMP/sutra-md.zip.sha256"
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "语料快照 v${VERSION}" \
+            --notes "阅藏之语料快照（简体＋繁体阅读版、倒排索引与配图）。
+
+          版本：${VERSION}（与应用之 release 版本相同）
+          资产：\`sutra-md.zip\`（单资产，内含移动端语料包）
+
+          取用者（F-Droid 等自源码构建之渠道）：
+            1. 下载 \`sutra-md.zip\`；
+            2. 校验 SHA-256（见本 release 之 \`sutra-md.zip.sha256\`，或
+               GitHub 资产之 \`digest\` 字段）；
+            3. 解包入工作区（\`sutra-app/public/corpus\`）。
+
+          语料授权：CBETA 電子佛典基金會 XML P5 整理本 —— 本快照所含
+          之全部经文（无一例外）皆适用 CC BY-NC-SA 4.0。CBETA 类别 B
+          之四部著作（印顺／吕澂／太虚／演培，共 102 篇）不适用 CC
+          条款、权利各归其著作权人，故不收录、不分发。详见
+          https://yuezangjing.com/copyright.html" \
+            "$RUNNER_TEMP/sutra-md.zip" "$RUNNER_TEMP/sutra-md.zip.sha256"
+
+      - name: Upload release artifact (for inspection)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sutra-md-snapshot
+          path: |
+            ${{ runner.temp }}/sutra-md.zip.sha256
+          if-no-files-found: error
