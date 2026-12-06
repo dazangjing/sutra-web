@@ -218,6 +218,16 @@ jobs:
               exit 1
             fi
           done
+          # 若 release 尚不存在（本地 release.mjs 未及建草稿），先建草稿 ——
+          # 否则 upload 必败（「a release with that tag does not exist」；
+          # v1.0.1 首次 CI 运行即因此险败）。草稿由 CI 新建者，定稿让渡于
+          # 本地 release.mjs（其持 CHANGELOG 文案，且知全部产物齐备）。
+          CREATED_DRAFT=0
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json id >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+              --title "阅藏 $TAG" --notes "阅藏 $TAG（CI 草稿 —— 待本地 release.mjs 补全本地产物并定稿）"
+            CREATED_DRAFT=1
+          fi
           gh release upload "$TAG" "$ASSET_DIR"/* --repo "$GITHUB_REPOSITORY" --clobber
           # REST 之 `releases/tags/{tag}` 不返回**草稿** release（404），
           # 故资产与数字 id 俱自 gh CLI 取之（其可见草稿）
@@ -225,9 +235,13 @@ jobs:
           for f in "${expected[@]}"; do
             grep -Fxq "$f" <<<"$assets"
           done
-          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
-            -F draft=false -F prerelease=false \
-            -f "name=阅藏 $TAG" \
-            -f "body=阅藏 $TAG。安装包内置全量语料，可离线阅读与检索。"
+          if [ "$CREATED_DRAFT" = "1" ]; then
+            echo "草稿为 CI 新建 —— 定稿由本地 release.mjs 为之（补全 dmg／app 后转正式发布）"
+          else
+            release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+              -F draft=false -F prerelease=false \
+              -f "name=阅藏 $TAG" \
+              -f "body=阅藏 $TAG。安装包内置全量语料，可离线阅读与检索。"
+          fi
           # Pages 由本地 release.mjs 在 CI 成功后以用户凭据触发；GITHUB_TOKEN 无权派发另一工作流。
