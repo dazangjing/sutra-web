@@ -58,6 +58,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
+      - name: Stage desktop corpus from mobile package
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 语料快照仅含移动端语料包；两端包格式完全相同
+          # （移动端 build-corpus.py 直接 import 桌面端之解析与分词逻辑，
+          #   索引格式亦同），故以之充桌面端 resources/corpus。
+          test -s sutra-app/public/corpus/manifest.json
+          mkdir -p sutra-desktop/src-tauri/resources
+          rm -rf sutra-desktop/src-tauri/resources/corpus
+          cp -R sutra-app/public/corpus sutra-desktop/src-tauri/resources/corpus
+          test -s sutra-desktop/src-tauri/resources/corpus/manifest.json
+
       - name: Build macOS application bundle
         run: pnpm exec tauri build --bundles app
         working-directory: sutra-desktop
@@ -118,6 +131,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
+
+      - name: Stage desktop corpus from mobile package
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 语料快照仅含移动端语料包；两端包格式完全相同
+          # （移动端 build-corpus.py 直接 import 桌面端之解析与分词逻辑，
+          #   索引格式亦同），故以之充桌面端 resources/corpus。
+          test -s sutra-app/public/corpus/manifest.json
+          mkdir -p sutra-desktop/src-tauri/resources
+          rm -rf sutra-desktop/src-tauri/resources/corpus
+          cp -R sutra-app/public/corpus sutra-desktop/src-tauri/resources/corpus
+          test -s sutra-desktop/src-tauri/resources/corpus/manifest.json
 
       # 只出 NSIS（.exe）—— MSI 走 WiX 单 CAB，上限 65535 文件，
       # 而语料包约 11.7 万文件，LGHT0306 必败（详见根 AGENTS.md「打包产物之规范」）

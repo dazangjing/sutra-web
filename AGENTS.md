@@ -317,8 +317,11 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   **CI 语料源**：桌面与移动端发布工作流（`release-app.yml`／`release-mobile.yml`）
   从语料快照 release 下载**单个 zip** `sutra-md.zip`（仅含移动端语料包），
   按 GitHub 资产之 `digest` 与随附 `.sha256` 双重校验（`download-corpus-snapshot.sh`）。
-  ⚠ **桌面工作流须两端语料包，而快照仅含移动端** —— 桌面发布须另取语料源
-  （或改快照含两端），现未决。快照 tag 须与应用版本同（`corpus-v<版本>`），
+  **桌面工作流复用移动端语料包** —— 快照仅含移动端，而两端包格式完全相同
+  （移动端 `build-corpus.py` 直接 import 桌面端之解析与分词逻辑，索引格式亦同），
+  故 `release-app.yml` 于下载快照后以移动端包充桌面端 `resources/corpus`
+  （「Stage desktop corpus」步骤；曾因此缺失而致 Windows 构建
+  「resource path `resources\corpus` doesn't exist」而败 —— 此坑已踩）。快照 tag 须与应用版本同（`corpus-v<版本>`），
   语料更新时须重建并发布新快照、同步更新各工作流之 `CORPUS_RELEASE_TAG`。
   新鲜度之输入含**两端之构建脚本、生僻字表与手写导读**（`ensureCorpus` 之
   `scripts` 清单）—— 移动端脚本 import 桌面端模块，故桌面端脚本亦为其输入。
