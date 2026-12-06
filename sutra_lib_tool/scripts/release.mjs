@@ -235,6 +235,15 @@ for (const [p, label] of [[dmgPath, 'macOS dmg'], [appPath, '鸿蒙 app']]) {
   else console.warn(`  ⚠ 无本地 ${label}（非 macOS 主机？）：${p}`);
 }
 if (!localAssets.length) fail('无任何本地安装包可发布');
+// 安卓 apk 与 iOS ipa 亦本地产物（build-dist.mjs 之 android／ios 目标）——
+// 存在即同发（v1.0.0 之 release 五件俱备），缺失仅警示不阻断。
+for (const [p, label] of [
+  [join(repoRoot, 'dist', 'sutra-android', `sutra-android-universal-jk-v${VERSION}.apk`), 'Android apk'],
+  [join(repoRoot, 'dist', 'sutra-ios', `sutra-ios-arm64-jk-v${VERSION}.ipa`), 'iOS ipa'],
+]) {
+  if (existsSync(p)) localAssets.push(p);
+  else console.warn(`  ⚠ 无本地 ${label}（此项跳过）：${p}`);
+}
 for (const p of localAssets) console.log(`  ✓ ${p.replace(repoRoot + '/', '')}`);
 
 // ── 3. 推送与 tag ─────────────────────────────────────────────────────
