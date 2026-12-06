@@ -196,7 +196,7 @@ export const zhCN: Record<string, string> = {
   'dialog.about.authorValue': '传魁居士',
   'dialog.about.contact': '联系方式',
   'dialog.about.license': '许可',
-  'dialog.about.licenseValue': '代码 MIT；语料依 CBETA 整理本（类别 A 为 CC BY-NC-SA 4.0，类别 B 依各权利人授权）',
+  'dialog.about.licenseValue': '代码 MIT；语料依 CBETA 整理本，全库适用 CC BY-NC-SA 4.0',
   'dialog.about.offlineNote': '应用完全离线可用；「检查更新」与「建议提交」须联网。',
   'dialog.about.offlineNoteShort': '应用完全离线可用；「检查更新」须联网。',
   'dialog.update.title': '检查更新',

@@ -203,7 +203,7 @@ export const ko: Record<string, string> = {
   'dialog.about.authorValue': '전쾌거사',
   'dialog.about.contact': '연락처',
   'dialog.about.license': '사용 허가',
-  'dialog.about.licenseValue': '코드는 MIT; 자료는 CBETA 정리본 기준(범주 A는 CC BY-NC-SA 4.0, 범주 B는 각 권리자 허가를 따름)',
+  'dialog.about.licenseValue': '코드는 MIT; 자료는 CBETA 정리본 기준(전체 CC BY-NC-SA 4.0)',
   'dialog.about.offlineNote': '이 앱은 완전히 오프라인으로 동작합니다. 「업데이트 확인」과 「건의 제출」에는 인터넷 연결이 필요합니다.',
   'dialog.about.offlineNoteShort': '이 앱은 완전히 오프라인으로 동작합니다. 「업데이트 확인」에는 인터넷 연결이 필요합니다.',
   'dialog.update.title': '업데이트 확인',

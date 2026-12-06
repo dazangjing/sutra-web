@@ -204,7 +204,7 @@ export const en: Record<string, string> = {
   'dialog.about.contact': 'Contact',
   'dialog.about.license': 'License',
   'dialog.about.licenseValue':
-    'Code: MIT; corpus: based on the CBETA edition (Category A is CC BY-NC-SA 4.0; Category B is licensed by its respective rights holders)',
+    'Code: MIT; corpus: based on the CBETA edition, licensed under CC BY-NC-SA 4.0 throughout',
   'dialog.about.offlineNote':
     'The app works entirely offline; "Check for Updates" and submitting feedback require an internet connection.',
   'dialog.about.offlineNoteShort':

@@ -214,7 +214,7 @@ export const bo: Record<string, string> = {
   'dialog.about.authorValue': 'བསྐྱེད་འགྱུར་བཤད་མཁན',
   'dialog.about.contact': 'འབྲེལ་ཐུབ་སྒྲུབ',
   'dialog.about.license': 'མངོན་ཕན',
-  'dialog.about.licenseValue': 'ནོར་གཞིའི་ནང་དོན་ནི MIT། མདོ་གསུམ་ནི CBETA གཙོ་འདེབས་ཀྱི་ཡིག་ཆ་ལ་བརྟེན（རིགས་ A ནི CC BY-NC-SA 4.0། རིགས་ B ནིསྒོ་མཁར་རྟོགས་ཀྱིས་མངོན་ཕན་གསུངས）',
+  'dialog.about.licenseValue': 'ནོར་གཞིའི་ནང་དོན་ནི MIT། མདོ་གསུམ་ནི CBETA གཙོ་འདེབས་ཀྱི་ཡིག་ཆ་ལ་བརຟེན（ཧྲིལ་བསྡུས་ CC BY-NC-SA 4.0）',
   'dialog.about.offlineNote': 'མཉེན་མོ་འདི་རང་ཁྲོར་ཀྱིས་ཡོད།「གནས་ཚུལ་བརྟག་པ」དང་「མཐུན་འདོན་འདུག」གཉིས་ལ་རླིང་འདུག་དགོས།',
   'dialog.about.offlineNoteShort': 'མཉེན་མོ་འདི་རང་ཁྲོར་ཀྱིས་ཡོད།「གནས་ཚུལ་བརྟག་པ」ལ་རླིང་འདུག་དགོས།',
   'dialog.update.title': 'གནས་ཚུལ་བརྟག་པ',

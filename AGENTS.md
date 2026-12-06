@@ -399,7 +399,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     若日后改为组织主体，须补 `duns` 并重办大陆诸资质。
   - 详见 `sutra_lib_tool/AGENTS.md` 与 `docs/发布规划.md`。
 - **界面国际化（i18n）** —— 文案之**唯一真源**居
-  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，229 键；
+  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，241 键；
   余八档 `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo`
   须键集与占位符全同，由 `scripts/check-i18n.py` 校验，
   另由 `src/i18n/i18n.test.ts` 金标准测试把关）。
@@ -419,11 +419,14 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   覆盖代码与**阅藏经之 Markdown 格式**；并明示语料**不适用**本许可）、
   `LICENSE-APACHE`（Apache-2.0 全文）、
   `sutra_md_zh/LICENSE` 与 `sutra_md_tw/LICENSE`（语料许可全文：
-  CBETA 声明要点、类别 B 四部及篇数、阅藏经编排成果之 MIT、
-  再传播之说明、版本信息）、
+  CBETA 声明要点、阅藏经编排成果之 MIT、再传播之说明、版本信息）、
   `sutra-release/copyright.html`（发布站「许可与授权」页，
   含「阅藏经（软件）之版权说明」一节）、
   共享层 `info.ts` 之「阅藏经之版权说明」（应用内「关于」页，两端同见）。
+  **隐私声明亦须三处同文** —— 共享层 `config/privacy.ts`（应用内
+  「隐私声明」页，文案之单一真源）、发布站 `sutra-release/privacy.html`
+  （商店申报之 URL）、上架文案 `listing.*.json` 之「免费与隐私」
+  与数据安全段；三者口径须同（发布管线 preflight 校「上架说明页」俱在）。
   ⚠ **语料不得称 MIT／ApacheV2** —— CBETA 之核心授权为
   **CC BY-NC-SA 4.0**。类别 B 四部（印顺 42、吕澂 7、太虚 21、演培 32，
   共 102 篇）不适用 CC 条款、权利各归其著作权人，**已于 v1.0.1 整体移除**

@@ -19,7 +19,7 @@
 | 无 GMS／Firebase | ✅ | **已移除** `com.google.gms:google-services`（见下） |
 | 构建工具为 FOSS | ✅ | Node.js／pnpm／Gradle 皆开源 |
 | APK 体积 | ✅ | 官方仓库现存最大 **1494.8 MB**（实测 2026-12），阅藏 771 MB 在先例之内 |
-| 语料版权 | ✅ | **全库（无一例外）适用 CC BY-NC-SA 4.0**；类别 B 四部共 102 篇已移除（不收录、不分发） |
+| 语料版权 | ✅ | **全库（无一例外）适用 CC BY-NC-SA 4.0** |
 
 **关键先例** —— F-Droid 官方仓库之 **LibreBible** 是「GPL 应用 ＋ 外取之圣经数据库」
 的同构设计（其 metadata 以 `scanignore` 排除 `app/src/main/assets/database/database_repo`）。
@@ -155,7 +155,7 @@ GitHub Release（公开）之 sutra-md.zip
 > 公开且非 draft，资产 `sutra-md.zip` 754,851,030 字节 ＋
 > `sutra-md.zip.sha256`，整包 SHA-256 `a0a88f0c…`）；旧 `corpus-v0.2.0`
 > 之旧分卷格式之 draft release **已删除**（2026-12-06）——
-> 其所含为**移除类别 B 之前**之旧语料，留之徒增混淆。
+> 其所含为**授权净化之前**之旧语料，留之徒增混淆。
 > 重建快照则须重发，并以 `publish-snapshot.sh`
 > （令牌须有 Contents: Read and write）或 CI（push tag `corpus-v*` 触发）
 > 发布为公开且非 draft 者。
@@ -213,7 +213,7 @@ SUTRA_FDROID_TOKEN=<PAT> bash sutra-release/fdroid/publish-snapshot.sh
 | SHA-256 | `a0a88f0c74cb684b72454bf51a4c37b1338e05b8d6818328862a329f2ce75903` |
 | 内容 | `sutra-app/public/corpus/`（移动端语料包） |
 | 语料规模 | 4,747 篇 / 232,743,071 字 / 源指纹 `e28613d262b1cb6c7decfd32e7fde73a` |
-| 备用 | ~~`sutra-md-both.zip`~~（含类别 B 之旧包已销毁 —— 授权不确定之内容不留存） |
+| 备用 | ~~`sutra-md-both.zip`~~（旧包已销毁 —— 授权不确定之内容不留存） |
 
 ### 4.3 提合并请求
 
@@ -233,7 +233,7 @@ git push origin HEAD
 
 | 事项 | 答复 |
 | --- | --- |
-| 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0**；类别 B 四部（印顺 42／吕澂 7／太虚 21／演培 32，共 102 篇）不适用 CC 条款，已于 v1.0.1 整体移除（不收录、不分发）—— 见 <https://yuezangjing.com/copyright.html> |
+| 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0，无一例外** —— 见 <https://yuezangjing.com/copyright.html> |
 | APK 如此之大（771 MB）？ | 内置全量大藏经（4,747 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
 | 语料如何取得？ | 构建时自公开 Release 取已校验之快照（整包 SHA-256 固定于 metadata，故可复现） |
 | 有无追踪？ | 无任何第三方 SDK；唯二对外请求为「检查更新」之 GitHub API 只读调用，与「提交建议」之浏览器跳转（用户自行提交） |

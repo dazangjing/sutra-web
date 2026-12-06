@@ -204,7 +204,7 @@ export const ja: Record<string, string> = {
   'dialog.about.authorValue': '伝魁居士',
   'dialog.about.contact': '連絡先',
   'dialog.about.license': 'ライセンス',
-  'dialog.about.licenseValue': 'コードは MIT；蔵経は CBETA 整理本に基づく（カテゴリ A は CC BY-NC-SA 4.0、カテゴリ B は各権利者の許諾による）',
+  'dialog.about.licenseValue': 'コードは MIT；蔵経は CBETA 整理本に基づく（全編 CC BY-NC-SA 4.0）',
   'dialog.about.offlineNote': 'このアプリは完全にオフラインで動作します。「更新を確認」と「提案の送信」には通信が必要です。',
   'dialog.about.offlineNoteShort': 'このアプリは完全にオフラインで動作します。「更新を確認」には通信が必要です。',
   'dialog.update.title': '更新を確認',

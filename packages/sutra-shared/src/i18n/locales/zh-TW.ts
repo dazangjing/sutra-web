@@ -197,7 +197,7 @@ export const zhTW: Record<string, string> = {
   'dialog.about.contact': '聯絡方式',
   'dialog.about.license': '授權',
   'dialog.about.licenseValue':
-    '程式碼採 MIT 授權；語料依 CBETA 整理本（類別 A 為 CC BY-NC-SA 4.0，類別 B 依各權利人授權）',
+    '程式碼採 MIT 授權；語料依 CBETA 整理本，全庫適用 CC BY-NC-SA 4.0',
   'dialog.about.offlineNote': '本應用程式完全離線可用；「檢查更新」與「建議提交」須連網。',
   'dialog.about.offlineNoteShort': '本應用程式完全離線可用；「檢查更新」須連網。',
   'dialog.update.title': '檢查更新',

@@ -210,7 +210,7 @@ export const th: Record<string, string> = {
   'dialog.about.authorValue': 'ชวนกุ่ยจูชื่อ',
   'dialog.about.contact': 'ช่องทางติดต่อ',
   'dialog.about.license': 'สัญญาอนุญาต',
-  'dialog.about.licenseValue': 'โค้ด MIT; คลังคัมภีร์ตามฉบับเรียบเรียงของ CBETA (หมวด A เป็น CC BY-NC-SA 4.0; หมวด B อนุญาตตามสิทธิของเจ้าของแต่ละราย)',
+  'dialog.about.licenseValue': 'โค้ด MIT; คลังคัมภีร์ตามฉบับเรียบเรียงของ CBETA (ทั้งหมด CC BY-NC-SA 4.0)',
   'dialog.about.offlineNote': 'โปรแกรมใช้งานได้ทั้งหมดแบบออฟไลน์; การ「ตรวจสอบการอัปเดต」และการส่ง「ข้อเสนอแนะ」ต้องต่ออินเทอร์เน็ต',
   'dialog.about.offlineNoteShort': 'โปรแกรมใช้งานได้ทั้งหมดแบบออฟไลน์; การ「ตรวจสอบการอัปเดต」ต้องต่ออินเทอร์เน็ต',
   'dialog.update.title': 'ตรวจสอบการอัปเดต',
