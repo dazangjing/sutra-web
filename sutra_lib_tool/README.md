@@ -600,8 +600,8 @@ python3 sutra_lib_tool/scripts/publish.py <版本> [--stage all|preflight|build|
 （不满足发表条件：App Store 中国区／华为／国内安卓商店 —— 资质所限；
 Mac App Store／Microsoft Store —— 工程所限）／`all`（两者俱备料）。
 **显式点名之平台不受此过滤**。平台登记表与闸门之单一真源为
-`sutra/release/platforms.py`；**平台之视图与命令速查见
-[`docs/publish-platforms.md`](../docs/publish-platforms.md)**。
+`sutra/release/platforms.py`；**发布手册（应用 meta、平台、发布者、
+命令与管线）见 [`docs/publish-platforms.md`](../docs/publish-platforms.md)**。
 已知平台：`github`、`site`、`f-droid`、
 `apk-archive`、`google-play`、`app-store`、`app-store-cn`、`huawei`、
 `cn-android-stores`、`mac-app-store`、`microsoft`。
