@@ -345,6 +345,9 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     外部资质未齐之平台**本轮不予上架**，不阻断其他平台。
   - 平台登记表与闸门（含法规依据 URL）为**单一真源**：
     `sutra_lib_tool/sutra/release/platforms.py`。
+    平台之视图与命令速查见 `docs/publish-platforms.md`；
+    CI 自动化居 `.github/workflows/publish.yml`（workflow_dispatch ——
+    取对应版本之 Release 资产 → 校验／发行包／文案，可续跑分发）。
   - **F-Droid 收录** —— 非商店上传，乃**自源码构建**（F-Droid 构建机自行
     clone、装依赖、跑构建、由 F-Droid 自签），材料居
     `sutra-release/fdroid/`（构建脚本＋metadata＋说明）、

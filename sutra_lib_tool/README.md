@@ -596,17 +596,23 @@ python3 sutra_lib_tool/scripts/publish.py <版本> [--stage all|preflight|build|
 - **上架文案**：中英双语，数据居 `sutra/release/data/listing.<locale>.json`；
 - **分发**：自动渠道（GitHub Releases、发布站）实发；人工渠道只备材料。
 
-**分级**：`--tier required`（默认，现阶段即可上架）／`optional`
-（现阶段发不了：App Store 中国区／华为／国内安卓商店 —— 资质所限；
-Mac App Store／Microsoft Store —— 工程所限）／`all`。
+**分级**：`--tier required`（默认，现阶段可发表）／`optional`
+（不满足发表条件：App Store 中国区／华为／国内安卓商店 —— 资质所限；
+Mac App Store／Microsoft Store —— 工程所限）／`all`（两者俱备料）。
 **显式点名之平台不受此过滤**。平台登记表与闸门之单一真源为
-`sutra/release/platforms.py`；已知平台：`github`、`site`、`f-droid`、
+`sutra/release/platforms.py`；**平台之视图与命令速查见
+[`docs/publish-platforms.md`](../docs/publish-platforms.md)**。
+已知平台：`github`、`site`、`f-droid`、
 `apk-archive`、`google-play`、`app-store`、`app-store-cn`、`huawei`、
 `cn-android-stores`、`mac-app-store`、`microsoft`。
 
 **产物默认不复制**（APK 逾 800 MB、鸿蒙 `.app` 近 2 GB，清单只记源路径），
 `--copy` 方实际归集。产出目录 `dist/publish/<平台>/`：
 `manifest.json`、`UPLOAD.md`、`listing.{zh-CN,en}.md`、`assets/`。
+
+**CI 自动化**：`.github/workflows/publish.yml`（workflow_dispatch）——
+取对应版本之 Release 资产铺入 `dist/`，跑同一管线（默认止于发行包＋文案，
+`run_publish` 为真则续跑分发），报告以 Actions artifact 上传。
 
 ```bash
 python3 scripts/publish.py 1.0.1                        # 全平台全流程

@@ -512,7 +512,7 @@ def resolve(ids: str | list[str] | None = None,
         ids = [x.strip() for x in ids.split(",") if x.strip()]
     if not explicit and tier in ("required", "optional"):
         return [p for p in PLATFORMS if p.tier == tier]
-    if not ids:
+    if not ids or ids == ["all"]:
         return list(PLATFORMS)
     out = []
     for i in ids:
