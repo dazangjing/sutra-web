@@ -350,6 +350,10 @@ def write_upload_guide(out_dir: str, version: str, platform: pf.Platform,
             "",
             "视觉风格自检报告见 `assets/icon-selfcheck.md`（逐项判据与实测）。",
             "",
+            "⚠ **前景含「阅」字**（母本之形制，未改）—— 小尺寸下辨识度有限，"
+            "AGC「视觉风格自检」或提示；此为提示项，非硬性违规，"
+            "如被退回可另出纯圆相（无字）之母本重制。",
+            "",
         ]
     lines += [
         "## 五、发布后",
