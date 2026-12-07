@@ -91,8 +91,9 @@ python3 main.py audit --all                    # 稽核全部
 python3 main.py verify                         # 数量／字数对账
 python3 main.py simplify --dst /path/to/out    # 繁→简，输出到新目录
 python3 main.py logs -n 20                     # 最近 20 笔执行记录
-python3 main.py release 1.0.1                  # 发布 GitHub Release（见 §8）
-python3 scripts/publish.py 1.0.1 --stage preflight  # 只跑发布前校验（见 §8）
+python3 main.py release                           # 发布 GitHub Release（取版本真源，见 §8）
+python3 scripts/publish.py --stage preflight      # 只跑发布前校验（见 §8）
+node sutra_lib_tool/scripts/version.mjs --check   # 校验全仓版本与真源一致（见 §8.3）
 ```
 
 ### 2.2 `lib` 子命令组：资料库建置与整理
@@ -539,12 +540,14 @@ python3 main.py logs --json      # 最近 20 笔（JSON）
 ### 8.1 `release` —— GitHub Release 一键发布
 
 ```bash
-node sutra_lib_tool/scripts/release.mjs <版本号> [选项]
-python3 main.py release <版本号> [选项]          # 同一入口
+node sutra_lib_tool/scripts/release.mjs [版本号] [选项]
+python3 main.py release [版本号] [选项]          # 同一入口
 ```
 
-版本号为 `x.y.z`（可带 `v` 前缀）。与 `sutra-desktop/src-tauri/tauri.conf.json`
-之 `version` 不一致时，自动同步两端全部版本字段（桌面／安卓／鸿蒙／iOS）并提交。
+版本号为 `x.y.z`（可带 `v` 前缀），**可省** —— 省则取**版本真源**
+（仓库根之 `version` 文件，见 [§8.3](#83-版本号之唯一真源根-version-文件)）；
+所给与真源不同则**以所给为准并写回真源**，再同步各端工程之版本字段
+（桌面／安卓／鸿蒙／iOS／两端 `package.json`）并提交。
 
 | 选项 | 用途 |
 | --- | --- |
@@ -557,8 +560,9 @@ python3 main.py release <版本号> [选项]          # 同一入口
 
 七步流程（版本号之外无其他输入）：
 
-1. **版本同步** —— 不一致则改 `tauri.conf.json`／`sutra-app` `package.json`／
-   安卓 `build.gradle`／鸿蒙 `app.json5`／iOS `pbxproj`，并提交推送；
+1. **版本同步** —— 写根 `version` 文件并同步各端版本字段（由
+   `scripts/version.mjs` 司之），**构建计数**（`versionCode`／
+   `CURRENT_PROJECT_VERSION`）于此 +1，并提交推送；
 2. **本地构建** —— `build-dist.mjs` 之 `macos`（dmg）与 `ohos`（**app**）目标；
 3. **推送 tag** —— `v0.2` 式 tag（已存在且为本 HEAD 之祖先者自动前移）；
 4. **云端构建** —— 复用进行中者，或 dispatch `release-app.yml`
@@ -576,7 +580,7 @@ rolldown 之原生绑定不能载入）—— 脚本于 darwin 自动把 `/opt/h
 ### 8.2 `publish` —— 一键发布管线
 
 ```bash
-python3 sutra_lib_tool/scripts/publish.py <版本> [--stage all|preflight|build|bundle|listing|publish]
+python3 sutra_lib_tool/scripts/publish.py [版本] [--stage all|preflight|build|bundle|listing|publish]
                               [--platforms all|<逗号分隔>] [--tier required|optional|all]
                               [--scope all|cn|global] [--out dist/publish]
                               [--aab] [--copy] [--dry-run]
@@ -584,6 +588,8 @@ python3 sutra_lib_tool/scripts/publish.py <版本> [--stage all|preflight|build|
 ```
 
 （独立脚本，不经 `main.py`；管线实现在 `sutra/release/cli.py`。）
+版本号**可省** —— 省则取版本真源（根 `version` 文件）；
+所给与真源不符者，校验阶段即阻断（真源为准）。
 
 五阶段：**校验 → 构建 → 发行包 → 上架文案 → 分发**。
 
@@ -615,17 +621,51 @@ Mac App Store／Microsoft Store —— 工程所限）／`all`（两者俱备料
 `run_publish` 为真则续跑分发），报告以 Actions artifact 上传。
 
 ```bash
-python3 scripts/publish.py 1.0.1                        # 全平台全流程
-python3 scripts/publish.py 1.0.1 --stage preflight      # 只跑校验（不发布）
-python3 scripts/publish.py 1.0.1 --platforms github,app-store --dry-run
-python3 scripts/publish.py 1.0.1 --aab --no-github      # 出 AAB，不发 GitHub
+python3 scripts/publish.py                            # 全平台全流程（取版本真源）
+python3 scripts/publish.py --stage preflight          # 只跑校验（不发布）
+python3 scripts/publish.py --platforms github,app-store --dry-run
+python3 scripts/publish.py --aab --no-github          # 出 AAB，不发 GitHub
 ```
 
-### 8.3 `scripts/` 配套脚本
+### 8.3 版本号之唯一真源（根 `version` 文件）
+
+**版本号定于仓库根之 `version` 文件**（纯文本一行，如 `1.0.2`）——
+全仓唯一真源；各端工程内之版本字段皆为「**同步之处**」，**勿手改**。
+
+| 同步之处 | 字段 |
+| --- | --- |
+| `sutra-desktop/src-tauri/tauri.conf.json` | `"version"` |
+| `sutra-desktop/package.json`、`sutra-app/package.json` | `"version"` |
+| `package.json`、`packages/sutra-shared/package.json` | `"version"` |
+| `sutra-app/android/app/build.gradle` | `versionName` |
+| `sutra-app/ohos/AppScope/app.json5` | `versionName` |
+| `sutra-app/ios/App/App.xcodeproj/project.pbxproj` | `MARKETING_VERSION` |
+
+```bash
+node sutra_lib_tool/scripts/version.mjs              # 显示当前版本与各档一致性
+node sutra_lib_tool/scripts/version.mjs --check      # 校验（漂移即退出码 1）
+node sutra_lib_tool/scripts/version.mjs --set 1.0.2  # 定版本并同步各档
+```
+
+- **消费方皆取真源**：打包命名（`build-dist.mjs` —— **打包前校验各档与真源
+  相符，不符即报错**）、发版（`release.mjs` —— 参数可省，省则取真源；
+  所给异则以其为准并**写回真源**）、发布管线（`publish.py` —— 参数可省，
+  省则取真源；校验以真源为准）。
+- **`versionCode`（安卓／鸿蒙）／`CURRENT_PROJECT_VERSION`（iOS）者
+  「递增之构建计数」**，与 semver 无关 —— 商店据其判新旧，故**只增不减**；
+  其递增由 `release.mjs` 于发版时为之（`version.mjs` **不动**）。
+- ⚠ **不依赖 AGC profile 之 `version-name`** —— 该字段乃 **AppProvision
+  （描述文件）规范本身之版本**（实测：2026-11-29 自动签名之 debug profile
+  载 `2.0.0`，而彼时应用为 `0.1.0`；debug 与 release、历次下载恒为此值），
+  **与应用版本无关**，勿据之判版本、亦勿据档名判（档名作
+  `v1Release.p7b` 者内实载 `2.0.0`）。
+
+### 8.4 `scripts/` 配套脚本
 
 | 脚本 | 用途 |
 | --- | --- |
 | `build-dist.mjs` | 全仓打包工具（`desktop`／`app`／`corpus`／`macos`／`windows`／`android`／`ios`／`ohos`／`all`／`clean`；`dist/` 规范与安装包命名见根 `AGENTS.md`） |
+| `version.mjs` | **版本号之唯一真源之实现**（根 `version` 文件 ↔ 各端版本字段；§8.3） |
 | `release.mjs` | GitHub Release 一键发布（§8.1） |
 | `publish.py` | 一键发布管线之独立入口（§8.2；实现在 `sutra/release/`） |
 | `release-desktop.sh` | 桌面端单平台发布（按 release-tag 上传产物） |
