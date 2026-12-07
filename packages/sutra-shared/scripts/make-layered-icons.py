@@ -45,8 +45,28 @@ python3 packages/sutra-shared/scripts/make-layered-icons.py --out <目录> --cov
 
 - `icon-foreground-1024.png` —— 前景层（透明底）
 - `icon-background-1024.png` —— 背景层（满幅纯色，四角满实）
+- `layered_image.json` —— 分层图标之描述档（供**包内**鸿蒙工程引用）
 - `icon-selfcheck.md` —— **视觉风格自检报告**（分层／尺寸／alpha／圆角／
   内间距／居中／遮罩适配／对比度／还原忠实，逐项判据与实测）
+
+## 包内分层图标（鸿蒙）
+
+鸿蒙之**应用图标资源**亦须分层 —— DevEco 之工程模板即如此：
+`AppScope/resources/base/media/`（及 entry 之 `media/`）置三件：
+
+```
+foreground.png       1024×1024 透明底（标识）
+background.png       1024×1024 方形满幅纯色
+layered_image.json   {"layered-image": {"background": "$media:background",
+                                        "foreground": "$media:foreground"}}
+```
+
+而 `app.json5` 之 `icon` 指 `$media:layered_image`（entry 之 ability 亦然）——
+系统（HarmonyOS 7 之桌面，Mate 60 Pro／Mate X6 等机型）乃自前景、背景二层
+合成渲染，可随深浅主题适配。
+
+故本脚本另设 `--ohos-media <目录>`（可重复指定）—— 于该目录写入上述三件
+（`--out` 之 `assets/` 仍出商店素材，与包内**同源同字节**）。
 
 依赖 Pillow（DSH 内置 Python 已含）。
 """
@@ -265,6 +285,16 @@ def selfcheck(fg: Image.Image, bg: Image.Image, bg_color: tuple[int, int, int],
     return report
 
 
+#: 分层图标之描述档（鸿蒙包内格式；DevEco 模板所载之形）
+LAYERED_JSON = """{
+  "layered-image":
+  {
+    "background" : "$media:background",
+    "foreground" : "$media:foreground"
+  }
+}"""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="生成分层应用图标（1024×1024 两层）＋ 视觉风格自检")
     ap.add_argument("--source", default=str(DEFAULT_SOURCE), help="母本（默认：公共层 icon.png）")
@@ -272,6 +302,10 @@ def main() -> int:
     ap.add_argument("--coverage", type=float, default=None,
                     help="前景图形占画布之比（缺省＝保持母本原构图；"
                          "给出则缩小图形以留安全区）")
+    ap.add_argument("--ohos-media", action="append", default=[],
+                    help="鸿蒙之 media 目录（可重复指定）：于其中写入 "
+                         "foreground.png／background.png／layered_image.json"
+                         "（包内分层图标资源）")
     args = ap.parse_args()
 
     source = Path(args.source).resolve()
@@ -289,8 +323,18 @@ def main() -> int:
     bg_path = assets / "icon-background-1024.png"
     fg.save(fg_path)
     bg.save(bg_path)
+    (assets / "layered_image.json").write_text(LAYERED_JSON, encoding="utf-8")
     print(f"前景 → {fg_path}（标识占画布 {ratio * 100:.1f}%，母本 {master_ratio * 100:.1f}%）")
     print(f"背景 → {bg_path}（纯色 RGB{bg_color}，方形满幅）")
+
+    # 包内分层图标资源（鸿蒙 AppScope／entry 之 media 目录）
+    for raw in args.ohos_media:
+        media = Path(raw).resolve()
+        media.mkdir(parents=True, exist_ok=True)
+        fg.save(media / "foreground.png")
+        bg.save(media / "background.png")
+        (media / "layered_image.json").write_text(LAYERED_JSON, encoding="utf-8")
+        print(f"包内分层资源 → {media}（foreground.png／background.png／layered_image.json）")
 
     report = selfcheck(fg, bg, bg_color, source, ratio, master_ratio, out_dir)
     print()

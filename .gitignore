@@ -12,6 +12,17 @@ dist/
 _site/
 .jekyll-cache/
 
+# ── 鸿蒙构建产物（hvigor）───────────────────────────────
+# sutra-app/ohos/build/  为 hvigor 之中间与最终产物（.hap／.app），
+# 体积大且每次构建皆变，不入库；
+# .hvigor/ 为 hvigor 之缓存与状态目录，同理。
+sutra-app/ohos/build/
+sutra-app/ohos/.hvigor/
+sutra-app/ohos/oh_modules/
+sutra-app/ohos/.preview/
+# 构建脚本临时改写之签名配置备份（异常时留此以供人工复原）
+sutra-app/ohos/build-profile.json5.bak
+
 # ── 语料产物（由 sutra_lib_tool 生成，体积大，不入库）────
 # sutra_md_zh/  sutra_md_tw/  sutra_assets/
 #   —— 简体/繁体阅读版与资源

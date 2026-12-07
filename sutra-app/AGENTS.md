@@ -69,7 +69,7 @@
   `packages/sutra-shared/scripts/crop-icons.py` 自公共层之**母本**
   `packages/sutra-shared/public/icon.png` 裁剪生成（一改两端同变）；
   移动端 `public/icon.png` 仅为母本之逐字节副本（同一 sha256）。
-  - **AGC 之「分层图标」**（上架素材，非包内图标）—— 华为规范要求
+  - **AGC 之「分层图标」**（上架素材与**包内资源**皆须分层）—— 华为规范要求
     应用图标**分为前景图与背景图两层**，每层 **1024×1024**，
     **不得自行裁切圆角、不得在资源内添加内间距**（遮罩与布局由系统施加）：
     <https://developer.huawei.com/consumer/cn/doc/doccenter-ux-design/ux-guidelines-general-0000001760708152>
@@ -82,6 +82,21 @@
     ⚠ **前景须保持母本之原构图**（标识占画布 ~77%，圆相直径乃美术所定）——
     缩小图形以留安全区与放大填满皆改其形制；系统遮罩方裁其形。
     ⚠ 前景含「阅」字，小尺寸辨识度有限，AGC「视觉风格自检」或提示。
+  - **包内之图标资源亦须分层**（鸿蒙 7 之桌面，Mate 60 Pro／Mate X6 等
+    机型自前景、背景二层合成渲染，可随深浅主题适配）—— 依 DevEco
+    之工程模板，`AppScope/resources/base/media/` 与
+    `entry/src/main/resources/base/media/` **各置三件**：
+    `foreground.png`（1024×1024 透明底）、`background.png`
+    （1024×1024 方形满幅纯色）、`layered_image.json`
+    （`{"layered-image": {"background": "$media:background",
+    "foreground": "$media:foreground"}}`）；
+    而 `AppScope/app.json5` 之 `icon` 与 `entry` 之 ability `icon`
+    皆指 **`$media:layered_image`**（`startWindowIcon` 仍用旧 216px 之
+    `app_icon.png` —— 启动窗口用小图即可）。
+    生成：共享层脚本之 `--ohos-media <目录>`（可重复指定），
+    与商店素材**同源同字节**（皆自同一母本析出）。
+    ⚠ **改图标后须重出 `.app`**（包内资源变更不自动生效），
+    且 release 上传之 `.app` 资产亦须随之更新。
 - **窄屏之布局：左栏入顶栏「通览」**（手机宽度 360–430px）：
   手机之宽不足以陈「品牌 + 检索 + 六工具 + 二钮」，实测 390px 视口下
   共享层顶栏之 scrollWidth 达 565px，工具组被挤至零宽，其钮溢出视口
