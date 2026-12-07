@@ -61,7 +61,9 @@ def main(argv: list[str] | None = None) -> int:
             "  scripts/publish.py 1.0.0 --aab --no-github    # 出 AAB，不发 GitHub\n"
         ),
     )
-    ap.add_argument("version", help="目标版本（如 1.0.0，不带 v）")
+    ap.add_argument("version", nargs="?", default=None,
+                    help="目标版本（如 1.0.2，不带 v）；**省略则取真源**"
+                         "（仓库根之 `version` 文件）")
     ap.add_argument("--platforms", default="all",
                     help="目标平台，逗号分隔，或 all（默认）。"
                          f"已知：{'、'.join(pf.BY_ID)}。"
@@ -85,7 +87,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="只演算，不执行发布动作")
     args = ap.parse_args(argv)
 
-    version = args.version.strip().lstrip("vV")
+    version = (args.version or "").strip().lstrip("vV")
+    if not version:
+        # 版本号之唯一真源：仓库根之 `version` 文件
+        from .preflight import _root_version  # 单一真源所在之模组
+
+        version = _root_version(preflight.repo_root()) or ""
+        if not version:
+            print("缺版本真源（仓库根之 `version` 文件）—— 请建之并写入 x.y.z",
+                  file=sys.stderr)
+            return 2
     if not all(p in "0123456789." for p in version) or version.count(".") != 2:
         print("版本号须为 x.y.z 形式", file=sys.stderr)
         return 2

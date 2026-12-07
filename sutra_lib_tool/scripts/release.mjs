@@ -6,9 +6,12 @@
  *   node sutra_lib_tool/scripts/release.mjs <版本号> [选项]
  *   python3 sutra_lib_tool/main.py release <版本号> [选项]     # 同一入口
  *
- *   <版本号>    目标版本（如 0.2.0；可带 v 前缀）。与
- *               sutra-desktop/src-tauri/tauri.conf.json 之 version 不一致时，
- *               工具自动同步两端全部版本字段（桌面／安卓／鸿蒙／iOS）并提交。
+ *   <版本号>    目标版本（如 1.0.2；可带 v 前缀）。**可省** ——
+ *               默认取**仓库根之 `version` 文件**（版本号之唯一真源）。
+ *               所给与真源不同时，以所给为准并**写回真源**
+ *               （再由 `version.mjs` 同步各端工程）。
+ *               各端工程（tauri.conf.json／package.json／build.gradle／
+ *               app.json5／pbxproj）内之版本字段皆为「同步之处」，勿手改。
  *
  * 选项：
  *   --tag <tag>      指定发布 tag（默认依版本推导：0.2.0 → v0.2，0.2.1 → v0.2.1）
@@ -19,8 +22,8 @@
  *   --force-tag      远端 tag 指向无关提交时，强制移动至当前 HEAD
  *
  * 流程（版本号之外无其他输入）：
- *   1. 版本同步 —— 不一致则改 tauri.conf.json／sutra-app package.json／
- *      安卓 build.gradle／鸿蒙 app.json5／iOS pbxproj，并提交推送；
+ *   1. 版本同步 —— 写根 `version` 文件并同步各端工程之版本字段
+ *      （由 `version.mjs` 司之；`versionCode` 等构建计数于此 +1），并提交推送；
  *   2. 本地构建 —— build-dist.mjs 之 macos（dmg）与 ohos（**app**）目标；
  *   3. 推送 tag —— v0.2 式 tag（已存在且为本 HEAD 之祖先者自动前移）；
  *   4. 云端构建 —— 复用进行中者，或 dispatch release-app.yml（build_macos=false）
@@ -42,6 +45,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { platform } from 'node:os';
+import { readVersion as readVersionFromRoot, setVersion } from './version.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -75,10 +79,12 @@ for (let i = 0; i < argv.length; i += 1) {
   }
   positional.push(argv[i]);
 }
-if (positional.length === 0 || positional.length > 1) {
-  fail('用法：release.mjs <版本号> [选项]（版本号如 0.2.0）');
+if (positional.length > 1) {
+  fail('用法：release.mjs [版本号] [选项]（版本号如 1.0.2；省略则取根 `version` 文件）');
 }
-const versionArg = positional[0].replace(/^v/i, '');
+// 版本号之真源为**仓库根之 `version` 文件**；所给参数若与之不同，
+// 则以所给为准并写回真源（如此「一处定，全仓随之」）。
+const versionArg = positional[0] ? positional[0].replace(/^v/i, '') : readVersionFromRoot();
 const m = versionArg.match(/^(\d+)\.(\d+)\.(\d+)$/);
 if (!m) fail(`版本号须为 x.y.z 形式：${versionArg}`);
 const [_, MAJ, MIN, PATCH] = m;
@@ -160,61 +166,54 @@ console.log(`\n═══ 发布阅藏 ${VERSION}（tag ${tag} · 仓库 ${ghRepo
 
 // ── 1. 版本同步 ───────────────────────────────────────────────────────
 
-const tauriConf = join(repoRoot, 'sutra-desktop', 'src-tauri', 'tauri.conf.json');
-const currentVersion = readFileSync(tauriConf, 'utf8').match(/"version"\s*:\s*"([^"]+)"/)?.[1] ?? '';
-console.log(`\n── 1/7 版本同步（现 ${currentVersion || '未知'} → 目标 ${VERSION}）`);
+// **真源＝仓库根之 `version` 文件**；各端工程内之版本字段为「同步之处」。
+// 所给参数若与真源不同 → 以所给为准并写回真源（`version.mjs --set`）。
+const rootVersion = readVersionFromRoot();
+if (VERSION !== rootVersion) {
+  console.log(`  版本真源（version 文件）：${rootVersion} → ${VERSION}（以所给为准）`);
+}
+const { changed: versionFiles } = setVersion(VERSION);
+console.log(`\n── 1/7 版本同步（真源 ${VERSION}；已同步 ${versionFiles.length} 处）`);
 
-/** 版本字段所在（相对仓库根）与各自之改写式 */
-const VERSION_FILES = [
-  ['sutra-desktop/src-tauri/tauri.conf.json', (s) => s.replace(/("version"\s*:\s*)"[^"]*"/, `$1"${VERSION}"`)],
-  ['sutra-app/package.json', (s) => s.replace(/("version"\s*:\s*)"[^"]*"/, `$1"${VERSION}"`)],
-  ['sutra-app/android/app/build.gradle', (s) =>
-    s
-      .replace(/versionName\s*"[^"]*"/, `versionName "${VERSION}"`)
-      .replace(/versionCode\s+(\d+)/, (_, n) => `versionCode ${Number(n) + 1}`)],
-  ['sutra-app/ohos/AppScope/app.json5', (s) =>
-    s
-      .replace(/("versionName"\s*:\s*)"[^"]*"/, `$1"${VERSION}"`)
-      .replace(/("versionCode"\s*:\s*)(\d+)/, (_, p, n) => `${p}${Number(n) + 1}`)],
-  ['sutra-app/ios/App/App.xcodeproj/project.pbxproj', (s) => s.replace(/MARKETING_VERSION\s*=\s*[^;]+;/g, `MARKETING_VERSION = ${VERSION};`)],
+/** 构建计数（versionCode／CURRENT_PROJECT_VERSION）—— 只增不减，**不随**语义版本 */
+const BUILD_COUNTER_FILES = [
+  [
+    'sutra-app/android/app/build.gradle',
+    (s) => s.replace(/versionCode\s+(\d+)/, (_, n) => `versionCode ${Number(n) + 1}`),
+  ],
+  [
+    'sutra-app/ohos/AppScope/app.json5',
+    (s) => s.replace(/("versionCode"\s*:\s*)(\d+)/, (_, p, n) => `${p}${Number(n) + 1}`),
+  ],
 ];
 
-if (VERSION !== currentVersion) {
-  const changed = [];
-  for (const [rel, transform] of VERSION_FILES) {
-    const abs = join(repoRoot, rel);
-    if (!existsSync(abs)) {
-      console.warn(`  ⚠ 版本档缺失，跳过：${rel}`);
-      continue;
-    }
-    const before = readFileSync(abs, 'utf8');
-    const after = transform(before);
-    if (after === before) {
-      console.warn(`  ⚠ 未能改写（未匹配到版本字段）：${rel}`);
-      continue;
-    }
-    writeFileSync(abs, after);
-    changed.push(rel);
+const changed = [];
+for (const [rel, transform] of BUILD_COUNTER_FILES) {
+  const abs = join(repoRoot, rel);
+  if (!existsSync(abs)) {
+    console.warn(`  ⚠ 构建计数档缺失，跳过：${rel}`);
+    continue;
   }
-  if (changed.length < 5) fail(`版本改写不全（${changed.length}/${VERSION_FILES.length}）—— 请人工核对后重试`);
-  if (!NO_PUSH) {
-    sh('git', ['add', ...changed]);
-    sh('git', ['commit', '-m', `发布阅藏 ${tag}`]);
-    console.log(`  已提交：${changed.join('、')}`);
-  } else {
-    console.log(`  已改写（--no-push，未提交）：${changed.join('、')}`);
-  }
+  const before = readFileSync(abs, 'utf8');
+  const after = transform(before);
+  if (after === before) continue;
+  writeFileSync(abs, after, 'utf8');
+  changed.push(rel);
+}
+if (changed.length) {
+  console.log(`  构建计数已递增：${changed.join('、')}`);
+}
+if (versionFiles.length) {
+  console.log(`  版本字段已同步：${versionFiles.join('、')}`);
+}
+if (!NO_PUSH && versionFiles.length + changed.length > 0) {
+  sh('git', ['add', ...versionFiles, ...changed]);
+  sh('git', ['commit', '-m', `发布阅藏 ${tag}`]);
+  console.log(`  已提交：${[...versionFiles, ...changed].join('、')}`);
+} else if (versionFiles.length + changed.length > 0) {
+  console.log(`  已改写（--no-push，未提交）`);
 } else {
-  // 版本已一致 —— 核对各端字段无分叉
-  for (const [rel, transform] of VERSION_FILES) {
-    const abs = join(repoRoot, rel);
-    if (!existsSync(abs)) continue;
-    const before = readFileSync(abs, 'utf8');
-    if (transform(before) !== before && !before.includes(VERSION)) {
-      console.warn(`  ⚠ 版本字段与 ${VERSION} 不符：${rel}`);
-    }
-  }
-  console.log('  两端版本已一致，无需改写');
+  console.log('  版本已一致，无需改写');
 }
 
 // ── 2. 本地构建（dmg + hap）───────────────────────────────────────────

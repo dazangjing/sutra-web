@@ -69,7 +69,8 @@ CATEGORY_B = {
     "演培法师全集": ("YP", "演培法师全集出版委员会"),
 }
 
-#: 版本字段所在（相对仓库根）—— 与 `release.mjs` 之 `VERSION_FILES` 同源
+#: 版本字段所在（相对仓库根）—— **皆为「同步之处」**，
+#: 真源乃**仓库根之 `version` 文件**（见 `sutra_lib_tool/scripts/version.mjs`）
 VERSION_FILES = (
     "sutra-desktop/src-tauri/tauri.conf.json",
     "sutra-desktop/package.json",
@@ -77,22 +78,34 @@ VERSION_FILES = (
     "sutra-app/android/app/build.gradle",
     "sutra-app/ohos/AppScope/app.json5",
     "sutra-app/ios/App/App.xcodeproj/project.pbxproj",
+    "package.json",
+    "packages/sutra-shared/package.json",
 )
 
-#: 鸿蒙之版本字段 —— **不与仓库版本比**，而与 **release profile** 比。
-#:
-#: 华为规则：上传包之 `versionName` 须与 profile 内载之 `version-name`
-#: **一致**，否则报 993「Profile文件非法」（此坑已踩）。
-#: 而 profile 之版本号由 **AGC 上该应用之版本条目**决定（本项目为 2.0.0），
-#: 与仓库之 semver 无关 —— 故此处以 profile 为准（单一真源）。
-OHOS_VERSION_FILE = "sutra-app/ohos/AppScope/app.json5"
+#: 版本真源文件（相对仓库根）
+VERSION_FILE = "version"
+
+
+def _root_version(root: str) -> str | None:
+    """读根 `version` 文件之版本号（唯一真源）。"""
+    path = os.path.join(root, VERSION_FILE)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            v = fh.read().strip()
+    except OSError:
+        return None
+    return v or None
 
 
 def _ohos_profile_version(root: str) -> str | None:
-    """读 `keys/ohos/` 下 release profile 所载之 `version-name`。
+    """读 `keys/ohos/` 下 release profile 所载之 `version-name`（**仅供参考**）。
 
-    取不到则返回 `None`（材料不在本机，勿阻断 —— 校验交由
-    `sutra-app/scripts/build-ohos.mjs --check-sign` 于出包时把关）。
+    ⚠ 该字段乃 **AppProvision（描述文件）规范本身之版本**（实测：2026-11-29
+    自动签名之 debug profile 载 `2.0.0`，而彼时应用为 `0.1.0` —— 恒为此值，
+    与应用之版本无关）。旧记述「profile 之 version-name 须与应用一致，
+    否则报 993」**乃误** —— 勿据之阻断。
     """
     keys_dir = os.path.join(root, "keys", "ohos")
     if not os.path.isdir(keys_dir):
@@ -139,10 +152,17 @@ def _run(cmd: list[str], cwd: str | None = None) -> tuple[int, str]:
 # ── 各别校验 ────────────────────────────────────────────────────────────────
 
 def check_version(root: str, version: str) -> Check:
-    """版本字段须与目标版本一致（**鸿蒙除外**，见下）。"""
+    """各端版本字段须与**真源**（根 `version` 文件）一致。
+
+    **真源优先于所给版本号** —— 真源存在时以其为准（并记所给之差异）；
+    不存在则退而核所给版本号（兼容旧流程）。
+    """
+    src = _root_version(root)
+    target = src or version
     detail = []
     bad = []
-    ohos_note = ""
+    if src and src != version:
+        bad.append(f"所给版本号 {version} 与真源（{VERSION_FILE}）{src} 不符")
     for rel in VERSION_FILES:
         abs_path = os.path.join(root, rel)
         if not os.path.exists(abs_path):
@@ -160,34 +180,20 @@ def check_version(root: str, version: str) -> Check:
             found = re.search(r"MARKETING_VERSION\s*=\s*([^;]+);", text)
         if not found:
             bad.append(f"{rel}（未识别版本字段）")
-            continue
-        value = found.group(1).strip()
-        if rel == OHOS_VERSION_FILE:
-            # 鸿蒙：从 AGC 之 release profile（profile 载之版本号为准）
-            prof_ver = _ohos_profile_version(root)
-            if prof_ver is None:
-                ohos_note = (f"鸿蒙包内版本 {value}（未取到 release profile，"
-                             f"无从核；出包时由 build-ohos.mjs 校验）")
-                detail.append(f"{rel}（版本 {value}，以 profile 为准）")
-            elif value == prof_ver:
-                ohos_note = f"鸿蒙包内版本 {value}（与 release profile 相符）"
-                detail.append(f"{rel}（版本 {value}，与 profile 相符）")
-            else:
-                bad.append(
-                    f"{rel}（现为 {value}，而 release profile 载 {prof_ver} —— "
-                    f"二者须一致，否则上架报 993「Profile文件非法」）")
-            continue
-        if value != version:
-            bad.append(f"{rel}（现为 {value}）")
+        elif found.group(1).strip() != target:
+            bad.append(f"{rel}（现为 {found.group(1).strip()}）")
         else:
             detail.append(rel)
     if bad:
         return Check("version", "版本一致", BLOCK, FAIL,
-                     "与目标版本不符：" + "；".join(bad), "; ".join(detail))
-    return Check("version", "版本一致", BLOCK, PASS,
-                 f"版本字段皆为 {version}"
-                 + (f"；{ohos_note}" if ohos_note else ""),
-                 "; ".join(detail))
+                     "与版本真源不符：" + "；".join(bad), "; ".join(detail))
+    note = f"皆为 {target}"
+    if src:
+        note += f"（真源：{VERSION_FILE}）"
+    prof = _ohos_profile_version(root)
+    if prof:
+        note += f"；鸿蒙 profile 之 version-name={prof}（AppProvision 模板版本，非应用版本，不参与校验）"
+    return Check("version", "版本一致", BLOCK, PASS, note, "; ".join(detail))
 
 
 def check_worktree(root: str) -> Check:
