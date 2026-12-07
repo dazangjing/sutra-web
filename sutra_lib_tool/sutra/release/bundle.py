@@ -198,6 +198,38 @@ def copy_store_assets(root: str, out_dir: str) -> list[str]:
     return written
 
 
+def write_agc_layered_icons(root: str, out_dir: str) -> list[str]:
+    """华为 AppGallery（AGC）之**分层应用图标**：前景＋背景，各 1024×1024。
+
+    华为规范要求应用图标**分为前景图与背景图两层**，每层 **1024×1024**，
+    **不得自行裁切圆角、不得在资源内添加内间距**（遮罩与布局由商店／系统侧自为）：
+    <https://developer.huawei.com/consumer/cn/doc/doccenter-ux-design/ux-guidelines-general-0000001760708152>
+
+    生成与**视觉风格自检**皆委于公共层之单一真源脚本
+    `packages/sutra-shared/scripts/make-layered-icons.py`（自母本
+    `packages/sutra-shared/public/icon.png` 析出两层）——
+    产出 `assets/icon-foreground-1024.png`、`assets/icon-background-1024.png`
+    与 `assets/icon-selfcheck.md`（自检报告）。
+    """
+    import subprocess
+    import sys
+
+    script = os.path.join(root, "packages", "sutra-shared", "scripts", "make-layered-icons.py")
+    if not os.path.exists(script):
+        return []
+    proc = subprocess.run(
+        [sys.executable, script, "--out", out_dir],
+        cwd=root, capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        print(f"  ⚠ 分层图标生成失败：{proc.stderr.strip()[:200]}")
+        return []
+    assets = os.path.join(out_dir, "assets")
+    return [os.path.join(assets, n) for n in
+            ("icon-foreground-1024.png", "icon-background-1024.png", "icon-selfcheck.md")
+            if os.path.exists(os.path.join(assets, n))]
+
+
 #: 主体类型之中文标签
 _ENTITY_LABEL = {
     "individual": "个人（非企业）",
@@ -300,6 +332,26 @@ def write_upload_guide(out_dir: str, version: str, platform: pf.Platform,
         "文案见同目录 `listing.zh-CN.md` 与 `listing.en.md`（含标题、描述、关键词、"
         "审核备注、内容分级与数据安全说明）。截图与图标见 `assets/`。",
         "",
+    ]
+    if platform.id == "huawei":
+        lines += [
+            "### 应用图标须**分层上传**（AGC 之硬性要求）",
+            "",
+            "华为规范：应用图标资源须**分为前景图与背景图两层**，每层 **1024×1024**，"
+            "**不得自行裁切圆角、不得在资源内添加内间距**（遮罩与布局由系统施加）：",
+            "<https://developer.huawei.com/consumer/cn/doc/doccenter-ux-design/ux-guidelines-general-0000001760708152>",
+            "",
+            "故 AGC 后台**须分别上传下列两张**，不可传扁平合成图：",
+            "",
+            "| 层 | 文件 | 说明 |",
+            "| --- | --- | --- |",
+            "| 前景 | `assets/icon-foreground-1024.png` | 1024×1024 透明底（标识） |",
+            "| 背景 | `assets/icon-background-1024.png` | 1024×1024 方形满幅纯色 |",
+            "",
+            "视觉风格自检报告见 `assets/icon-selfcheck.md`（逐项判据与实测）。",
+            "",
+        ]
+    lines += [
         "## 五、发布后",
         "",
         "1. 记下商店之应用链接与版本号，回填 `docs/publish-gates.json`（如涉新取得之资质）；",

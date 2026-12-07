@@ -178,6 +178,9 @@ def main(argv: list[str] | None = None) -> int:
                                           publisher)
             listing_mod.write(pdir, p, version=version)
             bundle_mod.copy_store_assets(root, pdir)
+            # 华为 AGC 要求图标分前景／背景两层（各 1024×1024，无圆角、无内间距）
+            if p.id == "huawei":
+                bundle_mod.write_agc_layered_icons(root, pdir)
         artifacts[p.id] = [a.path for a in arts]
         if arts:
             for a in arts:

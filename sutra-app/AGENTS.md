@@ -69,6 +69,19 @@
   `packages/sutra-shared/scripts/crop-icons.py` 自公共层之**母本**
   `packages/sutra-shared/public/icon.png` 裁剪生成（一改两端同变）；
   移动端 `public/icon.png` 仅为母本之逐字节副本（同一 sha256）。
+  - **AGC 之「分层图标」**（上架素材，非包内图标）—— 华为规范要求
+    应用图标**分为前景图与背景图两层**，每层 **1024×1024**，
+    **不得自行裁切圆角、不得在资源内添加内间距**（遮罩与布局由系统施加）：
+    <https://developer.huawei.com/consumer/cn/doc/doccenter-ux-design/ux-guidelines-general-0000001760708152>
+    故 AGC 后台**须分别上传前景与背景两张**，不可传扁平合成图。
+    生成与**视觉风格自检**皆在共享层脚本
+    `packages/sutra-shared/scripts/make-layered-icons.py`
+    （自母本析出两层，附自检报告 `icon-selfcheck.md`），
+    发布管线于 `bundle` 阶段为「华为」平台自动产出之
+    （`dist/publish/huawei/assets/`）。
+    ⚠ **前景须保持母本之原构图**（标识占画布 ~77%，圆相直径乃美术所定）——
+    缩小图形以留安全区与放大填满皆改其形制；系统遮罩方裁其形。
+    ⚠ 前景含「阅」字，小尺寸辨识度有限，AGC「视觉风格自检」或提示。
 - **窄屏之布局：左栏入顶栏「通览」**（手机宽度 360–430px）：
   手机之宽不足以陈「品牌 + 检索 + 六工具 + 二钮」，实测 390px 视口下
   共享层顶栏之 scrollWidth 达 565px，工具组被挤至零宽，其钮溢出视口
