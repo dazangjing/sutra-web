@@ -15,19 +15,31 @@
         // **版本须与 profile 一致**：profile 载 `version-name`，
         // 与 `AppScope/app.json5` 之 `versionName` 不符者，
         // 上架时报错 993「Profile文件非法」—— 此坑已踩，勿复。
+        //
+        // **材料之三件（2026-12-07 更新）**：
+        //   · `keys/ohos/yuezang_release_v1.p12` —— 本地生成之发布密钥库
+        //     （ECDSA P-256；别名 `yuezang`；口令见 `keys/keygen.md`：
+        //     默认 `yuezang_123`）—— 其 CSR 为 `keys/ohos/yuezang_harmony.csr`
+        //     （公钥已核与 p12 同源），上传 AGC 换取**发布证书**；
+        //   · `keys/ohos/yuezang_harmony.cer` —— 发布证书链（根＋中间＋叶，
+        //     须与 p12 之公钥配对）；
+        //   · `keys/ohos/harmony_1.0_Release.p7b` —— release profile
+        //     （其 `version-name` 须为 `1.0.1`，与包内一致）。
+        // **路径由 `build-ohos.mjs` 于构建时注入实际文件**（档名可自定），
+        // 故此处所填仅作默认值。
         name: 'release',
         type: 'HarmonyOS',
         material: {
-          certpath: '../../keys/ohos/yuezang_harmony_release.cer',
-          // 密钥库为 `keys/yuezang_harmony.p12` 之副本
+          certpath: '../../keys/ohos/yuezang_harmony_v1.cer',
+          // 密钥库：`keys/ohos/yuezang_release_v1.p12`
           // （发布证书正由此库之 CSR 签发，公钥已核一致）：
-          // 别名 `yuezang_harmony`，口令见 `keys/keygen.md`。
-          keyAlias: 'yuezang_harmony',
-          keyPassword: '00000031ce6c4113d8a6cf9969feae9595681657f3e443a26ab51debb1f095aa72ef54d4ce4cd50ea9e9ce503e90423a369f975656877e716c80093b4a9b7621c1',
-          profile: '../../keys/ohos/yuezang_harmonyRelease.p7b',
+          // 别名 `yuezang`，口令见 `keys/keygen.md`。
+          keyAlias: 'yuezang',
+          keyPassword: '0000001b3966380e270d9d17d4605d0fc5e26c336b9fc615022eea5050cd11bc918b7b23dea6aac9a10079',
+          profile: '../../keys/ohos/harmony_1.0_Release.p7b',
           signAlg: 'SHA256withECDSA',
-          storeFile: '../../keys/ohos/yuezang_harmony_release.p12',
-          storePassword: '00000031ce6c4113d8a6cf9969feae9595681657f3e443a26ab51debb1f095aa72ef54d4ce4cd50ea9e9ce503e90423a369f975656877e716c80093b4a9b7621c1',
+          storeFile: '../../keys/ohos/yuezang_release_v1.p12',
+          storePassword: '0000001b3966380e270d9d17d4605d0fc5e26c336b9fc615022eea5050cd11bc918b7b23dea6aac9a10079',
         },
       },
       {
