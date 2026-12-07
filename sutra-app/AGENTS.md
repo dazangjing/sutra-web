@@ -281,6 +281,12 @@ Node 风格 `toArrayBuffer`，`util.createBase64Helper` 工厂亦不存在
   （只留所需之配置），构建后还原 —— 否则即便用 debug 构建，
   亦会因 `release` 配置之 `.p12` 缺失而报
   「Invalid storeFile value」（此坑已踩）。
+  ⚠ **构建中断（kill／超时）则该文件滞留于「过滤版」** —— 而脚本下次
+  构建以其为「原件」（`.bak` 存在方以 `.bak` 为准），遂**固化**为
+  改写态（内嵌 DevEco 本地 debug 材料），且静默无异常。
+  故构建中断后须 `git checkout -- sutra-app/ohos/build-profile.json5`
+  复原（若留有 `build-profile.json5.bak`，则以 `.bak` 为准）——
+  此坑已踩（2026-12-07 实见）。
   `DEVECO_SDK_HOME` 须指 `Contents/sdk`（all-in-one 布局之实测取值；
   指 `Contents/sdk/default` 则报 00303312「Cannot find the
   corresponding SDK version」）。`@kit.ShareKit` 之 `systemShare`
