@@ -229,6 +229,18 @@ function checkReleaseMaterials() {
 
   if (!files.cer) problems.push('缺发布证书 `.cer`（须自 AGC「签名配置 → 发布」下载，须含完整三张：根＋中间＋叶）');
   if (!files.p12) problems.push('缺发布密钥库 `.p12`（含私钥；仅置 profile 不足以签名 —— 此坑已踩）');
+  if (files.p12) {
+    // hvigor 自 p12 所在目录推导 `material/`（解密口令所需：ac/ce/fd），
+    // 缺之则 `SignHap` 报 00304032「Signing materials … is an empty directory」。
+    const mat = join(dir, 'material');
+    const miss = ['ac', 'ce', 'fd'].filter((d) => !existsSync(join(mat, d)));
+    if (miss.length) {
+      problems.push(
+        `缺 \`keys/ohos/material/\`（${miss.join('、')} —— hvigor 自 p12 所在目录推导，` +
+          '解密口令赖此；缺之报 00304032）—— 径自 `keys/material/` 复制',
+      );
+    }
+  }
 
   const profiles = listProfiles();
   const appVersion = readAppVersionName();
@@ -749,6 +761,25 @@ async function collect(kind /* 'app' | 'hap' */, signingConfig) {
 }
 
 const main = async () => {
+  // 仅校验 release 签名材料（不构建）—— 材料下载后先行自查，免待构建
+  if (process.argv.includes('--check-sign')) {
+    const c = checkReleaseMaterials();
+    console.log(`应用版本（AppScope/app.json5 之 versionName）：${c.appVersion ?? '（未读到）'}`);
+    console.log('keys/ohos 下之 profile：');
+    if (!c.profiles.length) console.log('  （无）');
+    for (const p of c.profiles) {
+      console.log(`  · ${p.name} —— version-name=${p.versionName ?? '?'}、type=${p.type ?? '?'}、bundle=${p.bundleName ?? '?'}`);
+    }
+    if (c.notes.length) for (const n of c.notes) console.log(`  · ${n}`);
+    if (c.ok) {
+      console.log('\n✓ release 签名材料齐备且版本相符 —— 可出上架之包。');
+      process.exitCode = 0;
+    } else {
+      console.error('\n✗ release 签名材料不合：\n' + c.problems.map((p) => `  · ${p}`).join('\n'));
+      process.exitCode = 1;
+    }
+    return;
+  }
   // `--hap` 则改产 `.hap`（侧载调试用）；默认产 `.app`（上架格式）
   const kind = process.argv.includes('--hap') ? 'hap' : 'app';
   await syncWeb();
