@@ -354,6 +354,13 @@ def write_upload_guide(out_dir: str, version: str, platform: pf.Platform,
             "AGC「视觉风格自检」或提示；此为提示项，非硬性违规，"
             "如被退回可另出纯圆相（无字）之母本重制。",
             "",
+            "✓ **包内之图标资源亦已分层** —— `AppScope/resources/base/media/` "
+            "与 `entry/src/main/resources/base/media/` 各置 `foreground.png`／"
+            "`background.png`（各 1024×1024）／`layered_image.json`，"
+            "`app.json5` 与 ability 之 `icon` 指 `$media:layered_image`。"
+            "故 HarmonyOS 7 之桌面（Mate 60 Pro／Mate X6 等 7.0.0.111 机型）"
+            "按前景、背景二层合成渲染，可随深浅主题适配。",
+            "",
         ]
     lines += [
         "## 五、发布后",
