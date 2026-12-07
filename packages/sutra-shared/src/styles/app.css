@@ -2467,7 +2467,8 @@ button.titlebar-nav-item:hover,
 .prose-page {
   width: 100%;
   margin: 0;
-  padding: 34px 28px 64px;
+  /* 左右各 5px（内容主体贴内容区之缘）；上下如旧 */
+  padding: 34px 5px 64px;
 }
 
 .prose-page-head {
