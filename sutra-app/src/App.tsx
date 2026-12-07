@@ -51,21 +51,18 @@ export default function App() {
 
   // ── 主题 ────────────────────────────────────────────────────
   const [theme, setTheme] = useState<'ink' | 'paper'>(() => {
-    // 用户**显择**者存于 localStorage（优先）；否则随系统外观
-    // （`prefers-color-scheme`）—— Apple HIG：界面须随系统之
-    // 外观设定而适应。
+    // 用户**显择**者存于 localStorage（优先）；否则**默认墨夜**
+    // （不再随系统外观推定 —— 墨夜为阅藏之本色：佛经之读，宜沉静
+    //  之底；素白则由读者自择）。
     const stored = localStorage.getItem(LS_THEME) as 'ink' | 'paper' | null;
     if (stored) return stored;
-    return typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-color-scheme: dark)').matches
-      ? 'ink'
-      : 'paper';
+    return 'ink';
   });
   /**
    * 是否**用户显择**过主题。
    *
-   * 惟显择者方写 localStorage —— 否则「随系统推定之值」亦被写入，
-   * 用户后来改系统外观，应用却不再跟随（等于把推定当成显择）。
+   * 惟显择者方写 localStorage —— 否则「默认之值」（墨夜）亦被写入，
+   * 读者后欲改回墨夜（自素白切回）便与「切换至墨夜」之义混淆。
    */
   const themePinned = useRef(localStorage.getItem(LS_THEME) != null);
   useEffect(() => {

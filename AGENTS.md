@@ -289,8 +289,11 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
   一级目录项、阅读器工具条诸钮皆须达此；桌面端则 28×28 为度。
 - **动效须随系统之「减弱动态效果」而止** —— `base.css` 末有
   `@media (prefers-reduced-motion: reduce)` 降级（全站生效）。
-- **主题之初值随系统外观**（`prefers-color-scheme`），用户手动切换后
-  以 localStorage 覆写。
+- **主题之初值恒为墨夜**（`ink`）—— **不随系统外观**
+  （`prefers-color-scheme`）推定；素白则由读者自择。
+  用户手动切换后以 localStorage 覆写（**惟显择者方写入**）。
+  两端各一份实现（`sutra-desktop/src/App.tsx`、`sutra-app/src/App.tsx`
+  之 `LS_THEME`）—— 改一处须两端同改。
 - **导航菜单与 meta 信息之字号皆 14px**（统一之阅读字号）。
 - **含图标识**：正文含配图之篇目（`image_count > 0`，全库 462 篇、4,137 幅），
   凡标题出现处（列表卡片、阅读页大标题与上下篇、分类页各部类首篇、目录检索结果）

@@ -471,6 +471,8 @@ export default function TitleBar({
     glyph?: string;
     accent?: string;
     active?: boolean;
+    /** 「关于阅藏」之项 —— **不入「更多」下拉**（见下） */
+    isAbout?: boolean;
     /** 组（专辑）：可展／收，其下诸子项各自可点 */
     group?: TitleBarNavGroup;
     expanded?: boolean;
@@ -484,6 +486,7 @@ export default function TitleBar({
           accent: item.accent,
           count: item.count,
           active: isNavActive(item.route),
+          isAbout: item.route.kind === 'about',
           onClick: () => {
             setMoreOpen(false);
             onNavigate?.(item.route);
@@ -504,10 +507,14 @@ export default function TitleBar({
    * 折叠入「更多」之目录项（宽度不足者）。
    *
    * 平陈于顶栏者在前，余者折入 —— 故取 `inlineCount` 之后者。
+   *
+   * ⚠ **「关于阅藏」不入此下拉** —— 该页另置于**设置**下拉（见 `aboutNavItem`），
+   * 免同一页两处可入。故于折叠**之后**过滤（过滤若在折叠之前，
+   * 则项之索引与 `inlineCount` 错位，平陈／折叠之界即乱）。
    */
-  const foldedItems = moreItems.slice(
-    Number.isFinite(inlineCount) ? inlineCount : moreItems.length,
-  );
+  const foldedItems = moreItems
+    .slice(Number.isFinite(inlineCount) ? inlineCount : moreItems.length)
+    .filter((it) => !it.isAbout);
 
   /**
    * 窄屏「更多」下拉中之功能项（自顶栏工具组移来）。
