@@ -655,7 +655,7 @@ def check_fdroid_materials(root: str) -> Check:
     """**F-Droid 收录材料**须齐备 —— 提交之合并请求缺一件即被打回。
 
     所需者：
-      · `sutra-release/fdroid/metadata/com.yuezangjing.app.yml` —— 元数据；
+      · `sutra-release/fdroid/metadata/com.yuezangjing.read.yml` —— 元数据；
       · `sutra-release/fdroid/build.sh` —— 构建机所执行之脚本；
       · `fastlane/metadata/android/{en-US,zh-CN}/` —— 上游 metadata
         （F-Droid 自源码仓库读取之；含 icon 与手机截图）；
@@ -667,7 +667,7 @@ def check_fdroid_materials(root: str) -> Check:
     """
     base = os.path.join(root, "sutra-release", "fdroid")
     need = {
-        "F-Droid 元数据": os.path.join(base, "metadata", "com.yuezangjing.app.yml"),
+        "F-Droid 元数据": os.path.join(base, "metadata", "com.yuezangjing.read.yml"),
         "F-Droid 构建脚本": os.path.join(base, "build.sh"),
         "上游 metadata（en-US）": os.path.join(
             root, "fastlane", "metadata", "android", "en-US", "short_description.txt"),

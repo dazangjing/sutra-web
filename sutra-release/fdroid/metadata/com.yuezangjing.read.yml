@@ -1,4 +1,4 @@
-# 阅藏 · F-Droid 元数据（fdroiddata 之 metadata/com.yuezangjing.app.yml）
+# 阅藏 · F-Droid 元数据（fdroiddata 之 metadata/com.yuezangjing.read.yml）
 #
 # 提交至 <https://gitlab.com/fdroid/fdroiddata> 之合并请求。
 # 字段之义见 <https://f-droid.org/docs/Build_Metadata_Reference/>。
@@ -17,7 +17,7 @@ Categories:
   - Religion
 
 License: MIT
-AuthorName: 传魁居士 / Jinkui
+AuthorName: Shijinkui
 AuthorEmail: yuezangjing@163.com
 AuthorWebSite: https://yuezangjing.com/
 

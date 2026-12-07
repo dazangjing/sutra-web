@@ -21,10 +21,10 @@ def keyAliasName = System.getenv('YUEZANG_KEY_ALIAS') ?: 'yuezang_android'
 def hasSigning = storeFilePath && storePass && file(storeFilePath).exists()
 
 android {
-    namespace "com.yuezangjing.app"
+    namespace "com.yuezangjing.read"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.yuezangjing.app"
+        applicationId "com.yuezangjing.read"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 3

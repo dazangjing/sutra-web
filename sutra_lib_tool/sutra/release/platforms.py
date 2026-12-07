@@ -275,7 +275,7 @@ PLATFORMS: tuple[Platform, ...] = (
                 required=True,
                 scope="global",
                 evidence="字段之义：https://f-droid.org/docs/Build_Metadata_Reference/",
-                how="`sutra-release/fdroid/metadata/com.yuezangjing.app.yml` 提交至 "
+                how="`sutra-release/fdroid/metadata/com.yuezangjing.read.yml` 提交至 "
                 "fdroiddata；应用内文案与截图另置 `fastlane/metadata/android/`"
                 "（en-US 与 zh-CN 各一），F-Droid 自源码仓库读取之",
                 owner="开发者",
