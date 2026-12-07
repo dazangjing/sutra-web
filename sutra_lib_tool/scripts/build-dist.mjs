@@ -1039,8 +1039,12 @@ async function buildAndroid() {
 
   const res = spawnSync(gradlew, gradleArgs, { cwd: androidDir, stdio: 'inherit', env });
   if (res.status !== 0) {
-    console.warn('Gradle 构建失败 —— 可加 MAVEN_MIRROR=https://maven.aliyun.com/repository/public 重试。');
-    return;
+    // **不得静默返回** —— 否则外层照旧打印「产物一览」而退出码为 0，
+    // 失败之构建与成功者无从分辨（此坑已踩 2026-12-07：gradle 因沙箱
+    // 禁写 ~/.gradle 而失败，然 exit 0，误以为已出包）。
+    throw new Error(
+      'Gradle 构建失败 —— 可加 MAVEN_MIRROR=https://maven.aliyun.com/repository/public 重试。',
+    );
   }
 
   // 签名之验（apksigner）
@@ -1130,8 +1134,7 @@ async function buildIos() {
     { cwd: iosApp, stdio: 'inherit', env },
   );
   if (res.status !== 0) {
-    console.warn('xcodebuild 失败 —— 请检查 Xcode 版本与部署目标（须 ≥ iOS 15）。');
-    return;
+    throw new Error('xcodebuild 失败 —— 请检查 Xcode 版本与部署目标（须 ≥ iOS 15）。');
   }
 
   const src = join(derived, 'Build', 'Products', 'Release-iphoneos');
@@ -1226,6 +1229,8 @@ async function main() {
     ? Object.keys(BUILDERS).filter((t) => t !== 'clean')
     : [target];
 
+  /** 构建失败之目标（须以非零码示警，免 CI 与脚本误判为成功） */
+  const failures = [];
   for (const t of targets) {
     const fn = BUILDERS[t];
     if (!fn) {
@@ -1243,13 +1248,24 @@ async function main() {
     const dest = PLATFORM_DIRS[t] ? ` → dist/${PLATFORM_DIRS[t]}`
       : t === 'clean' ? '' : '';
     console.log(`\n═══ ${t === 'clean' ? '清理' : '构建'} ${t}${dest} ═══`);
-    await fn();
+    try {
+      await fn();
+    } catch (e) {
+      // 一目标失败**不碍其余**（如 `all` 之他端），但须**明示**且**非零码退出**
+      console.error(`✗ 构建 ${t} 失败：${e.message ?? e}`);
+      failures.push(t);
+      continue;
+    }
     // 安装包目标：构建成功后默认自动清理中间产物
     if (INSTALLER_TARGETS.has(t) && !noClean) await cleanAll();
   }
 
   if (target === 'all' && !noClean) await cleanAll();
 
+  if (failures.length) {
+    console.error(`\n✗ ${failures.length} 个目标构建失败：${failures.join('、')}`);
+    process.exitCode = 1;
+  }
   console.log('\n产物一览：');
   if (existsSync(distRoot)) {
     for (const entry of (await readdir(distRoot, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
