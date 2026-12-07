@@ -43,6 +43,13 @@ android {
                 storePassword storePass
                 keyAlias keyAliasName
                 keyPassword keyPass
+                // 签名方案：**v1／v2／v3 俱启** —— 第三方 APK 站
+                // （APKPure／Uptodown 等）与部分国内商店之校验器
+                // 逐方案核对证书，缺 v3 者常被判「签名不匹配」（此坑已踩）。
+                // v3 为附加方案，旧系统忽略之，故无害。
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
             }
         }
     }

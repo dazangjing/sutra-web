@@ -227,6 +227,22 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
 - ⚠ **不依赖 AGC profile 之 `version-name`** —— 该字段乃 **AppProvision
   （描述文件）规范本身之版本**（见「签名材料」条），与应用版本无关。
 
+## 应用标识（各端不同，勿混）
+
+| 平台 | 标识 | 备注 |
+| --- | --- | --- |
+| Android / iOS | `com.yuezangjing.app` | 安卓 `applicationId` 与 `namespace`、iOS `PRODUCT_BUNDLE_IDENTIFIER` 皆此 |
+| 鸿蒙 | `com.yuezangjing.read` | **AGC 已以此注册**（发布证书与 profile 皆绑定之）—— **不可改** |
+| 桌面 | `com.yuezangjing.desktop` | Tauri `identifier` |
+
+⚠ **第三方 APK 站（APKPure／Uptodown／Aptoide）之控制台条目须以
+`com.yuezangjing.app` 建立** —— 误填鸿蒙之 `com.yuezangjing.read` 则
+上传必报「包名或签名不匹配」（此坑已踩 2026-12-07）。
+⚠ **发布密钥（私钥）一旦用于上架即不可更换** —— 换钥则须在商店另建条目
+（Play 尤其严：applicationId ＋ 签名证书指纹双绑定）。
+安卓签名方案 **v1／v2／v3 俱启**（`build.gradle` 之 `signingConfigs.release`）
+—— 第三方站与部分国内商店逐方案核对证书，缺 v3 常被判「签名不匹配」。
+
 ## 语言
 
 - 一切**面向读者的文案**用中文：页面标题、导语、说明、注释、README、commit message。
