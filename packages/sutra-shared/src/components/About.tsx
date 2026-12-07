@@ -28,24 +28,8 @@ export default function About({ assetPrefix = '' }: Props) {
           <p className="prose-page-sub">{t('about.subtitle')}</p>
         </header>
 
-        {aboutSections.map((s) => (
-          <section key={s.title} className="prose-section">
-            <h2 className="prose-section-title">{s.title}</h2>
-            {s.body.map((p, i) => (
-              <p key={i} className="prose-para">
-                {p}
-              </p>
-            ))}
-          </section>
-        ))}
-
-        {/* 发布方与联系方式 —— 各商店之申报亦用此一组信息 */}
-        <section className="prose-section">
-          <h2 className="prose-section-title">{t('about.publisher')}</h2>
-          <p className="prose-para">{t('about.publisherDesc')}</p>
-        </section>
-
-        {/* 微信：搜一搜「阅藏经」即得 */}
+        {/* 微信：搜一搜「阅藏经」即得 —— **置于最上**（标题之下、各节之上），
+            读者一入此页即可见公众号之二维码，无须翻至末段。 */}
         <section className="prose-section">
           <h2 className="prose-section-title">{t('about.wechat')}</h2>
           <p className="prose-para">
@@ -62,6 +46,23 @@ export default function About({ assetPrefix = '' }: Props) {
             />
             <figcaption>{t('about.wechatDesc')}</figcaption>
           </figure>
+        </section>
+
+        {aboutSections.map((s) => (
+          <section key={s.title} className="prose-section">
+            <h2 className="prose-section-title">{s.title}</h2>
+            {s.body.map((p, i) => (
+              <p key={i} className="prose-para">
+                {p}
+              </p>
+            ))}
+          </section>
+        ))}
+
+        {/* 发布方与联系方式 —— 各商店之申报亦用此一组信息 */}
+        <section className="prose-section">
+          <h2 className="prose-section-title">{t('about.publisher')}</h2>
+          <p className="prose-para">{t('about.publisherDesc')}</p>
         </section>
 
         <section className="prose-section">
