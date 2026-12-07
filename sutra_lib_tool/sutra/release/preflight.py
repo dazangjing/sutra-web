@@ -573,6 +573,41 @@ def check_material_gates(root: str, targets: list[pf.Platform]) -> Check:
                  "上架文案档、隐私政策页与许可授权页俱在")
 
 
+def check_privacy_url(root: str, targets: list[pf.Platform]) -> Check:
+    """隐私政策之**公开 URL 须可达** —— 商店审核机须能匿名取到。
+
+    ⚠ **只作警示，不阻断** —— 网络偶有不稳，且 CI 与本机之可达性未必同。
+    然此检查曾救一坑：发布站之 EdgeOne 预览域（`*.edgeone.run`）
+    恒返 **401**（Pages 部署未开放公网），若将其写入上架文案之
+    `privacy_policy_url`，商店即以「政策页取不到」而拒 —— 故须核。
+    """
+    data = os.path.join(os.path.dirname(__file__), "data", "listing.zh-CN.json")
+    url = ""
+    try:
+        with open(data, encoding="utf-8") as fh:
+            url = json.load(fh).get("privacy_policy_url", "") or ""
+    except (OSError, ValueError):
+        pass
+    if not url:
+        return Check("privacy-url", "隐私政策 URL", WARN, FAIL,
+                     "上架文案档未载 `privacy_policy_url` —— 商店须此以供审核取用")
+    try:
+        import urllib.request
+
+        req = urllib.request.Request(url, headers={"User-Agent": "sutra-preflight/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            code = resp.status
+    except Exception as exc:  # 网络异常皆归此
+        return Check("privacy-url", "隐私政策 URL", WARN, FAIL,
+                     f"取不到 {url} —— {type(exc).__name__}；商店审核机亦可能取不到，"
+                     f"请以可公开访问之 URL 替代（发布站正式域为 https://yuezangjing.com/）")
+    if code != 200:
+        return Check("privacy-url", "隐私政策 URL", WARN, FAIL,
+                     f"{url} 返回 HTTP {code}（须 200 且匿名可达）")
+    return Check("privacy-url", "隐私政策 URL", INFO, PASS,
+                 f"{url} 可达（HTTP 200）")
+
+
 def check_publisher(root: str, targets: list[pf.Platform]) -> Check:
     """**发布方主体档案**须齐备 —— 各商店之开发者申报皆依此。
 
@@ -730,6 +765,7 @@ def run(root: str, version: str, targets: list[pf.Platform],
         check_policy_pages(root),
         check_disclaimer(root),
         check_material_gates(root, targets),
+        check_privacy_url(root, targets),
         check_publisher(root, targets),
         check_fdroid_materials(root),
         check_shell_scripts(root),
