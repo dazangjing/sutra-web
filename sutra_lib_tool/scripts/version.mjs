@@ -110,6 +110,14 @@ export function readAllVersions(root = repoRoot) {
 
 /** 与真源不符之档 */
 export function drift(root = repoRoot, version = readVersion(root)) {
+  // 防呆：首参若为版本号（形如 x.y.z），则系误用 —— 显式报错，
+  // 免得静默去查「1.0.2/version」而误报「缺版本真源文件」。
+  if (typeof root === 'string' && /^\d+\.\d+\.\d+$/.test(root)) {
+    throw new Error(
+      `drift(root, version) 之首参应为仓库根；所给「${root}」形似版本号 —— ` +
+        `请写作 drift(repoRoot, version)。`,
+    );
+  }
   const bad = [];
   for (const [rel, got] of Object.entries(readAllVersions(root))) {
     if (got !== version) bad.push({ rel, got });
