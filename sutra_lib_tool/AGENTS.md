@@ -93,14 +93,22 @@ python3 main.py md drop --canon Y,LC,TX,YP --dry-run  # 仅预览
 **独立脚本** `scripts/publish.py`（不经 `main.py`）。
 
 ```bash
-python3 sutra_lib_tool/scripts/publish.py <版本> [--stage all|preflight|bundle|listing|publish]
+python3 sutra_lib_tool/scripts/publish.py [版本] [--stage all|preflight|bundle|listing|publish]
                                   [--platforms all|<逗号分隔>] [--scope cn|global]
                                   [--aab] [--copy] [--dry-run] [--no-build]
                                   [--no-github] [--no-site]
 ```
 
-（`main.py release <版本>` 仍为原 `scripts/release.mjs` 之 GitHub 发布编排，
+（`main.py release [版本]` 仍为原 `scripts/release.mjs` 之 GitHub 发布编排，
 与管线各自独立。）
+
+**版本号之唯一真源＝仓库根之 `version` 文件**（一行，如 `1.0.2`）——
+`scripts/version.mjs` 司「真源 ↔ 各端版本字段」之同步（各档清单居其中，
+勿于别处另写一份）；版本号参数**可省**，省则取真源；所给与真源不同者，
+`release.mjs` **以所给为准并写回真源**，`preflight` 则**以真源为准**
+（不符即阻断）。`versionCode` 等构建计数由发版流程 +1（`version.mjs` 不动）。
+⚠ **不依赖 AGC profile 之 `version-name`** —— 该字段乃 AppProvision
+（描述文件）规范本身之版本，与应用版本无关。
 
 | 模组 | 职责 |
 | --- | --- |

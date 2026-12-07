@@ -52,7 +52,7 @@
 | 项 | 值 |
 |---|---|
 | 应用名称 | 阅藏（繁体「閱藏」／英文 Yuezang） |
-| 版本 | 1.0.0 |
+| 版本 | 1.0.2（版本号之唯一真源为仓库根之 `version` 文件） |
 | 定位 | 免费的中文简体佛学阅读软件，全程离线，永久免费 |
 | 平台 | macOS（dmg）· Windows（exe）· Android（apk）· iOS（ipa）· 鸿蒙（.app） |
 | 界面语言 | 简体中文 · 繁體中文 · English |
@@ -136,8 +136,9 @@ dist/                   打包产物，按平台分目录
 | `dist/sutra-android` / `sutra-ios` / `sutra-ohos` | 移动 | 安装包（apk / ipa / app） |
 
 **安装包命名**：`sutra-{平台}-{架构缩写}-jk-v{版本}.{后缀}`（如
-`sutra-macos-arm64-jk-v1.0.0.dmg`）；版本取自
-`sutra-desktop/src-tauri/tauri.conf.json` 之 `version`（两端同源）。
+`sutra-macos-arm64-jk-v1.0.0.dmg`）；版本取自**仓库根之 `version` 文件**
+（版本号之唯一真源；`node sutra_lib_tool/scripts/version.mjs --set <版本>`
+同步至各端工程）。
 Android 与鸿蒙恒为 `universal`（纯 WebView 壳，无原生库）。
 
 - Windows 只出 NSIS `exe` —— MSI 不可出（语料约 11.7 万文件，逾 WiX 单 CAB
