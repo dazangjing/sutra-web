@@ -456,7 +456,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     若日后改为组织主体，须补 `duns` 并重办大陆诸资质。
   - 详见 `sutra_lib_tool/AGENTS.md` 与 `docs/发布规划.md`。
 - **界面国际化（i18n）** —— 文案之**唯一真源**居
-  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，241 键；
+  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，240 键；
   余八档 `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo`
   须键集与占位符全同，由 `scripts/check-i18n.py` 校验，
   另由 `src/i18n/i18n.test.ts` 金标准测试把关）。
@@ -480,10 +480,15 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   `sutra-release/copyright.html`（发布站「许可与授权」页，
   含「阅藏经（软件）之版权说明」一节）、
   共享层 `info.ts` 之「阅藏经之版权说明」（应用内「关于」页，两端同见）。
-  **隐私声明亦须三处同文** —— 共享层 `config/privacy.ts`（应用内
-  「隐私声明」页，文案之单一真源）、发布站 `sutra-release/privacy.html`
-  （商店申报之 URL）、上架文案 `listing.*.json` 之「免费与隐私」
-  与数据安全段；三者口径须同（发布管线 preflight 校「上架说明页」俱在）。
+  **隐私声明亦须三处同文** —— **真源为 `packages/sutra-shared/public/privacy.md`**
+  （Markdown；公共资源文件之一），由 `packages/sutra-shared/scripts/build-privacy.py`
+  生成应用内声明页之数据（`config/privacy.ts`）与发布站
+  `sutra-release/privacy.html`（商店申报之 URL）**整页**；
+  上架文案 `listing.*.json` 之「免费与隐私」与数据安全段与之口径须同。
+  **改声明只改 Markdown 一处**（两端构建前自动重生成，勿手改生成物）。
+  ⚠ **发布站之声明页为纯渲染** —— **不与站内他页互链**（无页首导航、
+  无页脚），**不附加原文所无之文字**（无导语、无版本行、无末尾说明）：
+  页中一字一句皆自 Markdown 出，勿手工添附。
   ⚠ **语料不得称 MIT／ApacheV2** —— CBETA 之核心授权为
   **CC BY-NC-SA 4.0**。类别 B 四部（印顺 42、吕澂 7、太虚 21、演培 32，
   共 102 篇）不适用 CC 条款、权利各归其著作权人，**已于 v1.0.1 整体移除**

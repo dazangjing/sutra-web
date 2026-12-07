@@ -24,14 +24,14 @@
 | 版本 | **1.0.1** | `tauri.conf.json` 之 `version`（**单一真源**；安卓 `versionName`、iOS `MARKETING_VERSION`、鸿蒙 `versionName` 皆与之同步，`release.mjs` 自动改写） |
 | 构建计数 | Android `versionCode` = **3**；iOS `CURRENT_PROJECT_VERSION` = **3**；鸿蒙 `versionCode` = **3** | `build.gradle`／`project.pbxproj`／`app.json5` —— **只增不减**（商店据其判新旧；`release.mjs` 每次发版自动 +1），与 semver 无关 |
 | 桌面端包名 | `com.yuezangjing.desktop` | `tauri.conf.json` 之 `identifier` |
-| 安卓包名 | `com.yuezangjing.app` | `build.gradle` 之 `applicationId` |
-| iOS 包名 | `com.yuezangjing.app` | `project.pbxproj` 之 `PRODUCT_BUNDLE_IDENTIFIER` |
+| 安卓包名 | `com.yuezangjing.read` | `build.gradle` 之 `applicationId` |
+| iOS 包名 | `com.yuezangjing.read` | `project.pbxproj` 之 `PRODUCT_BUNDLE_IDENTIFIER` |
 | 鸿蒙包名 | `com.yuezangjing.read` | `sutra-app/ohos/AppScope/app.json5` 之 `bundleName` |
 | 分类 | 图书 | `listing.*.json` 之 `category` |
 | 内容 | CBETA 中華電子佛典協會整理本；简 4,747 ＋ 繁 4,733 ＝ **9,480 篇**；完全离线；简繁一键切换 | 语料库（`md verify` 校验） |
 | 许可 | 代码 **MIT OR Apache-2.0**（择一）；语料 **CC BY-NC-SA 4.0**（全库无例外 —— 类别 B 已整体移除） | 根 `LICENSE`、两版语料 `LICENSE` |
 | 官网 | <https://yuezangjing.com/> | `CNAME`（GitHub Pages） |
-| 素材 | 图标与截图：`fastlane/metadata/android/`（en-US／zh-CN）；F-Droid 元数据：`sutra-release/fdroid/metadata/com.yuezangjing.app.yml`；上架文案：`dist/publish/<平台>/listing.{zh-CN,en}.md` | 管线 `bundle`／`listing` 阶段产出 |
+| 素材 | 图标与截图：`fastlane/metadata/android/`（en-US／zh-CN）；F-Droid 元数据：`sutra-release/fdroid/metadata/com.yuezangjing.read.yml`；上架文案：`dist/publish/<平台>/listing.{zh-CN,en}.md` | 管线 `bundle`／`listing` 阶段产出 |
 
 **版本字段六处**（管线 `preflight`「版本一致」所查，不符即阻断）：
 `tauri.conf.json`、`sutra-desktop/package.json`、`sutra-app/package.json`、
@@ -107,7 +107,7 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 | --- | --- | --- |
 | `github` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms github` | 实发：内部调用 `release.mjs`（版本同步 → 推 tag → 云端出 Windows → 上传 → 定稿 → 重部署发布站）；幂等，可重跑 |
 | `site` | 随 `github` 自动触发；或 `gh workflow run pages.yml --ref main` | 发布站部署（`pages.yml`） |
-| `f-droid` | 备料后向 [fdroiddata](https://gitlab.com/fdroid/fdroiddata) 提 PR | 元数据 `sutra-release/fdroid/metadata/com.yuezangjing.app.yml`；构建脚本 `sutra-release/fdroid/build.sh`；语料快照 tag 须为 `corpus-v<版本>` 且**公开非 draft** |
+| `f-droid` | 备料后向 [fdroiddata](https://gitlab.com/fdroid/fdroiddata) 提 PR | 元数据 `sutra-release/fdroid/metadata/com.yuezangjing.read.yml`；构建脚本 `sutra-release/fdroid/build.sh`；语料快照 tag 须为 `corpus-v<版本>` 且**公开非 draft** |
 | `apk-archive` | 照 `dist/publish/apk-archive/UPLOAD.md` 逐站提交 | 人工；apk 即 GitHub 同件 |
 | `google-play` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms google-play --aab` → Play Console 上传 aab | 待账号；体积闸门未解前不可传 |
 | `app-store` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms app-store` → 正式证书重签 → App Store Connect 上传 ipa | 待账号；ipa 须重签 |
