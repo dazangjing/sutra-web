@@ -195,7 +195,8 @@ const BUILD_PROJECT_ROOTS = ['sutra-desktop', 'sutra-app'];
  */
 function readVersion() {
   const version = readVersionFromRoot();
-  const bad = versionDrift(version);
+  // `drift(root, version)` —— 首参为仓库根，勿误以版本号代之
+  const bad = versionDrift(repoRoot, version);
   if (bad.length) {
     throw new Error(
       `版本与真源（${VERSION_FILE} = ${version}）不符：\n` +
