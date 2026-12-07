@@ -44,13 +44,14 @@ import {
   fstatSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   readSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import JSON5 from 'json5';
@@ -151,35 +152,145 @@ async function writeManifest() {
  * 而其 `*-signed.*` 档**照样生成**（内之 .hap 与 unsigned 者逐字节相同）
  * —— 上架遂报 993（此坑已踩，勿复）。
  */
-function releaseMaterialReady() {
-  const keys = join(repoRoot, 'keys', 'ohos');
-  const cer = join(keys, 'yuezang_harmony_release.cer');
-  const p12 = join(keys, 'yuezang_harmony_release.p12');
-  const p7b = join(keys, 'yuezang_harmonyRelease.p7b');
-  return existsSync(cer) && existsSync(p12) && existsSync(p7b);
+/** 读包内之版本号（`AppScope/app.json5` 之 `app.versionName`） */
+function readAppVersionName() {
+  try {
+    const parsed = JSON5.parse(readFileSync(join(OHOS_ROOT, 'AppScope', 'app.json5'), 'utf8'));
+    return parsed.app?.versionName ?? null;
+  } catch {
+    return null;
+  }
 }
 
-/** 择签名配置（release 材料齐备则 release，否则 debug） */
-function pickSigningConfig(forceDebug) {
-  if (!forceDebug && releaseMaterialReady()) return 'release';
-  if (!forceDebug) {
-    const keys = join(repoRoot, 'keys', 'ohos');
-    const missing = [
-      ['keys/ohos/yuezang_harmony_release.p12', existsSync(join(keys, 'yuezang_harmony_release.p12'))],
-      ['keys/ohos/yuezang_harmony_release.cer', existsSync(join(keys, 'yuezang_harmony_release.cer'))],
-      ['keys/ohos/yuezang_harmonyRelease.p7b', existsSync(join(keys, 'yuezang_harmonyRelease.p7b'))],
-    ]
-      .filter(([, ok]) => !ok)
-      .map(([p]) => p);
-    console.warn(
-      'release 签名材料不全 —— 改用 debug 签名。\n' +
-        (missing.length ? `  缺：\n${missing.map((p) => `    · ${p}`).join('\n')}\n` : '') +
-        '  ⚠ debug 型 profile 会被 AppGallery 拒收（报错 993「Profile文件非法」），\n' +
-        '    故所得之 .app 仅可侧载，不可上架。\n' +
-        '  上架请见 keys/ohos/README.md。',
-    );
+/**
+ * 列出 `keys/ohos/` 下之 profile（`.p7b`）及其所载之版本号。
+ *
+ * **为何须解析**：profile 之 `version-name` 须与应用之 `versionName`
+ * **一致**，否则 AppGallery 报 **993「Profile文件非法」**（此坑已踩）——
+ * 而 profile 之档名由下载时所取，**不可据名判版本**（如
+ * `harmony_1.0_Release.p7b` 者，其内实载 `2.0.0`，已实测）。
+ * 故解析其内嵌之明文 JSON（p7b 之内容为裸 JSON）。
+ */
+function listProfiles() {
+  const dir = join(repoRoot, 'keys', 'ohos');
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    if (!name.toLowerCase().endsWith('.p7b')) continue;
+    const path = join(dir, name);
+    let text = '';
+    try {
+      text = readFileSync(path).toString('latin1');
+    } catch {
+      continue;
+    }
+    const grab = (key) => {
+      const m = text.match(new RegExp(`"${key}"\\s*:\\s*"([^"]*)"`));
+      return m ? m[1] : null;
+    };
+    out.push({
+      name,
+      path,
+      versionName: grab('version-name'),
+      bundleName: grab('bundle-name'),
+      type: grab('type'),
+    });
   }
-  return 'default';
+  return out;
+}
+
+/**
+ * release 签名材料之检核。
+ *
+ * **三者皆须在位**（缺一则不可签名 —— 仅置 `.p7b`（profile）**不足以**签名：
+ * 签名须**证书＋私钥**成对（`.cer` 与 `.p12`），profile 仅授权「可签发何物」）：
+ *   · `keys/ohos/*.cer`  —— 发布证书链（**须含完整三张**：根＋中间＋叶）
+ *   · `keys/ohos/*.p12`  —— 发布密钥库（含私钥）
+ *   · `keys/ohos/*.p7b`  —— release profile，且其 `version-name`
+ *     **须与应用之 `versionName` 一致**（否则上架报 993 —— 此坑已踩）
+ *
+ * **档名不拘**（可自定），故皆通配择取；唯 profile 之版本须核。
+ *
+ * @returns {{ok: boolean, problems: string[], notes: string[], files: object}}
+ */
+function checkReleaseMaterials() {
+  const dir = join(repoRoot, 'keys', 'ohos');
+  const problems = [];
+  const notes = [];
+  const files = { cer: null, p12: null, p7b: null };
+
+  if (existsSync(dir)) {
+    const names = readdirSync(dir);
+    const cers = names.filter((n) => n.toLowerCase().endsWith('.cer'));
+    const p12s = names.filter((n) => n.toLowerCase().endsWith('.p12'));
+    if (cers.length) files.cer = join(dir, cers.find((n) => /release/i.test(n)) ?? cers[0]);
+    if (p12s.length) files.p12 = join(dir, p12s.find((n) => /release/i.test(n)) ?? p12s[0]);
+  }
+
+  if (!files.cer) problems.push('缺发布证书 `.cer`（须自 AGC「签名配置 → 发布」下载，须含完整三张：根＋中间＋叶）');
+  if (!files.p12) problems.push('缺发布密钥库 `.p12`（含私钥；仅置 profile 不足以签名 —— 此坑已踩）');
+
+  const profiles = listProfiles();
+  const appVersion = readAppVersionName();
+  const releaseProfiles = profiles.filter((p) => (p.type ?? '').toLowerCase() === 'release');
+  if (!releaseProfiles.length) {
+    problems.push(
+      profiles.length
+        ? `keys/ohos 下无 release 型 profile（现有：${profiles.map((p) => `${p.name}（type=${p.type ?? '?'}）`).join('、')}）`
+        : '缺 release profile（`.p7b`）—— 自 AGC「版本管理 → 签名配置 → 发布」下载',
+    );
+  } else {
+    const matching = releaseProfiles.filter((p) => p.versionName === appVersion);
+    if (!matching.length) {
+      problems.push(
+        `release profile 之 version-name 与应用不符：` +
+          releaseProfiles.map((p) => `${p.name} → ${p.versionName}`).join('；') +
+          `，而应用（AppScope/app.json5）之 versionName 为 ${appVersion ?? '（未读到）'}。` +
+          `二者须一致，否则 AppGallery 报 993「Profile文件非法」（此坑已踩）。`,
+      );
+    } else {
+      files.p7b = matching[0].path;
+      const others = releaseProfiles.filter((p) => p.path !== files.p7b);
+      if (others.length) {
+        notes.push(
+          `另有 ${others.length} 份 release profile 与当前版本不符（未采用）：` +
+            others.map((p) => `${p.name}（${p.versionName}）`).join('、'),
+        );
+      }
+    }
+  }
+
+  return { ok: problems.length === 0, problems, notes, files, appVersion, profiles };
+}
+
+/**
+ * 择签名配置。
+ *
+ * **release 材料不全或版本不符者 —— 明确阻断**（不再静默回落 debug）：
+ * 静默回落所出之包仅可侧载、不可上架（AppGallery 拒收，993），
+ * 徒令误以为「已出可上架之包」—— 此坑已踩（2026-12-07 实见）。
+ * 确欲侧载调试者，显式加 `--debug-sign`。
+ *
+ * @param {boolean} forceDebug 显式令用 debug（侧载调试）
+ * @returns {string} 签名配置之名
+ */
+function pickSigningConfig(forceDebug) {
+  if (forceDebug) {
+    console.warn('已指定 --debug-sign —— 用 debug 签名（所得之包仅可侧载，不可上架）。');
+    return 'default';
+  }
+  const check = checkReleaseMaterials();
+  for (const n of check.notes) console.log(`  · ${n}`);
+  if (check.ok) return 'release';
+
+  console.error(
+    '\n✗ release 签名材料不合 —— 已中止（不再静默回落 debug 签名）。\n' +
+      check.problems.map((p) => `  · ${p}`).join('\n') +
+      '\n\n  上架请见 keys/ohos/README.md；' +
+      '若仅欲侧载调试，可加 --debug-sign。\n',
+  );
+  process.exitCode = 1;
+  return null;
 }
 
 /**
@@ -245,6 +356,18 @@ function applyEffectiveProfile(signingConfig) {
     const kept = configs.filter((c) => c.name === signingConfig);
     if (!kept.length) throw new Error(`build-profile.json5 中无签名配置：${signingConfig}`);
     parsed.app.signingConfigs = kept;
+    // release 配置：注入**实际在位**之材料路径（档名可自定 ——
+    // 如 `harmony_1.0_Release.p7b`，故不可硬编码）。
+    if (signingConfig === 'release') {
+      const check = checkReleaseMaterials();
+      const rel = (abs) => '../../' + relative(repoRoot, abs).split(sep).join('/');
+      for (const cfg of parsed.app.signingConfigs) {
+        if (cfg.name !== 'release') continue;
+        if (check.files.cer) cfg.material.certpath = rel(check.files.cer);
+        if (check.files.p12) cfg.material.storeFile = rel(check.files.p12);
+        if (check.files.p7b) cfg.material.profile = rel(check.files.p7b);
+      }
+    }
     for (const product of parsed.app.products ?? []) {
       product.signingConfig = signingConfig;
     }
@@ -632,6 +755,7 @@ const main = async () => {
   await writeManifest();
   if (process.argv.includes('--build')) {
     const signingConfig = pickSigningConfig(process.argv.includes('--debug-sign'));
+    if (!signingConfig) return; // release 材料不合 —— 已报错并阻断（勿静默回落 debug）
     console.log(`签名配置：${signingConfig}`);
 
     // **构建前**校口令长度（DevEco 要求 ≥ 32；否则 hvigor 于
