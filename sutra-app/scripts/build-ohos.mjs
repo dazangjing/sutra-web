@@ -48,6 +48,7 @@ import {
   readFileSync,
   readSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -249,27 +250,34 @@ function checkReleaseMaterials() {
     problems.push(
       profiles.length
         ? `keys/ohos 下无 release 型 profile（现有：${profiles.map((p) => `${p.name}（type=${p.type ?? '?'}）`).join('、')}）`
-        : '缺 release profile（`.p7b`）—— 自 AGC「版本管理 → 签名配置 → 发布」下载',
+        : '缺 release profile（`.p7b`）—— 自 AGC「签名配置 → 发布」下载',
     );
   } else {
-    const matching = releaseProfiles.filter((p) => p.versionName === appVersion);
-    if (!matching.length) {
-      problems.push(
-        `release profile 之 version-name 与应用不符：` +
-          releaseProfiles.map((p) => `${p.name} → ${p.versionName}`).join('；') +
-          `，而应用（AppScope/app.json5）之 versionName 为 ${appVersion ?? '（未读到）'}。` +
-          `二者须一致，否则 AppGallery 报 993「Profile文件非法」（此坑已踩）。`,
+    // **取最新一份 release profile**（按文件修改时间）。
+    //
+    // ⚠ **不以其 `version-name` 校验应用版本** —— 该字段乃
+    // **AppProvision（描述文件）规范本身之版本**（实测：2026-11-29 自动
+    // 签名之 debug profile 载 `2.0.0`/`version-code 2`，而彼时应用乃
+    // `0.1.0`/`code 1`；debug 与 release、历次下载皆恒为此值 —— 显系
+    // 模板之版本，与应用之版本无关）。
+    // **应用版本须与 AGC「版本管理」之版本条目相符**（上传时校验），
+    // 非与 profile 之字段相符 —— 此为旧记述之误（曾据此误改应用版本号，
+    // 白绕路，勿复）。
+    const latest = [...releaseProfiles].sort(
+      (a, b) => (statSync(a.path)?.mtimeMs ?? 0) - (statSync(b.path)?.mtimeMs ?? 0),
+    )[releaseProfiles.length - 1];
+    files.p7b = latest.path;
+    const others = releaseProfiles.filter((p) => p.path !== files.p7b);
+    if (others.length) {
+      notes.push(
+        `另有 ${others.length} 份 release profile（未采用，取最新者 ${latest.name}）：` +
+          others.map((p) => p.name).join('、'),
       );
-    } else {
-      files.p7b = matching[0].path;
-      const others = releaseProfiles.filter((p) => p.path !== files.p7b);
-      if (others.length) {
-        notes.push(
-          `另有 ${others.length} 份 release profile 与当前版本不符（未采用）：` +
-            others.map((p) => `${p.name}（${p.versionName}）`).join('、'),
-        );
-      }
     }
+    notes.push(
+      `采用 release profile：${latest.name}（version-name=${latest.versionName ?? '?'} —— ` +
+        `乃 AppProvision 模板版本，非应用版本）；应用 versionName=${appVersion ?? '?'}`,
+    );
   }
 
   return { ok: problems.length === 0, problems, notes, files, appVersion, profiles };
@@ -772,7 +780,9 @@ const main = async () => {
     }
     if (c.notes.length) for (const n of c.notes) console.log(`  · ${n}`);
     if (c.ok) {
-      console.log('\n✓ release 签名材料齐备且版本相符 —— 可出上架之包。');
+      console.log('\n✓ release 签名材料齐备 —— 可出上架之包。');
+      console.log('  （应用版本号取自仓库根之 `version` 文件；profile 之 version-name 为'
+        + ' AppProvision 模板版本，与应用版本无关，故不参与校验。）');
       process.exitCode = 0;
     } else {
       console.error('\n✗ release 签名材料不合：\n' + c.problems.map((p) => `  · ${p}`).join('\n'));

@@ -68,6 +68,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  drift as versionDrift,
+  readVersion as readVersionFromRoot,
+} from './version.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // 本脚本居 `sutra_lib_tool/scripts/`，故仓库根在其上二级
@@ -181,21 +185,25 @@ const BUILD_PROJECT_ROOTS = ['sutra-desktop', 'sutra-app'];
 
 
 /**
- * 版本号之读取（自 `tauri.conf.json` 之 `version`）。
+ * 版本号之读取 —— 自**仓库根之 `version` 文件**（唯一真源）。
  *
- * 三端之版本同源（桌面端之 tauri.conf.json 为准），
- * 故打包时皆取之，命名乃一致。
+ * **勿取 `tauri.conf.json`** —— 彼乃「同步之处」，非真源
+ * （真源在根 `version`；各端工程内之版本字段由
+ * `sutra_lib_tool/scripts/version.mjs` 同步）。
+ *
+ * 打包前并校各档与真源相符 —— 不符即**报错**（免包名与包内版本相异）。
  */
 function readVersion() {
-  const conf = join(repoRoot, 'sutra-desktop', 'src-tauri', 'tauri.conf.json');
-  try {
-    const raw = readFileSync(conf, 'utf8');
-    const m = raw.match(/"version"\s*:\s*"([^"]+)"/);
-    if (m) return m[1];
-  } catch {
-    /* 略 */
+  const version = readVersionFromRoot();
+  const bad = versionDrift(version);
+  if (bad.length) {
+    throw new Error(
+      `版本与真源（${VERSION_FILE} = ${version}）不符：\n` +
+        bad.map((b) => `  · ${b.rel}（现为 ${b.got ?? '（缺失）'}）`).join('\n') +
+        `\n  改之：node sutra_lib_tool/scripts/version.mjs --set ${version}`,
+    );
   }
-  return '1.0.0';
+  return version;
 }
 
 /**

@@ -1,6 +1,6 @@
 {
   "name": "sutra-shared",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "阅藏 · 公共层：全局配置、共享类型、设计令牌、两端共用之组件与业务逻辑",

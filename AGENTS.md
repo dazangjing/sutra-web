@@ -56,7 +56,7 @@ dist/               打包产物，按平台分目录
 
 - 「jk」者，「阅藏」之简（取其声母 j/j/j）；
 - 架构缩写：`x64`（Intel）、`arm64`（Apple Silicon／ARM）、`universal`（不限架构）；
-- 版本取自 `sutra-desktop/src-tauri/tauri.conf.json` 之 `version`（两端同源）。
+- 版本取自**仓库根之 `version` 文件**（版本号之**唯一真源**，见下「版本号」）。
 
 **架构之判**：macOS／Windows／iOS 依本机（或打包工具所出）之架构；
 **Android 与鸿蒙恒为 `universal`** —— 二者之安装包不含原生库
@@ -117,16 +117,28 @@ dist/               打包产物，按平台分目录
   profile）。详见 `keys/ohos/README.md`。
 - **鸿蒙上架之签名**：须用 **release 型** profile（debug 型者带 UDID
   白名单，AppGallery 拒收，报错 **993「Profile文件非法」**）。
-  且 **profile 之 `version-name` 须与应用之 `versionName` 一致** ——
-  不符者亦报 993（此坑已踩：profile 为 `2.0.0`，应用为 `0.2.0`）。
-  现全仓版本已统一为 **1.0.1**（`tauri.conf.json`／`package.json`／
-  `app.json5`／`build.gradle`／`pbxproj` 五处同源）。
-  **注**：`versionCode`（安卓）／`CURRENT_PROJECT_VERSION`（iOS）者
+  **注**：`versionCode`（安卓／鸿蒙）／`CURRENT_PROJECT_VERSION`（iOS）者
   **递增之构建计数**，与 semver 无关 —— 应用商店据其判新旧，
   故**只增不减**（`release.mjs` 每次发版自动 +1）。
-  **⚠ 现 profile 之 `version-name` 仍为 `2.0.0`，而应用已改为 `1.0.1`** ——
-  二者不符，上架必报 993，须于 AGC 重新下载版本相符之 release profile
-  （见 `keys/ohos/README.md`）。
+  **⚠ profile 之 `version-name`／`version-code` 乃 AppProvision（描述文件）
+  规范本身之版本，与应用之版本无关** —— 实测（2026-12-07 查证）：
+  2026-11-29 自动签名之 **debug** profile 载 `2.0.0`/`code 2`，
+  而彼时应用为 `0.1.0`/`code 1`；debug 与 release、历次下载**恒为此值**。
+  故**不可据 profile 之版本判应用版本**，亦**不可据档名判**（档名作
+  `harmony_1.0_Release.p7b` 者内实载 `2.0.0`）。
+  旧记述「profile 之 `version-name` 须与应用之 `versionName` 一致，
+  否则报 993」**乃误** —— 曾据此误改应用版本号，白绕路，勿复。
+  **应用版本须与 AGC「版本管理」之版本条目相符**（上传时校验）——
+  此约束在 **AGC 侧**，不在 profile 内。
+  **材料校验已入构建脚本**（`sutra-app/scripts/build-ohos.mjs`：
+  `--check-sign` 自查；构建时通配择取 `keys/ohos/` 下之 `.cer`／`.p12`／`.p7b`
+  （**档名可自定**，并注入实际路径），取**最新**一份 release profile
+  —— 缺 `.cer`／`.p12`／`material/` 则**阻断**
+  —— 勿静默回落 debug 签名，所得包仅可侧载、不可上架）。
+  **发布密钥库（.p12）可本地生成**（依 `keys/keygen.md`：别名 `yuezang`、
+  EC P-256、口令 `yuezang_123`），其 CSR 上传 AGC 换取**发布证书**
+  （Release 型，三张链）并取对应 profile —— 三件须**同源**
+  （叶证书公钥须与 p12 一致，构建前可核）。
 - **鸿蒙之 API 版本须取 release 线，勿取 beta** ——
   AppGallery 之审核曰「应用使用了 HarmonyOS beta 版本的 API」而拒收。
   **本工程自有代码并无 beta API**（所用者皆 `@since 9/10/11`：
@@ -188,6 +200,32 @@ dist/               打包产物，按平台分目录
 `keys/yuezang_android.jks` 注 gradle 环境（`YUEZANG_KEYSTORE` 等可覆写，
 CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksigner verify` 验签。
 密钥再生成法见 `keys/keygen.md`（默认密码亦载于此）。
+
+## 版本号
+
+**唯一真源：仓库根之 `version` 文件**（纯文本一行，如 `1.0.2`）。
+
+- **一处定，全仓随之** —— 各端工程内之版本字段
+  （`tauri.conf.json`／桌面与移动之 `package.json`／安卓 `build.gradle`／
+  鸿蒙 `app.json5`／iOS `project.pbxproj`／根与共享层之 `package.json`）
+  皆为「**同步之处**」，**勿手改**（手改则校验即告警）。
+- **工具**：`sutra_lib_tool/scripts/version.mjs`（**单一真源之实现**，
+  各档清单与改写式皆居其中，勿于别处另写一份）：
+  ```
+  node sutra_lib_tool/scripts/version.mjs              # 显示现状
+  node sutra_lib_tool/scripts/version.mjs --check      # 校验（有漂移则退出码 1）
+  node sutra_lib_tool/scripts/version.mjs --set 1.0.2  # 定版本并同步各档
+  ```
+- **消费方皆取真源**：打包命名（`build-dist.mjs` —— **打包前校验各档与真源
+  相符，不符即报错**）、发版（`release.mjs` —— 版本号参数可省，省则取真源；
+  所给与真源不同则**以所给为准并写回真源**）、发布管线
+  （`publish.py` —— 版本号可省，省则取真源；`preflight` 之「版本一致」
+  **以真源为准**，与所给版本号不符即阻断）。
+- **`versionCode`（安卓／鸿蒙）／`CURRENT_PROJECT_VERSION`（iOS）者
+  「递增之构建计数」**，与 semver 无关 —— 商店据其判新旧，故**只增不减**；
+  其递增由 `release.mjs` 于发版时为之（`version.mjs` **不动**）。
+- ⚠ **不依赖 AGC profile 之 `version-name`** —— 该字段乃 **AppProvision
+  （描述文件）规范本身之版本**（见「签名材料」条），与应用版本无关。
 
 ## 语言
 
