@@ -205,6 +205,24 @@ pub struct DocHead {
     /// 标题目次（深度、文本）
     #[serde(default)]
     pub toc: Vec<TocItem>,
+    /// 每档所含之块数 —— **归组格式**者有之，缺则每档一块
+    ///
+    /// 正文分块之档有二式，**其别随包自述**（即此字段）：
+    ///
+    /// * **按块分档**（桌面端本地语料）—— 每块一档 `<n>.json`，内容为段落数组；
+    ///   桌面端为裸目录，无 zip 条目上限，故不归组。
+    /// * **归组**（移动端语料）—— 每 `chunksPerFile` 块并作一档 `g<k>.json`，
+    ///   内容为**块数组**（`Vec<Vec<Paragraph>>`）；因 APK／HAP 为 zip 容器，
+    ///   单档条目上限 65,535，按块分档则简繁两版合计逾 12 万条，
+    ///   `gradlew` 遂报「Too many zip entries」而归组之。
+    ///
+    /// ⚠ **两端语料包格式并非全同**（此坑已踩，勿复）—— CI 之桌面端构建
+    /// 复用移动端语料快照，故桌面端**须能读归组格式**，
+    /// 否则 Windows 包安装后「所有正文皆空」（读 `<n>.json` 而包中只有 `g<k>.json`）。
+    /// 归组粒度取自共享层 `corpus-constants.ts` 之 `CHUNKS_PER_FILE`，
+    /// 随包自述于 head.json，故桌面端无须硬编码其值。
+    #[serde(default)]
+    pub chunks_per_file: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -337,6 +355,8 @@ pub struct Corpus {
     heads_cache: Mutex<HashMap<String, Arc<DocHead>>>,
     /// 块缓存：`<id>/<n>` → 段落数组
     chunks_cache: Mutex<HashMap<String, Arc<Vec<Paragraph>>>>,
+    /// 归组档缓存：`<lang>/<id>/g<k>` → 块数组（归组格式者用之）
+    groups_cache: Mutex<HashMap<String, Arc<Vec<Vec<Paragraph>>>>>,
 }
 
 use std::sync::Arc;
@@ -374,6 +394,7 @@ impl Corpus {
             asset_prefix,
             heads_cache: Mutex::new(HashMap::new()),
             chunks_cache: Mutex::new(HashMap::new()),
+            groups_cache: Mutex::new(HashMap::new()),
         })
     }
 
@@ -406,6 +427,15 @@ impl Corpus {
     ///
     /// 正文分块存储（`sutra/<lang>/<id>/<n>.json`），故读者可按需取用，
     /// 无须一次载入全文（《大智度论》二十三千余段，全载则内存与解析皆重）。
+    ///
+    /// **分块之档有二式，其别随包自述**（`head.json` 之 `chunksPerFile`）：
+    ///
+    /// * **按块分档**（无 `chunksPerFile`）—— 档为 `<n>.json`，内容为段落数组；
+    /// * **归组**（有 `chunksPerFile`）—— 档为 `g<k>.json`，内容为**块数组**。
+    ///
+    /// ⚠ **两端语料包格式并非全同** —— CI 之桌面端构建复用移动端语料快照
+    /// （移动端为归组格式），故此处须两式皆可读；
+    /// 否则 Windows 包安装后「所有正文皆空」（此坑已踩，勿复）。
     pub fn doc_chunk(
         &self,
         id: &str,
@@ -419,15 +449,34 @@ impl Corpus {
         if let Some(chunk) = self.chunks_cache.lock().unwrap().get(&key) {
             return Ok(chunk.clone());
         }
-        let path = self
-            .root
-            .join("sutra")
-            .join(lang)
-            .join(id)
-            .join(format!("{index}.json"));
-        let raw = fs::read_to_string(&path).map_err(|e| format!("读取块 {key} 失败：{e}"))?;
-        let mut chunk: Vec<Paragraph> =
-            serde_json::from_str(&raw).map_err(|e| format!("解析块 {key} 失败：{e}"))?;
+
+        // 档式随包自述（head.json 之 `chunksPerFile`）——
+        // **有其字段即归组格式**（纵其值为 1），缺则按块分档。
+        let per_file = self.doc_head(id, lang)?.chunks_per_file;
+        let mut chunk: Vec<Paragraph> = if let Some(per_file) = per_file {
+            // 归组格式：块 `index` 在第 `index / per_file` 档之第 `index % per_file` 位
+            let per_file = per_file.max(1);
+            let group = self.doc_group(id, lang, index / per_file)?;
+            group
+                .get(index % per_file)
+                .cloned()
+                .ok_or_else(|| {
+                    format!(
+                        "读取块 {key} 失败：归组档 g{} 仅含 {} 块",
+                        index / per_file,
+                        group.len()
+                    )
+                })?
+        } else {
+            let path = self
+                .root
+                .join("sutra")
+                .join(lang)
+                .join(id)
+                .join(format!("{index}.json"));
+            let raw = fs::read_to_string(&path).map_err(|e| format!("读取块 {key} 失败：{e}"))?;
+            serde_json::from_str(&raw).map_err(|e| format!("解析块 {key} 失败：{e}"))?
+        };
         // 资源占位 → 绝对 URL（缓存前替换，检索摘录亦得此图）
         if self.asset_prefix != "asset://" {
             for para in &mut chunk {
@@ -442,6 +491,36 @@ impl Corpus {
             .unwrap()
             .insert(key, chunk.clone());
         Ok(chunk)
+    }
+
+    /// 读取归组格式之一档（`sutra/<lang>/<id>/g<k>.json`，内容为块数组）。
+    ///
+    /// 仅移动端语料（归组格式）用之；桌面端本地语料为按块分档，不经此途。
+    fn doc_group(
+        &self,
+        id: &str,
+        lang: &str,
+        group_index: usize,
+    ) -> Result<Arc<Vec<Vec<Paragraph>>>, String> {
+        let key = format!("{lang}/{id}/g{group_index}");
+        if let Some(group) = self.groups_cache.lock().unwrap().get(&key) {
+            return Ok(group.clone());
+        }
+        let path = self
+            .root
+            .join("sutra")
+            .join(lang)
+            .join(id)
+            .join(format!("g{group_index}.json"));
+        let raw = fs::read_to_string(&path).map_err(|e| format!("读取归组档 {key} 失败：{e}"))?;
+        let group: Vec<Vec<Paragraph>> =
+            serde_json::from_str(&raw).map_err(|e| format!("解析归组档 {key} 失败：{e}"))?;
+        let group = Arc::new(group);
+        self.groups_cache
+            .lock()
+            .unwrap()
+            .insert(key, group.clone());
+        Ok(group)
     }
 
     /// 读取单篇正文之全量（各块合并；导出等需全文者用之）。
@@ -839,6 +918,201 @@ fn asset_url_prefix(assets: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    // ── 分块档式之测试夹具 ────────────────────────────────────────
+    //
+    // 正文分块之档有二式（见 `DocHead::chunks_per_file` 之注）：
+    //   * **按块分档**（桌面端本地语料）：每块一档 `<n>.json`，内容为段落数组；
+    //   * **归组**（移动端语料）：每 `per_file` 块并作一档 `g<k>.json`，
+    //     内容为块数组。
+    // CI 之桌面端构建复用**移动端**语料快照，故桌面端须两式皆可读 ——
+    // 否则 Windows 包安装后「所有正文皆空」（此坑已踩，勿复）。
+
+    /// 计数器（供临时目录之唯一命名）
+    static SEQ: AtomicUsize = AtomicUsize::new(0);
+
+    /// 建一临时语料包根目录（唯一，不与并行测试相撞）
+    fn tmp_root(tag: &str) -> PathBuf {
+        let n = SEQ.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!(
+            "yzj-corpus-{tag}-{}-{}",
+            std::process::id(),
+            n
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// 写最小之 manifest.json 与 index.bin（使 `Corpus::load` 可成）
+    fn write_skeleton(root: &Path) {
+        fs::write(
+            root.join("manifest.json"),
+            r#"{"version":1,"docCount":1,"assetCount":0,"totalChars":0,"totalJuan":0,"docs":[{"id":"t0001","title":"测试篇"}]}"#,
+        )
+        .unwrap();
+        // 索引：magic "YZJI" + 版本 1 + 词条数 0 + 词典区长度 0
+        let mut index = b"YZJI".to_vec();
+        index.extend_from_slice(&1u32.to_le_bytes());
+        index.extend_from_slice(&0u32.to_le_bytes());
+        index.extend_from_slice(&0u32.to_le_bytes());
+        fs::write(root.join("index.bin"), index).unwrap();
+    }
+
+    /// 一段之 JSON（与 `Paragraph` 之字段相应）
+    fn para(text: &str) -> serde_json::Value {
+        serde_json::json!({ "t": text, "level": 0 })
+    }
+
+    /// 建「按块分档」之语料包：`sutra/zh/t0001/<n>.json` ＋ head.json
+    fn build_per_chunk_layout(root: &Path, chunks: &[Vec<&str>]) {
+        let doc_dir = root.join("sutra/zh/t0001");
+        fs::create_dir_all(&doc_dir).unwrap();
+        for (i, chunk) in chunks.iter().enumerate() {
+            let paras: Vec<serde_json::Value> = chunk.iter().map(|t| para(t)).collect();
+            fs::write(
+                doc_dir.join(format!("{i}.json")),
+                serde_json::to_string(&paras).unwrap(),
+            )
+            .unwrap();
+        }
+        let head = serde_json::json!({
+            "id": "t0001",
+            "title": "测试篇",
+            "chunks": chunks.len(),
+            "paragraphCount": chunks.iter().map(|c| c.len()).sum::<usize>(),
+        });
+        fs::write(
+            doc_dir.join("head.json"),
+            serde_json::to_string(&head).unwrap(),
+        )
+        .unwrap();
+    }
+
+    /// 建「归组」之语料包：`sutra/zh/t0001/g<k>.json` ＋ head.json（记 `chunksPerFile`）
+    fn build_grouped_layout(root: &Path, chunks: &[Vec<&str>], per_file: usize) {
+        let doc_dir = root.join("sutra/zh/t0001");
+        fs::create_dir_all(&doc_dir).unwrap();
+        for (k, part) in chunks.chunks(per_file).enumerate() {
+            let group: Vec<Vec<serde_json::Value>> = part
+                .iter()
+                .map(|chunk| chunk.iter().map(|t| para(t)).collect())
+                .collect();
+            fs::write(
+                doc_dir.join(format!("g{k}.json")),
+                serde_json::to_string(&group).unwrap(),
+            )
+            .unwrap();
+        }
+        let head = serde_json::json!({
+            "id": "t0001",
+            "title": "测试篇",
+            "chunks": chunks.len(),
+            "paragraphCount": chunks.iter().map(|c| c.len()).sum::<usize>(),
+            "chunksPerFile": per_file,
+        });
+        fs::write(
+            doc_dir.join("head.json"),
+            serde_json::to_string(&head).unwrap(),
+        )
+        .unwrap();
+    }
+
+    /// 按块分档之包：块皆可读。
+    #[test]
+    fn test_doc_chunk_reads_per_chunk_layout() {
+        let root = tmp_root("per");
+        write_skeleton(&root);
+        build_per_chunk_layout(&root, &[vec!["第一段", "第二段"], vec!["第三段"]]);
+        let corpus = Corpus::load(root.clone()).unwrap();
+
+        let head = corpus.doc_head("t0001", LANG_ZH).unwrap();
+        assert_eq!(head.chunks, 2);
+        assert_eq!(head.chunks_per_file, None, "按块分档之包不应记归组粒度");
+
+        let c0 = corpus.doc_chunk("t0001", LANG_ZH, 0).unwrap();
+        assert_eq!(c0.len(), 2);
+        assert_eq!(c0[0].t, "第一段");
+        let c1 = corpus.doc_chunk("t0001", LANG_ZH, 1).unwrap();
+        assert_eq!(c1.len(), 1);
+        assert_eq!(c1[0].t, "第三段");
+
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// 归组之包：块皆可读（**CI 桌面端所用者正是此式**）。
+    #[test]
+    fn test_doc_chunk_reads_grouped_layout() {
+        let root = tmp_root("grp");
+        write_skeleton(&root);
+        // 5 块、每档 2 块 → g0（2 块）、g1（2 块）、g2（1 块）
+        let chunks = vec![
+            vec!["第一段"],
+            vec!["第二段"],
+            vec!["第三段"],
+            vec!["第四段"],
+            vec!["第五段"],
+        ];
+        build_grouped_layout(&root, &chunks, 2);
+        let corpus = Corpus::load(root.clone()).unwrap();
+
+        let head = corpus.doc_head("t0001", LANG_ZH).unwrap();
+        assert_eq!(head.chunks, 5);
+        assert_eq!(head.chunks_per_file, Some(2));
+
+        for (i, expect) in ["第一段", "第二段", "第三段", "第四段", "第五段"]
+            .iter()
+            .enumerate()
+        {
+            let c = corpus.doc_chunk("t0001", LANG_ZH, i).unwrap();
+            assert_eq!(c.len(), 1, "第 {i} 块之段数有误");
+            assert_eq!(&c[0].t, expect, "第 {i} 块之文字有误");
+        }
+
+        // 越界之块（末档已尽）须报错而非静默返回空
+        assert!(corpus.doc_chunk("t0001", LANG_ZH, 5).is_err());
+
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// 两式所读之块**内容必同** —— 归组只是并档，非改内容。
+    #[test]
+    fn test_both_layouts_yield_same_paragraphs() {
+        let chunks = vec![vec!["甲", "乙"], vec!["丙"], vec!["丁", "戊", "己"]];
+        let root_a = tmp_root("cmp-a");
+        let root_b = tmp_root("cmp-b");
+        write_skeleton(&root_a);
+        write_skeleton(&root_b);
+        build_per_chunk_layout(&root_a, &chunks);
+        build_grouped_layout(&root_b, &chunks, 2);
+
+        let a = Corpus::load(root_a.clone()).unwrap();
+        let b = Corpus::load(root_b.clone()).unwrap();
+        for i in 0..chunks.len() {
+            let ca = a.doc_chunk("t0001", LANG_ZH, i).unwrap();
+            let cb = b.doc_chunk("t0001", LANG_ZH, i).unwrap();
+            let ta: Vec<&str> = ca.iter().map(|p| p.t.as_str()).collect();
+            let tb: Vec<&str> = cb.iter().map(|p| p.t.as_str()).collect();
+            assert_eq!(ta, tb, "第 {i} 块两式之内容相左");
+        }
+
+        fs::remove_dir_all(&root_a).unwrap();
+        fs::remove_dir_all(&root_b).unwrap();
+    }
+
+    /// 全量合并（导出用）亦须两式皆可。
+    #[test]
+    fn test_doc_full_reads_grouped_layout() {
+        let root = tmp_root("full");
+        write_skeleton(&root);
+        build_grouped_layout(&root, &[vec!["甲", "乙"], vec!["丙"]], 1);
+        let corpus = Corpus::load(root.clone()).unwrap();
+        let doc = corpus.doc_full("t0001", LANG_ZH).unwrap();
+        let texts: Vec<&str> = doc.paragraphs.iter().map(|p| p.t.as_str()).collect();
+        assert_eq!(texts, vec!["甲", "乙", "丙"]);
+        fs::remove_dir_all(&root).unwrap();
+    }
 
     /// 资源 URL 前缀须为绝对路径形态 —— asset 协议据此匹配 scope，
     /// 若为相对路径则无论 URL 写成何样皆不得其图。

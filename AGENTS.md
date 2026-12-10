@@ -56,7 +56,77 @@ dist/               打包产物，按平台分目录
 
 - 「jk」者，「阅藏」之简（取其声母 j/j/j）；
 - 架构缩写：`x64`（Intel）、`arm64`（Apple Silicon／ARM）、`universal`（不限架构）；
-- 版本取自**仓库根之 `version` 文件**（版本号之**唯一真源**，见下「版本号」）。
+- 版本取自**仓库根之 `version` 文件**（版本号之**唯一真源**，见下「版本号」）；
+- **变体标识**（可省）置于架构之后、`jk` 之前 —— 现仅一：
+  `win7`（Windows「7 兼容包」，见下「Windows 7 之 WebView2」）。
+
+**Windows 7 之 WebView2 与 Tauri（Windows 打包之要务，勿复此坑）** ——
+**阅藏桌面版现不支持 Windows 7 / 8 / 8.1**（须 Windows 10 1803 及以上），
+其因有二，二者独立：
+
+1. **WebView2 侧（安装期报错即此）** —— 阅藏之界面由 Microsoft Edge
+   **WebView2 运行时**承载（NSIS 安装器装之），而微软已于 **2023-01-10**
+   终止对 Win7／8／8.1 之支持（Edge 与 WebView2 运行时**均止于 109**；
+   官方公告：
+   <https://blogs.windows.com/msedgedev/2022/12/09/microsoft-edge-and-webview2-ending-support-for-windows-7-and-windows-8-8-1/>）。
+   Evergreen 引导程序所下发之更新器（`MicrosoftEdgeUpdate.exe`）依赖
+   Windows 8 才导出之 kernel32 入口 **`PackageIdFromFullName`**，
+   于 Win7 上遂报「**无法找到入口 PackageIdFromFullName 于动态链接库
+   KERNEL32.dll 上**」—— 读者只见天书般的系统报错框。
+2. **Tauri 侧（运行期）** —— Tauri 自 **2.12** 起**正式放弃 Win7 支持**
+   （官方 2.12 公告 <https://tauri.app/blog/tauri-2.12/>；RFC
+   <https://github.com/tauri-apps/tauri/issues/12550>）：
+   其 `tauri-runtime-wry` 依赖 **`webview2-com 0.39`**（对应 WebView2 SDK
+   ≥110，微软已不支持 Win7）与 **`windows 0.62`**
+   （`windows-rs` 自 0.61 起改绑 `combase.dll`，Win7 无此库 →
+   <https://github.com/microsoft/windows-rs/issues/3808>）——
+   故**二进制本身在 Win7／8／8.1 上即起不来**，纵令装上 WebView2 亦然。
+   ⚠ 本仓库现锁 **tauri 2.12.7 / webview2-com 0.39.1 / windows 0.62.2**
+   （`sutra-desktop/src-tauri/Cargo.lock`），即属此列。
+
+故 Windows 侧现状之配置（`sutra-desktop/src-tauri/tauri.conf.json`）：
+
+- **标准包**：`bundle.windows.webviewInstallMode = { "type": "embedBootstrapper" }`
+  （内嵌 1.8MB 引导程序，免安装时联网下载；Tauri 自家 schema 注曰
+  `downloadBootstrapper`「is not recommended on Windows 7」、`embedBootstrapper`
+  「offers better support on Windows 7」）；
+  另以 `bundle.windows.nsis.installerHooks`（`installer-hooks.nsh`）于安装前
+  探测系统主版本号：**6 者（Vista/7/8/8.1）即以中文说明原委并中止**
+  （免得读者被系统报错框唬住，亦免得装成后双击应用起不来）。
+  ⚠ 故此包于旧系统上**不装**，但说得清楚、给得出路（升级系统／用移动版）。
+- **「7 兼容包」（machinery 备妥，然现不可用）**：
+  `webviewInstallMode = { "type": "fixedRuntime", "path": "webview2-fixed" }`
+  —— 内置**固定版运行时**（**109 线**：109.0.1518.78／.95／.140 皆可，
+  末版 **109.0.1518.140**），启动时以 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`
+  指向之（见 `tauri-2.12.7/src/app.rs`：取 `exe_dir.join(path)`），
+  即无须联网、无须管理员权限。覆盖配置居 `tauri.win7.conf.json`
+  （经 `tauri build --config` 合并）。
+  ⚠ **然固定版只修 WebView2 一侧，不修 Tauri 一侧** —— 故
+  `build-dist.mjs windows-win7` **先查 `Cargo.lock`**：
+  锁于 tauri 2.12 及以后者**拒绝出包**（免得出了装得上、跑不起来的包）。
+  真要出可用之 Win7 包，须**先降依赖**：
+  ① tauri 钉 **2.11.6**（最后支持 Win7 之线；同线须
+  `webview2-com 0.38`、`windows 0.61`、`wry 0.57`／`tao 0.37`）；
+  ② Rust 钉 **1.77.2**（末代内建 Win7 支持之 Rust）；
+  ③ 备置固定版运行时 109；④ 另出包并**于 Win7 实机验证**
+  （更新时须保留 `fixedRuntime`，否则失效 —— 上游 issue 有此坑）。
+  ⚠ x86（32 位）另有 tao 之断言崩溃之坑（<https://github.com/tauri-apps/tao/issues/990>），
+  故 Win7 包**只宜出 x64**。
+
+⚠ **取固定版之途**：官方下载页之「Fixed Version」**只供最新两大版本**，
+109 已不在其中（官方 Q&A：
+<https://learn.microsoft.com/en-us/answers/questions/1202203/how-can-i-download-webview2-runtime-109-0-1518-78>
+——「固定版为 .cab 包；下载页只供最新两版，更旧者 archived elsewhere」）。
+故取自归档（`Microsoft.WebView2.FixedVersionRuntime.109.0.1518.78.x64.cab`，
+签名经微软工程师于 <https://github.com/webview/webview/issues/933> 核验）：
+<https://github.com/westinyang/WebView2RuntimeArchive/releases/tag/109.0.1518.78>。
+⚠ **解压之式须如官方所定**（`expand <包> -F:* <目录>`），
+**勿以资源管理器解压**（目录结构或有误）。
+
+⚠ **固定版运行时不入版本库**（约 180MB，可随时重取）——
+先备置（`sutra-desktop/scripts/prepare-webview2-fixed.sh <.cab/.exe>`），
+再出包（`build-dist.mjs windows-win7`）。故 **CI 之标准构建不产兼容包**
+（`all` 亦不含之），须于备置就绪之 Windows 机器上另出。
 
 **架构之判**：macOS／Windows／iOS 依本机（或打包工具所出）之架构；
 **Android 与鸿蒙恒为 `universal`** —— 二者之安装包不含原生库
@@ -79,9 +149,10 @@ dist/               打包产物，按平台分目录
 与 `collectPackages`；iOS 之 `.app` 另须组 `Payload/` 而打包为 `.ipa`，
 见 `collectIpa`）。**勿令原名入 `dist/`**，否则发行时目录杂乱。
 
-构建用 `node sutra_lib_tool/scripts/build-dist.mjs <desktop|app|corpus|macos|windows|android|ios|ohos|all|clean>`。
+构建用 `node sutra_lib_tool/scripts/build-dist.mjs <desktop|app|corpus|macos|windows|windows-win7|android|ios|ohos|all|clean>`。
 
 - `all`＝构建所有桌面端与移动端（本机不可行者跳过）；无参默认即 `all`。
+  ⚠ **`all` 不含 `windows-win7`** —— 兼容包须先备置固定版运行时（不入库）。
 - `clean` 之范围（`build-dist.mjs` 之 `CLEAN_BUILD_PATHS` ＋**动态扫描**）：
   **各编译工程之全部构件目录**（`build`／`target`／`DerivedData`／`.gradle`／
   `.hvigor`／`.cxx` —— 桌面端 cargo `target`、Android gradle `build` ＋
@@ -178,16 +249,19 @@ dist/               打包产物，按平台分目录
   详见 `keys/github-issue-public-token.md`。**勿用全权之 classic token**。
   ⚠ **此乃随包分发之公开令牌**（嵌于安装包中，读者可提取）——
   **切不可授其 Contents 写权限**；发布语料快照另用下一枚。
-  **亦为「检查更新」所取** —— 未认证之 GitHub API 限 60 次/小时/IP，
-  众人共用出口 IP 则额度易竭而误报「检查失败」；
-  故检查更新亦带此令牌以增额度，令牌失效则回落未认证之请求。
-- **检查更新**：顶栏「设置」下拉之「检查更新」项，开启即**自动检查**
-  （取仓库 `dazangjing/sutra-web` 之最新 tag，与本地版本比较），
-  结果三态：「已是最新」/「发现新版本」/「检查失败」（离线亦如此）。
-  另有**两个手动更新链接恒在**（检查失败时亦可下载）：
-  GitHub Releases 与百度网盘（提取码 `bdsq`）。
-  比较规则、链接、速率限制之处理皆居共享层 `packages/sutra-shared/src/lib/version.ts`
-  （两端共用之唯一真源，细则见共享层 `AGENTS.md`）。
+  ⚠ **今仅为「提交建议」所取** —— 「检查更新」已改**离线**
+  （见下条），故此令牌于版本检查无涉。
+- **版本与更新（**离线**，不请求网络）**：顶栏「设置」下拉之「版本与更新」项，
+  **不检查远端版本**（应用定位为完全离线之阅读器，功能上无须联网查版本），
+  径列**当前版本**与**手动更新方式**（GitHub Releases 与百度网盘，
+  提取码 `dywe`），由读者自行下载安装。
+  ⚠ **勿改回联网检查** —— 鸿蒙端**未声明 `ohos.permission.INTERNET`**，
+  网络请求恒失败，读者只见「检查失败：网络不通（Failed to fetch）」
+  （AGC 机器检测即报「检查更新功能异常」—— HarmonyOS 7.0.0.111／nova 14／API 26）。
+  版本号之比较规则、链接定义皆居共享层
+  `packages/sutra-shared/src/lib/version.ts`（两端共用之唯一真源，细则见共享层 `AGENTS.md`）。
+  （`checkForUpdate()` 之实现仍在 `version.ts` 内未删，为**备用**工具，
+  **当前无调用者**。）
 - `keys/github-release-token.txt` —— **发布语料快照专用**之令牌
   （细粒度 PAT；权限为**仓库权限 → Contents: Read and write** ——
   GitHub 官方文档明定「Create a release」「Upload a release asset」
@@ -207,7 +281,8 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
 
 - **一处定，全仓随之** —— 各端工程内之版本字段
   （`tauri.conf.json`／桌面与移动之 `package.json`／安卓 `build.gradle`／
-  鸿蒙 `app.json5`／iOS `project.pbxproj`／根与共享层之 `package.json`）
+  鸿蒙 `app.json5`／iOS `project.pbxproj`／根与共享层之 `package.json`／
+  **发布站首页 `sutra-release/index.html`**）
   皆为「**同步之处**」，**勿手改**（手改则校验即告警）。
 - **工具**：`sutra_lib_tool/scripts/version.mjs`（**单一真源之实现**，
   各档清单与改写式皆居其中，勿于别处另写一份）：
@@ -226,18 +301,38 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
   其递增由 `release.mjs` 于发版时为之（`version.mjs` **不动**）。
 - ⚠ **不依赖 AGC profile 之 `version-name`** —— 该字段乃 **AppProvision
   （描述文件）规范本身之版本**（见「签名材料」条），与应用版本无关。
+- **发布站首页**（`sutra-release/index.html`，GitHub Pages 托管于
+  `www.yuezangjing.com`）—— **墨夜风格**（`data-theme="ink"`；发布站
+  `css/style.css` 备墨夜／素白两套令牌，取值同公共层 `tokens.css`，
+  对比度实测值记于其注释内）；首屏载**当前版本**（页眉徽标与首屏大字
+  同出 `data-current-version`，随版本真源同步）与**百度网盘分享**
+  （文件名 `yuezang_dist`、提取码 `dywe`）；**隐私政策用相对地址**
+  `privacy.html`（站内互链皆相对，域名易迁而链接不失效）。
+  ⚠ 首页「全部安装包」之清单取自 GitHub Releases（CI 之
+  `build-pages-manifest.mjs` 生成 `release.json`／`release.js`），
+  故其版本随**已发布**之 Release 而变，**未必等于**首页所标之当前版本。
 
-## 应用标识（各端不同，勿混）
+## 应用标识（**三端已统一**，勿混）
 
 | 平台 | 标识 | 备注 |
 | --- | --- | --- |
-| Android / iOS | `com.yuezangjing.app` | 安卓 `applicationId` 与 `namespace`、iOS `PRODUCT_BUNDLE_IDENTIFIER` 皆此 |
-| 鸿蒙 | `com.yuezangjing.read` | **AGC 已以此注册**（发布证书与 profile 皆绑定之）—— **不可改** |
+| Android / iOS / 鸿蒙 | **`com.yuezangjing.read`** | 安卓 `applicationId` 与 `namespace`、iOS `PRODUCT_BUNDLE_IDENTIFIER`、鸿蒙 `bundleName` 皆此（2026-12-08 统一；鸿蒙者 **AGC 已以此注册**，发布证书与 profile 皆绑定之 —— 不可改） |
 | 桌面 | `com.yuezangjing.desktop` | Tauri `identifier` |
 
+⚠ **改包名须核三处**（安卓）—— Java 源码之包路径与 `package` 声明、
+manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` 为
+基准解析）、`strings.xml` 之 `custom_url_scheme`：
+**漏第一处则启动即闪退**（`ClassNotFoundException` —— 此坑已踩
+2026-12-10：统一包名之提交 `eb09f000d` 改了 `build.gradle` 却未迁源码）。
+核验：`aapt2 dump badging <apk> | grep launchable-activity` 之 `name`
+须与源码 `package`＋类名相符，且 dex 内 `L<包路径>/MainActivity;` 计数 ≥ 1。
+
 ⚠ **第三方 APK 站（APKPure／Uptodown／Aptoide）之控制台条目须以
-`com.yuezangjing.app` 建立** —— 误填鸿蒙之 `com.yuezangjing.read` 则
-上传必报「包名或签名不匹配」（此坑已踩 2026-12-07）。
+`com.yuezangjing.read` 建立** —— 须与包内 `applicationId` 恒同，
+否则上传必报「包名或签名不匹配」（此坑已踩 2026-12-07）。
+⚠ **包名不可于已建条目中更改** —— 故若此前已以旧名（`com.yuezangjing.app`）
+建过条目并上传过旧包，须**另建 `com.yuezangjing.read` 之条目**
+（旧条目留作历史，勿混）。**此须人工于各站后台操作**，发布管线无从代办。
 ⚠ **发布密钥（私钥）一旦用于上架即不可更换** —— 换钥则须在商店另建条目
 （Play 尤其严：applicationId ＋ 签名证书指纹双绑定）。
 安卓签名方案 **v1／v2／v3 俱启**（`build.gradle` 之 `signingConfigs.release`）
@@ -319,8 +414,10 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
 
 ## 版式约定
 
-- 页面容器统一 `max-w-[1260px]`；正文页内另有一栏（`58rem` 正文 + 两侧 10px），
-  篇首、正文纸面、篇末三者同栏对齐。
+- 应用内之内容区**铺满**（`100%`、左右 margin 为 0；上接顶栏、下接状态栏，
+  无间隙、无圆角）—— 容器与卡片皆铺满，**唯长段落限可读行宽**
+  （正文 `58rem`、首页导语 `54ch`、关于／隐私页 `46rem`）。
+  发布站（`sutra-release`）之页面容器仍为 `max-w-[1260px]`。
 - 正文文字至纸面内缘 **10px**（`.reader-body-wrap` 之 `padding: 0 10px`）。
 - **正文页之吸顶标题组件须满纸面宽（100%）** —— `.reader-sticky` 用
   `width: auto` + 双向负边距（`margin: 0 -10px`）出血；
@@ -336,6 +433,9 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
 - **字号之下限为 11px**（共享层 `app.css`）—— Apple 之最低字号：
   iOS 11 pt、macOS 10 pt，取其严者。计数、meta、眉标一类小字皆不得
   低于此（此前有 9／9.5／10／10.5px 者，已一并提起）。
+  ⚠ **此条只约束界面小字，不约束正文** —— 正文字号由读者以 A−／A+
+  直控（`--reader-size`），**不设最大最小之限**（见 `sutra-desktop/AGENTS.md`
+  「正文字号由读者直控」）；勿据本条给正文加下限。
 - **对比度须实测，不得目测** —— 两主题之文字/强调色对页面底与正文纸面
   皆须 ≥ 4.5:1（现最低者为素白三级墨色 4.80:1）。
   改 `tokens.css` 之颜色后**必重算**（`tokens.css` 内已记各值之实测值）。
@@ -374,11 +474,27 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   **CI 语料源**：桌面与移动端发布工作流（`release-app.yml`／`release-mobile.yml`）
   从语料快照 release 下载**单个 zip** `sutra-md.zip`（仅含移动端语料包），
   按 GitHub 资产之 `digest` 与随附 `.sha256` 双重校验（`download-corpus-snapshot.sh`）。
-  **桌面工作流复用移动端语料包** —— 快照仅含移动端，而两端包格式完全相同
-  （移动端 `build-corpus.py` 直接 import 桌面端之解析与分词逻辑，索引格式亦同），
+  **桌面工作流复用移动端语料包** —— 快照仅含移动端，
   故 `release-app.yml` 于下载快照后以移动端包充桌面端 `resources/corpus`
   （「Stage desktop corpus」步骤；曾因此缺失而致 Windows 构建
-  「resource path `resources\corpus` doesn't exist」而败 —— 此坑已踩）。快照 tag 须与应用版本同（`corpus-v<版本>`），
+  「resource path `resources\corpus` doesn't exist」而败 —— 此坑已踩）。
+  ⚠ **两端语料包之「解析与索引」全同，「分块档式」不同** ——
+  移动端 `build-corpus.py` 直接 import 桌面端之解析与分词逻辑，
+  索引格式亦同（`index.bin` 字节一致），**然正文分块另有归组之后处理**：
+  移动端每 `CHUNKS_PER_FILE`（20）块并作一档 `g<k>.json`（内容为块数组），
+  并删去原 `<n>.json`、于 `head.json` 补记 `chunksPerFile`
+  （因 APK／HAP 为 zip 容器，单档条目上限 65,535，按块分档则逾 12 万条）；
+  桌面端为裸目录，无此限，仍按块分档（每块一档 `<n>.json`）。
+  故**桌面端须两式皆可读** —— 档式**随包自述**（`head.json` 之
+  `chunksPerFile`：有其字段即归组式，缺则按块分档式），
+  `corpus.rs` 之 `doc_chunk` 依此而辨（此坑已踩 2026-12-10：
+  桌面端只读 `<n>.json`，而 CI 包内只有 `g<k>.json`，
+  **Windows 包安装后所有正文皆空** —— 列表与检索皆好，唯正文空）。
+  ⚠ 故**打包之前必验语料读得出正文** —— `release-app.yml` 之
+  「Verify corpus readability」步骤跑 `cargo test --release --test corpus_read`
+  （`tests/corpus_read_test.rs`，以真语料包为输入），
+  读不出者构包阶段即失败，毋待读者装后始知。
+  快照 tag 须与应用版本同（`corpus-v<版本>`），
   语料更新时须重建并发布新快照、同步更新各工作流之 `CORPUS_RELEASE_TAG`。
   新鲜度之输入含**两端之构建脚本、生僻字表与手写导读**（`ensureCorpus` 之
   `scripts` 清单）—— 移动端脚本 import 桌面端模块，故桌面端脚本亦为其输入。
@@ -456,10 +572,15 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     若日后改为组织主体，须补 `duns` 并重办大陆诸资质。
   - 详见 `sutra_lib_tool/AGENTS.md` 与 `docs/发布规划.md`。
 - **界面国际化（i18n）** —— 文案之**唯一真源**居
-  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，240 键；
+  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，331 键；
   余八档 `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo`
   须键集与占位符全同，由 `scripts/check-i18n.py` 校验，
   另由 `src/i18n/i18n.test.ts` 金标准测试把关）。
+  ⚠ **新增键须九档齐备** —— 漏一档则该语种回落基准档（中文），
+  即成「同页中英混显」（AGC 机器检测即报此）。
+  ⚠ **非中日档之译文须零汉字** —— 英／韩／泰／缅／越／藏六档中
+  若残留汉字，则该语种之读者见中文，即混显。
+  （专名如篇名、部类名、专辑名、宗派名**不译**，为既定之设计。）
   组件以 `useT()` 取文案；语言择定存 `localStorage` 之
   `yuezangjing.uiLocale`，侦测之序为**用户显择 ＞ 系统语言 ＞ 设备时区
   ＞ 默认 `zh-CN`**；`<html lang>` 随之而变。

@@ -15,8 +15,9 @@
   故 `.app-body` 之栅格首列须写 `auto`，不可写死宽度。
   内容区由路由决定（`lib/types.ts` 之 `Route`）：
   首页 / 集合列表页 / 正文页 / 检索 / 书架 / 批注 / 关于 / 建议。
-  **内容区左对齐、宽度 100%、四周留 10px**；正文页纸面铺满，
-  正文文字块左起展开、右侧不留空白。
+  **内容区铺满**（宽度 100%、左右 margin 为 0；上接顶栏、下接状态栏、
+  左接侧栏，无间隙、无圆角）；正文页纸面铺满，正文文字块左起，
+  长段落限 `58rem` 行宽（超宽屏右侧留白）。
   「捐助」页已移除：两端之 `Donate.tsx` 组件与入口皆删（Route 本无 donate 分支）；
   运营与捐助之说明文案居共享层 `info.ts`（关于页内呈现）。
 - **建议页（`Route` 之 `suggest` 分支）**：顶栏「建议」钮所启，
@@ -30,10 +31,15 @@
 - **色阶**：墨夜主题底色为**中深灰**（`--yzj-bg` #2b2f35，`--yzj-bg-soft` #24282d
   为侧栏／顶栏），**内容栏目底色较整体略浅**（`--yzj-surface` #333940）。
   素白主题同此理（整体 #ffffff，栏目 #ffffff）。
-- **正文宽度自动调节**：以 **CSS 容器查询**（`container-type: inline-size` 于
-  `.reader-paper`）令字号随栏宽伸缩，每行约四十字；
-  读者手动之 A−／A+ 则为倍率 `--reader-ratio`。
-  **勿用 JS 测宽** —— resize 时序不可靠，缩放后字号不更新（已踩）。
+- **正文字号由读者直控**：正文（`.reader-paper > .prose-zen` 与对照之
+  `.reader-col > .prose-zen`）字号恒取 `--reader-size`（默认 17px），
+  A−／A+ 每次 ±1px，**不设最大最小之限**（两端 `App.tsx` 各设此变量，
+  并存 `localStorage` 之 `yzj-reader-size`）。
+  ⚠ **勿复「随栏宽自动伸缩 + `clamp(14px, 栏宽÷40 × 倍率, 30px)`」之旧法**
+  —— 窄屏（正文栏约 370px）算得基准仅 9.25px，为 14px 下限锁死而
+  A−／A+ 皆无应；宽屏（栏宽约 1200px）算得 30px 已顶上限，A+ 亦无应
+  —— 即「放大和缩小字号不可用」之根因（此坑已踩，勿复）。
+  **亦勿用 JS 测宽** —— resize 时序不可靠，缩放后字号不更新（已踩）。
 - **阅读进度**：吸顶标题右侧**仅数字百分比**（无进度条）。
   **分母须为全篇之段数**（`paragraphCount`，载于篇首档 `head.json`），
   不可取已载之段数（正文分块装载，已载之数随下滚而变 ——
@@ -114,10 +120,12 @@
   精选导读 → 禅意引文。统计数字由语料包实算（`sutra-desktop/src/lib/stats.ts`）；
   「精选导读」需语料之 `guide` 字段（共享层 `content/guide/` 之手写导读
   于 `build-corpus.py` 构建期并入正文并落此字段），故导读一改须重建语料。
-- **图标为圆相闭环**：标题栏徽、启动页徽、应用图标皆以闭合圆环为形
+- **图标为圆相闭环**：启动页徽、应用图标皆以闭合圆环为形
   （`packages/sutra-shared/scripts/crop-icons.py`，自公共层之**母本**
   `packages/sutra-shared/public/icon.png` 裁剪生成，两端同一图标）——
   一笔周而复始，唯留交叠处为接。改图标后须重跑 `pnpm icons`。
+  **标题栏之 LOGO**（共享层 `TitleBar` 之 `.titlebar-logo`）则径取应用图标之
+  形制（圆相闭环 + 阅字，内联 SVG，色值与环半径实测自母本）。
   桌面端 `src-tauri/icons/icon.png` 与移动端 `public/icon.png` 皆为
   母本之**逐字节副本**（同一 sha256），故改母本即两端同变。
 - **分类层级**：固定分类与专辑同为一级。两端皆自共享层
@@ -144,6 +152,26 @@
   `doc_full`（全量合并）**仅供导出等需全文者**，勿用于阅读路径。
   移动端同此法（`sutra-app/src/lib/api.ts` 之 `getDocHead`／`getDocChunk`）。
   **两端索引之字节仍须完全一致**（`index.bin`），勿因分块而改索引。
+  - **⚠ 分块之档式有二，桌面端须两式皆可读**（此坑已踩 2026-12-10，
+    **勿复**）——
+    * **按块分档**（桌面端本地语料）：每块一档 `<n>.json`，内容为段落数组；
+      桌面端为裸目录，无 zip 条目上限，故不归组。
+    * **归组**（移动端语料）：每 `CHUNKS_PER_FILE`（20）块并作一档
+      `g<k>.json`，内容为**块数组**；因 APK／HAP 为 zip 容器，
+      单档条目上限 65,535，按块分档则简繁两版合计逾 12 万条，
+      `gradlew` 遂报「Too many zip entries」而归组之
+      （移动端 `build-corpus.py` 之 `regroup_chunks`，并于 `head.json`
+      补记 `chunksPerFile`）。
+    **CI 之桌面端构建复用移动端语料快照**（快照仅含移动端包），
+    故 Windows 包内只有 `g<k>.json` —— 桌面端若只读 `<n>.json`，
+    则**安装后所有正文皆空**（列表与检索皆好，唯正文空；此即 v1.0.2 之状）。
+    故 `corpus.rs` 之 `doc_chunk` **依包自述而辨**：读 `head.json` 之
+    `chunksPerFile` —— **有其字段即归组式**（块 `index` 在第
+    `index / per_file` 档之第 `index % per_file` 位），缺则按块分档式。
+    单元测试 `test_doc_chunk_reads_grouped_layout`、
+    `test_both_layouts_yield_same_paragraphs` 锁定之；
+    集成测试 `tests/corpus_read_test.rs` 以真语料包为输入
+    （CI 打包前必跑，见根 `AGENTS.md`「CI 语料源」）。
   **分块装载之三则**（两端共用之 `ReaderCore.tsx`，皆已踩过，勿复）：
   1. **视口未满则续取其块** —— 否则长篇之首块若短于视口，
      则内容不溢出、读者无以滚动，遂无 `scroll` 事件，
@@ -250,3 +278,21 @@
     非置于 `Contents/Resources`），`frontendDist` 须指
     `../../dist/sutra-desktop`（与 vite outDir 及 dist 规范一致）；
     曾误指测试目录 `../webtest` 而打出陈旧前端之包 —— 此坑已踩，勿复。
+  - **Windows 7 上装不上、亦跑不起（两因独立，勿复此坑）** ——
+    ① **安装期**：NSIS 安装器装 Microsoft Edge WebView2 运行时，而微软已于
+    2023-01-10 终止对 Win7／8／8.1 之支持：Evergreen 引导程序下发之
+    `MicrosoftEdgeUpdate.exe` 依赖 Windows 8 才导出之 kernel32 入口
+    `PackageIdFromFullName`，于 Win7 上报「**无法找到入口 PackageIdFromFullName
+    于动态链接库 KERNEL32.dll 上**」（截图所记者即此）。
+    ② **运行期**：Tauri 自 2.12 起放弃 Win7 支持（官方 2.12 公告；
+    RFC tauri#12550）—— 其 `tauri-runtime-wry` 依赖 `webview2-com 0.39`
+    与 `windows 0.62`（后者起改绑 Win7 无之 `combase.dll`），
+    故**二进制在 Win7 上根本起不来**，纵令装上 WebView2 亦然。
+    ⚠ 本仓库现锁 tauri 2.12.7 / webview2-com 0.39.1 / windows 0.62.2。
+    现状之策（详见根 `AGENTS.md`「Windows 7 之 WebView2 与 Tauri」）：
+    标准包以 `nsis.installerHooks`（`installer-hooks.nsh`）于安装前探测
+    系统主版本号，**6 者（Vista/7/8/8.1）即以中文说明并中止**；
+    「7 兼容包」之 machinery 备妥（`webviewInstallMode = fixedRuntime`，
+    内置固定版运行时 109，构建目标 `build-dist.mjs windows-win7`），
+    然**须先把 tauri 钉回 2.11.6 + Rust 1.77.2** 方为可用，
+    故该目标**先查 `Cargo.lock`、版本过新即拒绝出包**。
