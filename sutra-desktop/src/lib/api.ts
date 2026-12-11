@@ -16,6 +16,7 @@ import type {
 export const api: SutraApi & {
   docSnippet: (id: string, query: string) => Promise<string>;
   writePdf: (path: string, data: Uint8Array) => Promise<void>;
+  writeImage: (path: string, data: Uint8Array) => Promise<void>;
 } = {
   corpusInfo: () => invoke<CorpusInfo>('corpus_info'),
   allDocs: () => invoke<DocMeta[]>('all_docs'),
@@ -59,6 +60,9 @@ export const api: SutraApi & {
   /** 将 PDF 字节写入指定路径（前端经 html2canvas + jsPDF 生成，主进程落盘） */
   writePdf: (path: string, data: Uint8Array) =>
     invoke<void>('write_pdf', { path, data }),
+  /** 将图片字节（分享海报之 PNG）写入指定路径 */
+  writeImage: (path: string, data: Uint8Array) =>
+    invoke<void>('write_image', { path, data }),
 
   /** 打开外部链接（系统默认浏览器；经 Tauri 之 opener 插件） */
   openUrl: async (url: string) => {

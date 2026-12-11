@@ -20,6 +20,7 @@ import type { Collection } from '../lib/collections.ts';
 import { getApi } from '../lib/api-contract.ts';
 import { useChunkedDoc } from '../lib/chunked-doc.ts';
 import { getReaderPlatform } from '../lib/reader-platform.ts';
+import { shareDoc } from '../lib/share-poster.ts';
 import { useSpacePaging } from '../lib/space-paging.ts';
 import type { AccentColor, Annotation, Doc, DocMeta, Paragraph } from '../lib/types.ts';
 import ImageMark from './ImageMark';
@@ -495,6 +496,8 @@ export default function Reader({
   // ── 导出（PDF）──────────────────────────────────────────────
   /** 导出中之全文（屏外渲染源用；`null` 即无导出在进行） */
   const [exportDoc, setExportDoc] = useState<Doc | null>(null);
+  /** 分享海报生成中（截图＋合成，约一至二秒；钮禁用以示进度） */
+  const [shareBusy, setShareBusy] = useState(false);
   const printSheetRef = useRef<HTMLDivElement>(null);
 
   /**
@@ -511,12 +514,14 @@ export default function Reader({
   const handleExport = useCallback(async () => {
     if (!doc || exportDoc) return;
     try {
-      // **动态引入** PDF 之二库 —— `html2canvas` + `jsPDF`（含其依赖
+      // **动态引入** PDF 之二库 —— `html2canvas-pro` + `jsPDF`（含其依赖
       // DOMPurify）实测占主包 **672 KB / 905 KB（74%）**，而 PDF 导出
       // 乃读者鲜用之操作。若静态引入，则每个读者每次启动皆须解析此
       // 672 KB（移动端约 200–400 ms）。故改为导出时才载入。
+      // ⚠ 用 **pro** 版（支持 `color-mix()` 等现代色彩函数；旧 `html2canvas`
+      // 不识，见 `share-poster.ts` 之注）—— 与分享海报同一库，免双份捆绑。
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import('html2canvas'),
+        import('html2canvas-pro'),
         import('jspdf'),
       ]);
       const full = await getApi().getDoc(doc.id, mode === 'tw' ? 'tw' : 'zh');
@@ -564,6 +569,24 @@ export default function Reader({
       setExportDoc(null);
     }
   }, [doc, mode, exportDoc]);
+
+  /**
+   * 分享本篇 —— 正文首屏截图 + 公众号二维码 + 官网，成 PNG 交付。
+   *
+   * 截图与合成居共享层 `share-poster.ts`，落盘与分享交平台适配器
+   * （桌面「另存为」／移动系统分享面板）。
+   */
+  const handleShare = useCallback(async () => {
+    if (!doc || shareBusy) return;
+    setShareBusy(true);
+    try {
+      await shareDoc(getReaderPlatform(), doc.title, doc.byline);
+    } catch (e) {
+      alert(t('reader.shareFail', { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setShareBusy(false);
+    }
+  }, [doc, shareBusy, t]);
 
   /**
    * 段落元素之取用：一自 DOM 查询，不用 ref 数组。
@@ -1471,6 +1494,26 @@ export default function Reader({
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <path
                     d="M8 2v7M5 6.5L8 9.5 11 6.5M3 11.5v2h10v-2"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              {/* 分享本篇：正文首屏截图 + 二维码 + 网址（下载钮之后） */}
+              <button
+                type="button"
+                className="tool-btn"
+                onClick={() => void handleShare()}
+                disabled={shareBusy}
+                title={t('reader.shareTitle')}
+                aria-label={t('reader.share')}
+              >
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  <path
+                    d="M8 10V2.5M5.5 5L8 2.5 10.5 5M3.5 8v5h9V8"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="1.4"

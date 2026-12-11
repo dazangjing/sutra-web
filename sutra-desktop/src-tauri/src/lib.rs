@@ -586,6 +586,16 @@ fn write_pdf(path: String, data: Vec<u8>) -> Result<(), String> {
     fs::write(&path, data).map_err(|e| format!("写入失败：{e}"))
 }
 
+/// 将图片字节（分享海报之 PNG）写入指定路径。
+///
+/// 分享海报之落盘端：前端经 html2canvas 合成 PNG，
+/// 于「另存为」对话框选定路径后，将字节交本命令写入
+/// （与 `write_pdf` 同例，惟所写为图片而非 PDF）。
+#[tauri::command]
+fn write_image(path: String, data: Vec<u8>) -> Result<(), String> {
+    fs::write(&path, data).map_err(|e| format!("写入失败：{e}"))
+}
+
 // ── 入口 ──────────────────────────────────────────────────────────
 
 /// 应用菜单：桌面端的基本仪式感。
@@ -761,6 +771,7 @@ pub fn run() {
             export_annotations,
             export_my,
             write_pdf,
+            write_image,
         ])
         .on_menu_event(|app, event| on_menu_event(app, event))
         .setup(|app| {

@@ -63,6 +63,13 @@ interface Props {
   onOpenNotes: () => void;
   /** 开启纠错通览 */
   onOpenErrata: () => void;
+  /**
+   * 分享整个应用（首页实景 + 公众号二维码 + 网址）
+   *
+   * 父组件司其实现（须先回首页而截图，故涉路由）——
+   * 共享层只置其钮。
+   */
+  onShare: () => void;
   /** 开启建议提交页 */
   onOpenSuggest: () => void;
   /**
@@ -183,6 +190,7 @@ export default function TitleBar({
   onOpenHot,
   onOpenNotes,
   onOpenErrata,
+  onShare,
   onOpenSuggest,
   showSuggest = true,
   onExportMy,
@@ -694,6 +702,7 @@ export default function TitleBar({
     { key: 'read', label: t('titlebar.read'), count: readCount, onClick: onOpenRead },
     { key: 'notes', label: t('titlebar.notes'), count: notesCount, onClick: onOpenNotes },
     { key: 'errata', label: t('titlebar.errata'), count: errataCount, onClick: onOpenErrata },
+    { key: 'share', label: t('titlebar.share'), onClick: onShare },
     { key: 'suggest', label: t('titlebar.suggest'), onClick: onOpenSuggest },
   ].filter((it) => showSuggest || it.key !== 'suggest');
 
@@ -795,6 +804,10 @@ export default function TitleBar({
       <button type="button" className="titlebar-tool" onClick={onOpenErrata} title={t('titlebar.errata')}>
         <span className="serif">{t('titlebar.errata')}</span>
         {errataCount > 0 && <span className="titlebar-tool-count">({errataCount})</span>}
+      </button>
+      {/* 分享：分享整个应用（首页实景 + 公众号二维码 + 网址） */}
+      <button type="button" className="titlebar-tool" onClick={onShare} title={t('titlebar.share.title')}>
+        <span className="serif">{t('titlebar.share')}</span>
       </button>
       {showSuggest && (
         <button

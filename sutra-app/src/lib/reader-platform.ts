@@ -12,7 +12,7 @@
  */
 
 import type { ReaderPlatform } from 'sutra-shared/lib/reader-platform';
-import { shareText, writePdf } from './api';
+import { shareImageFile, shareText, writeImageFile, writePdf } from './api';
 
 /** 移动端之平台适配器 */
 export const readerPlatform: ReaderPlatform = {
@@ -40,6 +40,21 @@ export const readerPlatform: ReaderPlatform = {
     } catch {
       return false;
     }
+  },
+
+  /**
+   * 分享海报（PNG）：写应用缓存目录 → 唤起系统分享面板。
+   *
+   * 与 PDF 之分享同法 —— 惟以**文件**相与（`files` 参数），
+   * 俾微信等得者收得图片本身，而非一段文字。
+   *
+   * @returns 缓存目录内之路径（分享面板据此取文件）
+   */
+  async shareImage(fileName, bytes): Promise<string | null> {
+    const base64 = bytesToBase64(bytes);
+    const path = await writeImageFile(fileName, base64);
+    await shareImageFile(`阅藏 · ${fileName.replace(/\.png$/, '')}`, path);
+    return path;
   },
 };
 
