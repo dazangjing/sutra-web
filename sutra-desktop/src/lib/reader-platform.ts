@@ -42,4 +42,22 @@ export const readerPlatform: ReaderPlatform = {
       return false;
     }
   },
+
+  /**
+   * 分享海报（PNG）：另存为对话框 → 主进程写盘。
+   *
+   * 桌面端无系统分享面板 —— 故止于「另存为」，由读者自取
+   * （发友人、贴群、传云端皆在其后手）。
+   *
+   * 用户取消则回 null（调用方静默返回，不报错）。
+   */
+  async shareImage(fileName, bytes): Promise<string | null> {
+    const target = await save({
+      defaultPath: fileName,
+      filters: [{ name: 'PNG 图片', extensions: ['png'] }],
+    });
+    if (!target) return null;
+    await api.writeImage(target, bytes);
+    return target;
+  },
 };

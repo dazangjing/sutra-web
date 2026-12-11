@@ -455,6 +455,77 @@ export async function shareText(title: string, uri: string): Promise<void> {
   }
 }
 
+/**
+ * **分享图片**（海报）—— 唤起系统分享面板，以文件相与。
+ *
+ * 与 `shareText` 之别 —— 后者分享的是**链接**（`url` 参数），
+ * 故微信等得者乃一网址；分享**图片**须以 `files` 参数传文件，
+ * 否则受者只收得一段文字（此分别易混，勿复）。
+ *
+ * 鸿蒙端经 `yzjOhos.share` 桥（其接受 App file URI，官方要求，
+ * 桥内已转换）；Capacitor 端以 `files` 参数传之。
+ */
+export async function shareImageFile(title: string, uri: string): Promise<void> {
+  if (window.yzjOhos?.share) {
+    const err = window.yzjOhos.share(title, uri);
+    if (err) throw new Error(err);
+    if (window.yzjOhos?.shareResult) {
+      await new Promise((r) => setTimeout(r, 600));
+      const late = window.yzjOhos.shareResult();
+      if (late) throw new Error(late);
+    }
+    return;
+  }
+  try {
+    const { Share } = await import('@capacitor/share');
+    await Share.share({ title, files: [uri], dialogTitle: title });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/cancel|dismiss/i.test(msg)) return;
+    // `files` 不受支持者（插件旧版）回落于链接式分享
+    try {
+      const { Share } = await import('@capacitor/share');
+      await Share.share({ title, text: title, url: uri, dialogTitle: title });
+    } catch {
+      throw e;
+    }
+  }
+}
+
+/**
+ * **写图片文件**（海报之 PNG）—— 落应用缓存目录，回其路径。
+ *
+ * 与 `writePdf` 同法（base64 径传，不传 `encoding` 即按 base64 解码
+ * 写二进制），惟 Web 回落之 blob 类型为 `image/png`。
+ */
+export async function writeImageFile(name: string, base64: string): Promise<string> {
+  if (window.yzjOhos?.writeFileBase64) {
+    const p = window.yzjOhos.writeFileBase64(name, base64);
+    if (!p) throw new Error('海报写入失败');
+    return p;
+  }
+  if (isNative()) {
+    const res = await Filesystem.writeFile({
+      path: name,
+      data: base64,
+      directory: Directory.Cache,
+    });
+    return res.uri;
+  }
+  // Web：触发下载
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: 'image/png' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+  return name;
+}
+
 async function writeFile(name: string, content: string): Promise<string> {
   if (window.yzjOhos?.writeFile) {
     const p = window.yzjOhos.writeFile(name, content);

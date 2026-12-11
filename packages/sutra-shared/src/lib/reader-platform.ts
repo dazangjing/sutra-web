@@ -34,13 +34,31 @@ export interface FullscreenToggle {
 }
 
 /**
+ * **分享图片**（分享海报之落地）
+ *
+ * 两端之分享机制不同：桌面端无系统分享面板，故经「另存为」对话框
+ * 落盘（读者自取）；移动端则写缓存目录后唤起系统分享面板
+ * （存入相册、发送友人、另存云端）。
+ */
+export interface ImageSharer {
+  /**
+   * 将海报交付于用户。
+   *
+   * @param fileName 建议文件名（如 `阅藏经.png`）
+   * @param bytes PNG 字节
+   * @returns 交付结果之描述（供提示语）；未交付则返回 null
+   */
+  shareImage(fileName: string, bytes: Uint8Array): Promise<string | null>;
+}
+
+/**
  * 阅读器之平台适配器。
  *
  * 两端启动时经 `provideReaderPlatform()` 注入
  * （见 `sutra-desktop/src/lib/reader-platform.ts`
  * 与 `sutra-app/src/lib/reader-platform.ts`）。
  */
-export interface ReaderPlatform extends PdfExporter, FullscreenToggle {}
+export interface ReaderPlatform extends PdfExporter, FullscreenToggle, ImageSharer {}
 
 let current: ReaderPlatform | null = null;
 

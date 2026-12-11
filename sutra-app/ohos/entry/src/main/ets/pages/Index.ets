@@ -211,10 +211,20 @@ class YzjOhosBridge {
         }
       }
       // PDF 等二进制导出按通用二进制类型分享（本 SDK 之 UniformDataType
-      // 无 PDF 专用项），余为文本
-      const isPdf = appFileUri.toLowerCase().endsWith('.pdf');
+      // 无 PDF 专用项）；**图片按图片类型**（分享海报之 PNG 须为 `general.png`，
+      // 否则受者按纯文本收得，微信等即不视为图）；余为文本
+      const lowerUri: string = appFileUri.toLowerCase();
+      const isPdf: boolean = lowerUri.endsWith('.pdf');
+      const isPng: boolean = lowerUri.endsWith('.png');
+      const isJpg: boolean = lowerUri.endsWith('.jpg') || lowerUri.endsWith('.jpeg');
       const data = new systemShare.SharedData({
-        utd: isPdf ? utd.UniformDataType.OCTET_STREAM : utd.UniformDataType.PLAIN_TEXT,
+        utd: isPdf
+          ? utd.UniformDataType.OCTET_STREAM
+          : isPng
+            ? utd.UniformDataType.PNG
+            : isJpg
+              ? utd.UniformDataType.JPEG
+              : utd.UniformDataType.PLAIN_TEXT,
         uri: appFileUri,
         title: title,
       });

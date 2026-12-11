@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from 'sutra-shared/i18n';
 import { api, shareText, isOhosShell } from './lib/api';
 import { useChunkedDoc } from 'sutra-shared/lib/chunked-doc';
+import { shareApp } from 'sutra-shared/lib/share-poster';
+import { readerPlatform } from './lib/reader-platform';
 import { collectionOf, useRouteStack } from 'sutra-shared/lib/use-route-stack';
 import SuggestPanel from 'sutra-shared/components/SuggestPanel';
 import { collections } from './lib/collections';
@@ -231,6 +233,36 @@ export default function App() {
     : null;
 
   const openDoc = useCallback((id: string) => navigate({ kind: 'doc', id }), [navigate]);
+
+  /** 分享之忙闲（海报生成约一至二秒，防重复触发） */
+  const shareBusyRef = useRef(false);
+
+  /**
+   * 分享整个应用 —— 先归首页而截图（分享毕仍归原页）。
+   *
+   * 截图与合成居共享层 `share-poster.ts`，落盘与分享交平台适配器
+   * （移动端写缓存目录后唤起系统分享面板）。
+   */
+  const onShareApp = useCallback(async () => {
+    if (shareBusyRef.current) return;
+    shareBusyRef.current = true;
+    const wasHome = route.kind === 'home';
+    try {
+      if (!wasHome) {
+        navigate({ kind: 'home' });
+        // 待首页就绪（路由切换后首页须渲染；至多待 2 秒）
+        for (let i = 0; i < 40 && !document.querySelector('.home'); i += 1) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      }
+      await shareApp(readerPlatform);
+    } catch (e) {
+      alert(t('reader.shareFail', { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      shareBusyRef.current = false;
+      if (!wasHome) back();
+    }
+  }, [route.kind, navigate, back, t]);
 
   /**
    * 开启某篇正文并定位至指定段落。
@@ -616,6 +648,7 @@ export default function App() {
         onOpenHot={() => navigate({ kind: 'hot' })}
         onOpenNotes={() => navigate({ kind: 'notes' })}
         onOpenErrata={() => navigate({ kind: 'errata' })}
+        onShare={onShareApp}
         onOpenSuggest={() => navigate({ kind: 'suggest' })}
         /* 鸿蒙端无「建议」入口；基本功能服务之下亦不提供（其须联网） */
         showSuggest={!IS_OHOS && serviceMode === 'full'}
