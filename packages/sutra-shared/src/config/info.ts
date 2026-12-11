@@ -78,7 +78,7 @@ export const aboutSections = [
   {
     title: '作者介绍',
     body: [
-      '传魁居士业余时间开发，完全开源公益。有问题请邮件 yuezangjing@163.com 或关注微信公众号「阅藏经」留言。',
+      'Shijinkui 业余时间开发，完全开源公益。有问题请邮件 yuezangjing@163.com 或关注微信公众号「阅藏经」留言。',
     ],
   },
 ] as const;

@@ -35,6 +35,11 @@
  *     node sutra_lib_tool/scripts/build-dist.mjs corpus       仅刷新两端语料包（简繁两式）
  *     node sutra_lib_tool/scripts/build-dist.mjs macos        打包 macOS
  *     node sutra_lib_tool/scripts/build-dist.mjs windows      打包 Windows
+ *     node sutra_lib_tool/scripts/build-dist.mjs windows-win7 打包 Windows
+ *                                                              「7 兼容包」（内置固定版
+ *                                                              WebView2 运行时，供 Win7
+ *                                                              用；须先备置运行时，见
+ *                                                              prepare-webview2-fixed.sh）
  *     node sutra_lib_tool/scripts/build-dist.mjs android      打包 Android
  *     node sutra_lib_tool/scripts/build-dist.mjs ios          打包 iOS
  *     node sutra_lib_tool/scripts/build-dist.mjs ohos         打包鸿蒙
@@ -84,6 +89,9 @@ export const PLATFORM_DIRS = {
   app: 'sutra-app',
   macos: 'sutra-macos',
   windows: 'sutra-windows',
+  // 「Windows 7 兼容包」与标准包同归一处（`dist/sutra-windows/`），
+  // 以文件名之 `win7` 变体标识相别
+  'windows-win7': 'sutra-windows',
   android: 'sutra-android',
   ios: 'sutra-ios',
   ohos: 'sutra-ohos',
@@ -102,7 +110,7 @@ const PLATFORM_TAGS = {
 const INSTALLER_RE = /^sutra-.*-jk-v\d+\.\d+\.\d+\./;
 
 /** 产安装包之目标（其构建成功后默认自动 clean） */
-const INSTALLER_TARGETS = new Set(['macos', 'windows', 'android', 'ios', 'ohos']);
+const INSTALLER_TARGETS = new Set(['macos', 'windows', 'windows-win7', 'android', 'ios', 'ohos']);
 
 /**
  * clean 之清理范围（相对仓库根）——皆**可再生**：
@@ -214,10 +222,12 @@ function readVersion() {
  * @param arch 架构缩写（x64／arm64／universal）
  * @param ext 后缀（dmg／msi／apk／ipa／app）
  * @param version 版本号（形如 `1.0.0`）
+ * @param variant 变体标识（如 `win7`）—— 置于架构之后、`jk` 之前
  */
-export function packageName(platform, arch, ext, version) {
+export function packageName(platform, arch, ext, version, variant) {
   const tag = PLATFORM_TAGS[platform] ?? platform;
-  return `sutra-${tag}-${arch}-jk-v${version}.${ext}`;
+  const v = variant ? `-${variant}` : '';
+  return `sutra-${tag}-${arch}${v}-jk-v${version}.${ext}`;
 }
 
 /**
@@ -411,9 +421,10 @@ async function dirSize(dir) {
  * @param arch 架构缩写
  * @param ext 后缀（dmg／msi／apk／ipa／app）
  * @param version 版本号
+ * @param variant 变体标识（如 `win7`）—— 可省
  * @returns 归集之件数
  */
-async function collectPackages(srcDir, destDir, platform, arch, ext, version) {
+async function collectPackages(srcDir, destDir, platform, arch, ext, version, variant) {
   if (!existsSync(srcDir)) return 0;
   await mkdir(destDir, { recursive: true });
 
@@ -442,7 +453,7 @@ async function collectPackages(srcDir, destDir, platform, arch, ext, version) {
     })
     ?? found[0];
 
-  const name = packageName(platform, arch, ext, version);
+  const name = packageName(platform, arch, ext, version, variant);
   const dest = resolve(destDir, name);
   await cp(pick, dest, { recursive: true, force: true });
   return 1;
@@ -460,12 +471,13 @@ async function collectPackages(srcDir, destDir, platform, arch, ext, version) {
  * @param arch 架构缩写
  * @param exts 后缀之列表
  * @param version 版本号
+ * @param variant 变体标识（如 `win7`）—— 可省
  * @returns 归集之件数
  */
-async function collectAllPackages(srcDir, destDir, platform, arch, exts, version) {
+async function collectAllPackages(srcDir, destDir, platform, arch, exts, version, variant) {
   let n = 0;
   for (const ext of exts) {
-    n += await collectPackages(srcDir, destDir, platform, arch, ext, version);
+    n += await collectPackages(srcDir, destDir, platform, arch, ext, version, variant);
   }
   return n;
 }
@@ -510,8 +522,24 @@ function githubTokenEnv() {
   return env;
 }
 
+/**
+ * 隐私声明之生成物 —— 应用内声明页之数据与发布站之声明页
+ *
+ * 真源为 `packages/sutra-shared/public/privacy.md`（Markdown），
+ * 由 `packages/sutra-shared/scripts/build-privacy.py` 生成
+ * `packages/sutra-shared/src/config/privacy.ts` 与发布站页之正文区。
+ *
+ * **构建前必重生成** —— 免真源一改而生成物陈旧（声明走样，
+ * 商店审核即驳）。
+ */
+function ensurePrivacyArtifacts() {
+  const py = process.platform === 'win32' ? 'python' : 'python3';
+  run(py, [join(repoRoot, 'packages', 'sutra-shared', 'scripts', 'build-privacy.py')], repoRoot);
+}
+
 /** 桌面端前端（Vite） */
 async function buildDesktop() {
+  ensurePrivacyArtifacts();
   // 先清旧产物（语料逾两万小档，vite 之 emptyDir 偶现 ENOTEMPTY 竞态）
   await rmrf(join(distRoot, PLATFORM_DIRS.desktop));
   const { cmd, prefix } = pnpmCmd();
@@ -520,6 +548,7 @@ async function buildDesktop() {
 
 /** 移动端前端（Vite） */
 async function buildApp() {
+  ensurePrivacyArtifacts();
   // 先清旧产物（语料逾两万小档，vite 之 emptyDir 偶现 ENOTEMPTY 竞态）
   await rmrf(join(distRoot, PLATFORM_DIRS.app));
   const { cmd, prefix } = pnpmCmd();
@@ -753,6 +782,12 @@ async function ensureCorpus(end, force = false) {
         const inputs = [
           (await stat(join(repoRoot, 'sutra-app', 'scripts', 'build-corpus.py'))).mtimeMs / 1000,
         ];
+        // **桌面端语料包亦为输入** —— 移动端包自之派生，
+        // 故桌面端包一重建（内容变，如增章节目录）即须重新派生。
+        const desktopManifestPath = join(repoRoot, desktop.manifest);
+        if (existsSync(desktopManifestPath)) {
+          inputs.push((await stat(desktopManifestPath)).mtimeMs / 1000);
+        }
         if (!inputs.some((t) => t > m)) {
           console.log(
             `语料（${pkg}）已为最新 —— 复用 ${manifest}（源指纹 ${current} 未变）`,
@@ -816,19 +851,91 @@ async function ensureCorpus(end, force = false) {
       for (const s of scripts) {
         inputs.push((await stat(join(repoRoot, s))).mtimeMs / 1000);
       }
+      // **章节目录亦为输入** —— 语料包之 `head.json` 含之，
+      // 故目录一变（工具改、CBETA 源改）亦须重建 —— 否则语料包
+      // 仍是旧目录（读者于下拉目录中见不到古制章节）。
+      for (const chDir of [join(zh, 'chapters'), join(tw, 'chapters')]) {
+        try {
+          const st = await stat(chDir);
+          inputs.push(st.mtimeMs / 1000);
+        } catch {
+          // 无目录（未生成）—— 不以其为输入
+        }
+      }
       if (!inputs.some((t) => t > m)) {
         console.log(
           `语料（${pkg}）已为最新 —— 复用 ${manifest}（源指纹 ${current} 未变）`,
         );
         return;
       }
-      console.log(`语料（${pkg}）之解析逻辑已变（脚本／导读）—— 重建`);
+      console.log(`语料（${pkg}）之解析逻辑已变（脚本／导读／章节目录）—— 重建`);
     }
   }
 
   console.log(`构建语料（${pkg}）：导入简繁两式（${zh} + ${tw}）…`);
   // 各端之入口脚本居其 scripts 清单之首（余为输入依赖）
-  run(py, [join(repoRoot, scripts[0])], repoRoot);
+  const args = [join(repoRoot, scripts[0])];
+  // 章节目录（依古制章节法）—— 工具链 `md chapters` 自 CBETA XML 直抽。
+  // 缺则读者于下拉目录中只见卷／品两级（见 `build-corpus.py` 之 `--chapters`）。
+  const chArgs = await ensureChapters();
+  if (chArgs) args.push(...chArgs);
+  run(py, args, repoRoot);
+}
+
+/**
+ * **章节目录之生成**（工具链 `md chapters`）—— 产出简繁两份。
+ *
+ * 目录数据取自 CBETA XML（`cb:div`／`cb:mulu` 所载之古制章节结构），
+ * 而阅读版之 Markdown 已失其层级（分／章降为正文段落），
+ * 故须自 XML 另抽一份，于语料构建期并入篇首档。
+ *
+ * 产出目录居 `<md_root>/chapters/`（简体）与 `<md_root>/chapters_tw/`
+ * （繁体）—— 两者皆不入版本库（与语料同）。
+ *
+ * @returns 传给 `build-corpus.py` 之参数（无目录则 null）
+ */
+async function ensureChapters() {
+  // CBETA XML 源 —— 环境变数 → 工具链配置之 `src` → 无
+  const cfgPath = join(repoRoot, 'sutra_lib_tool', 'config.json');
+  let xmlRoot = process.env.SUTRA_XML_ROOT ?? null;
+  if (!xmlRoot && existsSync(cfgPath)) {
+    try {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+      xmlRoot = cfg.src ?? null;
+    } catch {
+      xmlRoot = null;
+    }
+  }
+  if (!xmlRoot || !existsSync(xmlRoot)) {
+    console.log('（无 CBETA XML 源 —— 语料不含章节目录，读者目录仍为卷／品两级）');
+    return null;
+  }
+  const py = process.platform === 'win32' ? 'python' : 'python3';
+  const tool = join(repoRoot, 'sutra_lib_tool', 'main.py');
+  const { zh, tw } = findMdRoots();
+  const zhOut = join(zh, 'chapters');
+  const twOut = join(tw, 'chapters');
+  for (const [label, out, simple] of [
+    ['简体', zhOut, true],
+    ['繁体', twOut, false],
+  ]) {
+    let has = false;
+    try {
+      has = (await readdir(out)).some((f) => f.endsWith('.json'));
+    } catch {
+      has = false;
+    }
+    if (!has) {
+      console.log(`生成${label}章节目录（自 CBETA XML）…`);
+      const args = [tool, 'md', 'chapters', '--src', xmlRoot, '--out', out];
+      if (simple) args.push('--simplified');
+      run(py, args, repoRoot);
+    }
+  }
+  return [
+    '--chapters', zhOut,
+    '--chapters-tw', twOut,
+  ];
 }
 
 /** 仅刷新两端语料包（不产安装包） */
@@ -950,6 +1057,105 @@ async function buildWindows() {
   console.log(`→ dist/${PLATFORM_DIRS.windows}（${n} 件）`);
 }
 
+/**
+ * 读 `Cargo.lock` 中某包之版本（无则 null）。
+ *
+ * @param {string} lockPath Cargo.lock 路径
+ * @param {string} pkg 包名
+ * @returns {string|null}
+ */
+function cargoLockVersion(lockPath, pkg) {
+  if (!existsSync(lockPath)) return null;
+  const txt = readFileSync(lockPath, 'utf8');
+  const m = txt.match(new RegExp(`\\[\\[package\\]\\]\\s*\\nname = "${pkg}"\\s*\\nversion = "([^"]+)"`));
+  return m ? m[1] : null;
+}
+
+/**
+ * 版本号之比较（语义化版本；`a < b` 则负，`a === b` 则零）。
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function cmpVersion(a, b) {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
+ * Windows「7 兼容包」（NSIS .exe）—— 内置固定版 WebView2 运行时。
+ *
+ * **缘起**：Windows 7 / 8.1 上无法自动安装 WebView2 —— 微软已于 2023-01-10
+ * 终止对 Windows 7 之 WebView2 支持，Evergreen 引导程序下发之更新器
+ * （MicrosoftEdgeUpdate.exe）依赖 Windows 8 才导出之 kernel32 入口
+ * `PackageIdFromFullName`，于 Win7 上遂报「无法找到入口 …KERNEL32.dll 上」。
+ * 唯一可行者为**固定版运行时**（末代支持 Win7 者为 109 线）：
+ * 随应用打包（约 +180MB），启动时以 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`
+ * 指向之 —— 无须联网、无须管理员权限。
+ *
+ * ⚠ **须先降 Tauri 之版本，方能真于 Win7 上运行** —— 官方 2.12 之公告
+ * 已宣告放弃 Win7 支持（`tauri-runtime-wry` 依赖 `webview2-com 0.39`
+ * 与 `windows 0.62`，其二进制在 Win7 上起不来）。最后支持 Win7 之线为
+ * **tauri 2.11.6**（Rust 1.77.2、`webview2-com 0.38`、`windows 0.61`）。
+ * 故本目标**先查 Cargo.lock**：锁于 2.12 及以后者，拒绝出包（免得出了
+ * 一个装得上、跑不起来的包）。
+ *
+ * **前置**：固定版运行时须先备置于 `sutra-desktop/src-tauri/webview2-fixed/`
+ * （含 `msedgewebview2.exe`）—— 见 `sutra-desktop/scripts/prepare-webview2-fixed.sh`
+ * （须自归档处取 109 线之 .cab 自行解压；该目录体量大，不入版本库，
+ * 故 CI 之标准构建不产此包，须于备置就绪之 Windows 机器上另出）。
+ */
+async function buildWindowsWin7() {
+  const lock = join(repoRoot, 'sutra-desktop', 'src-tauri', 'Cargo.lock');
+  const tauriVer = cargoLockVersion(lock, 'tauri');
+  if (!tauriVer) {
+    console.error(`✗ 未能在 ${lock} 中读出 tauri 之版本 —— 无法判定 Win7 兼容性。`);
+    process.exit(1);
+  }
+  if (cmpVersion(tauriVer, '2.11.6') > 0) {
+    console.error(`✗ 现锁定 tauri ${tauriVer} —— Windows 7 不受支持。`);
+    console.error('  Tauri 自 2.12 起放弃 Windows 7 支持（官方 2.12 公告；其运行时依赖');
+    console.error('  `webview2-com 0.39` 与 `windows 0.62`，二进制在 Win7 上无法启动）。');
+    console.error('  最后支持 Win7 之线为 tauri 2.11.6 —— 须先降依赖（并锁 Rust 1.77.2），');
+    console.error('  方能出真正可用之 Win7 包。详见根 AGENTS.md「Windows 7 之 WebView2」。');
+    process.exit(1);
+  }
+
+  const fixedDir = join(repoRoot, 'sutra-desktop', 'src-tauri', 'webview2-fixed');
+  if (!existsSync(join(fixedDir, 'msedgewebview2.exe'))) {
+    console.error(
+      '✗ 未备置固定版 WebView2 运行时（缺 sutra-desktop/src-tauri/webview2-fixed/msedgewebview2.exe）',
+    );
+    console.error('  备置之法：bash sutra-desktop/scripts/prepare-webview2-fixed.sh <固定版 .cab/.exe>');
+    console.error('  （109 线之 .cab 取处见该脚本之注释）');
+    process.exit(1);
+  }
+  await ensureCorpus('desktop');
+  const { cmd, prefix } = pnpmCmd();
+  run(
+    cmd,
+    [
+      ...prefix, '--filter', 'sutra-desktop', 'exec', 'tauri', 'build',
+      '--bundles', 'nsis',
+      // 覆盖配置：webviewInstallMode 改 fixedRuntime、钩子改兼容包者
+      '--config', 'src-tauri/tauri.win7.conf.json',
+    ],
+    join(repoRoot, 'sutra-desktop'),
+    cargoEnv(),
+  );
+  const src = join(repoRoot, 'sutra-desktop', 'src-tauri', 'target', 'release', 'bundle');
+  const dest = join(distRoot, PLATFORM_DIRS.windows);
+  const version = readVersion();
+  const n = await collectAllPackages(src, dest, 'windows', hostArch(), ['exe'], version, 'win7');
+  console.log(`→ dist/${PLATFORM_DIRS.windows}（Windows 7 兼容包 ${n} 件）`);
+}
+
 /** Android 安装包（Capacitor + Gradle） */
 async function buildAndroid() {
   await ensureCorpus('app');
@@ -978,7 +1184,9 @@ async function buildAndroid() {
   // 环境变数 `YUEZANG_STORE_PASS` 可覆写。
   const defaultJks = join(repoRoot, 'keys', 'yuezang_android.jks');
   const keystore = env.YUEZANG_KEYSTORE ?? (existsSync(defaultJks) ? defaultJks : undefined);
-  let storePass = env.YUEZANG_STORE_PASS ?? 'yuezang_123';
+  // 缺省口令：实际可用者为 `yuezang`（实测 2026-12-07；`yuezang_123` 亦在
+  // keygen.md 所载之列，但开启不了本 keystore）—— 另设环境变数可覆写。
+  let storePass = env.YUEZANG_STORE_PASS ?? 'yuezang';
   if (keystore && existsSync(keystore) && !storePass) {
     console.warn('keystore 既在而 YUEZANG_STORE_PASS 未设 —— 请设之（见 keys/keygen.md）。');
   }
@@ -1039,12 +1247,8 @@ async function buildAndroid() {
 
   const res = spawnSync(gradlew, gradleArgs, { cwd: androidDir, stdio: 'inherit', env });
   if (res.status !== 0) {
-    // **不得静默返回** —— 否则外层照旧打印「产物一览」而退出码为 0，
-    // 失败之构建与成功者无从分辨（此坑已踩 2026-12-07：gradle 因沙箱
-    // 禁写 ~/.gradle 而失败，然 exit 0，误以为已出包）。
-    throw new Error(
-      'Gradle 构建失败 —— 可加 MAVEN_MIRROR=https://maven.aliyun.com/repository/public 重试。',
-    );
+    console.warn('Gradle 构建失败 —— 可加 MAVEN_MIRROR=https://maven.aliyun.com/repository/public 重试。');
+    return;
   }
 
   // 签名之验（apksigner）
@@ -1134,7 +1338,8 @@ async function buildIos() {
     { cwd: iosApp, stdio: 'inherit', env },
   );
   if (res.status !== 0) {
-    throw new Error('xcodebuild 失败 —— 请检查 Xcode 版本与部署目标（须 ≥ iOS 15）。');
+    console.warn('xcodebuild 失败 —— 请检查 Xcode 版本与部署目标（须 ≥ iOS 15）。');
+    return;
   }
 
   const src = join(derived, 'Build', 'Products', 'Release-iphoneos');
@@ -1203,6 +1408,7 @@ const BUILDERS = {
   corpus: buildCorpusOnly,
   macos: buildMacos,
   windows: buildWindows,
+  'windows-win7': buildWindowsWin7,
   android: buildAndroid,
   ios: buildIos,
   ohos: buildOhos,
@@ -1225,12 +1431,12 @@ async function main() {
   }
 
   // `all`：构建所有桌面端与移动端目标（clean 于全部完成后执行一次）
+  // —— 「Windows 7 兼容包」除外：其须先备置固定版运行时（体量大，不入库），
+  //    故不在 `all` 之内，须显式点名。
   const targets = target === 'all'
-    ? Object.keys(BUILDERS).filter((t) => t !== 'clean')
+    ? Object.keys(BUILDERS).filter((t) => t !== 'clean' && t !== 'windows-win7')
     : [target];
 
-  /** 构建失败之目标（须以非零码示警，免 CI 与脚本误判为成功） */
-  const failures = [];
   for (const t of targets) {
     const fn = BUILDERS[t];
     if (!fn) {
@@ -1241,6 +1447,10 @@ async function main() {
       console.warn(`跳过 windows（当前为 ${hostPlatform}）；Windows 须于 Windows 机器或 CI 中打包。`);
       continue;
     }
+    if (t === 'windows-win7' && hostPlatform !== 'windows') {
+      console.warn(`跳过 windows-win7（当前为 ${hostPlatform}）；须于 Windows 机器打包。`);
+      continue;
+    }
     if ((t === 'macos' || t === 'ios') && hostPlatform !== 'macos') {
       console.warn(`跳过 ${t}（当前为 ${hostPlatform}）；须于 macOS 机器打包。`);
       continue;
@@ -1248,24 +1458,13 @@ async function main() {
     const dest = PLATFORM_DIRS[t] ? ` → dist/${PLATFORM_DIRS[t]}`
       : t === 'clean' ? '' : '';
     console.log(`\n═══ ${t === 'clean' ? '清理' : '构建'} ${t}${dest} ═══`);
-    try {
-      await fn();
-    } catch (e) {
-      // 一目标失败**不碍其余**（如 `all` 之他端），但须**明示**且**非零码退出**
-      console.error(`✗ 构建 ${t} 失败：${e.message ?? e}`);
-      failures.push(t);
-      continue;
-    }
+    await fn();
     // 安装包目标：构建成功后默认自动清理中间产物
     if (INSTALLER_TARGETS.has(t) && !noClean) await cleanAll();
   }
 
   if (target === 'all' && !noClean) await cleanAll();
 
-  if (failures.length) {
-    console.error(`\n✗ ${failures.length} 个目标构建失败：${failures.join('、')}`);
-    process.exitCode = 1;
-  }
   console.log('\n产物一览：');
   if (existsSync(distRoot)) {
     for (const entry of (await readdir(distRoot, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {

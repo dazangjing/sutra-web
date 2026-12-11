@@ -39,6 +39,43 @@
   其前缀由工具链按实际路径关系算出（`sutra/md/subjects.py` 之 `LINK_PREFIX`），
   故专题根与阅读版根之相对位置若变，链接自随之变。
 
+## 章节目录（依古制章节法）
+
+阅读器下拉目录有二：卷／品两级（自 md 之标题派生）与**古制章节**
+（自 CBETA XML 直抽）。后者之工具：
+
+```bash
+python3 sutra_lib_tool/main.py md chapters --simplified --out <目录>
+```
+
+- **取数**：CBETA XML 源（`config.json` 之 `src`，或环境变数
+  `SUTRA_XML_ROOT`）—— **非**阅读版之 Markdown（其已失 CBETA 之
+  `cb:div` 层级：分／章／节／序文／跋皆降为正文段落）。
+- **规则**：依 CBETA 自身之标记体系，**不另立一套** ——
+  `cb:div type` 定其属（`xu`序／`fen`分／`pin`品／`jing`经／
+  `zhang`章／`jie`节／`commentary`科判／`orig`原典），
+  `cb:mulu type` 定其名类（卷／品／序／跋／附文／科判），
+  `cb:mulu level`（**相对卷**之级）定其层级，
+  `cb:juan`／`cb:jhead` 定其卷题。
+  - 类目取值：**序文／品／分／章／节／卷／跋／经／论／律／会／
+    科判／附文／地／处**。
+  - 层级：1 序文／跋；2 卷；3 分；4 品／章／经；5 节／科判／附文。
+- **繁简两版**：繁体为 CBETA 底本原貌（不加 `--simplified`），
+  简体则加之 —— **目录须与正文同语**，否则读者见「繁体目录 +
+  简体正文」，且目录与正文之锚点匹配失效（此坑已踩 2026-12-11）。
+- **产出**：`<out>/<藏经号>.json`，每篇一档：
+  `{"id": "T0001", "chapters": [{"level": 2, "kind": "卷",
+  "title": "…", "children": [...]}]}`。
+- **消费**：语料构建期并入篇首档（`head.json` 之 `chapters`），
+  并逐项**锚定正文段落**（`build-corpus.py` 之 `anchor_chapters`）。
+  打包工具（`build-dist.mjs` 之 `ensureChapters`）于语料构建前
+  自动生成两份目录并传之（`--chapters`／`--chapters-tw`）。
+- **产出不入版本库**（与语料同，居 `<md_root>/chapters/`）。
+- ⚠ **工具书之伪卷** —— 《一切经音义》等**逐字解释之书**，CBETA 以
+  `cb:div type="other"` 载其词条卷（题如「第二卷」），非经之卷次；
+  故「other」之题不可径判为卷 —— 须题文明言「卷」或位于
+  `cb:juan` 之外方为卷题（此坑已踩 2026-12-11，勿复）。
+
 ## 交付前校验（`md verify`）
 
 阅读版交付（或任何语料改动）之后，跑 `python3 main.py md verify`：

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from 'sutra-shared/i18n';
 import { api, shareText, isOhosShell } from './lib/api';
 import { useChunkedDoc } from 'sutra-shared/lib/chunked-doc';
+import { collectionOf, useRouteStack } from 'sutra-shared/lib/use-route-stack';
 import SuggestPanel from 'sutra-shared/components/SuggestPanel';
 import { collections } from './lib/collections';
 import { collectionBySlug } from 'sutra-shared/lib/nav';
@@ -14,7 +15,6 @@ import type {
   Route,
   SearchHit,
 } from './lib/types';
-import { sameRoute } from 'sutra-shared/lib/types';
 import Reader from './components/Reader';
 import DocList from 'sutra-shared/components/DocList';
 import SearchPanel from 'sutra-shared/components/SearchPanel';
@@ -28,7 +28,9 @@ import type { TitleBarNavItem } from 'sutra-shared/components/TitleBar';
 import StatusBar from 'sutra-shared/components/StatusBar';
 import UpdateDialog from 'sutra-shared/components/UpdateDialog';
 import AboutSoftwareDialog from 'sutra-shared/components/AboutSoftwareDialog';
+import PrivacyStatement from 'sutra-shared/components/PrivacyStatement';
 import { CURRENT_VERSION } from 'sutra-shared/lib/version';
+import { useServiceMode } from 'sutra-shared/lib/service-mode';
 import { buildNav } from 'sutra-shared/lib/nav';
 import Home from './components/Home';
 import About from 'sutra-shared/components/About';
@@ -81,13 +83,13 @@ export default function App() {
   );
   useEffect(() => {
     document.documentElement.style.setProperty('--reader-size', `${readerSize}px`);
-    // 倍率：供容器查询之自动字号相乘（正文底字 17px 为一倍）
-    document.documentElement.style.setProperty(
-      '--reader-ratio',
-      String(readerSize / 17),
-    );
     localStorage.setItem(LS_SIZE, String(readerSize));
   }, [readerSize]);
+
+  // ── 服务模式（基本功能服务 / 全量功能服务）──────────────────
+  // 依《关于阅藏与隐私的声明》：基本档不收集个人信息、不联网，
+  // 全量档则另有「提交建议」「检查更新」等附加功能。
+  const [serviceMode, setServiceMode] = useServiceMode();
 
   // ── 语料 ────────────────────────────────────────────────────
   const [docs, setDocs] = useState<DocMeta[]>([]);
@@ -96,10 +98,14 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // ── 路由 ────────────────────────────────────────────────────
-  const [history, setHistory] = useState<Route[]>([{ kind: 'home' }]);
-  const route = history[history.length - 1];
-  /** 正文页所自之集合（回溯一级目录之高亮与面包屑） */
-  const [lastCollection, setLastCollection] = useState<string | null>(null);
+  // 路由栈与 **WebView 之历史绑定**（共享层 `useRouteStack`）——
+  // 如此系统之返回手势（鸿蒙左缘侧滑、安卓返回键）方有栈可退。
+  // 此前路由栈纯以 React state 自管，WebView 历史恒只有首页一项，
+  // 侧滑遂无应（鸿蒙 AGC 机器检测即据此报「手势与系统手势冲突」——
+  // 实则非冲突，而是系统返回未被接通）。
+  const [route, stack, go, back] = useRouteStack({ kind: 'home' });
+  /** 正文页所自之集合（回溯一级目录之高亮与面包屑）—— 自栈派生 */
+  const lastCollection = collectionOf(stack);
   /**
    * 开启顶栏「更多」下拉之请求（自首页「全部专辑」入口触发）。
    *
@@ -124,6 +130,8 @@ export default function App() {
   const [searchTotal, setSearchTotal] = useState(0);
   const [searchMs, setSearchMs] = useState(0);
   const [searching, setSearching] = useState(false);
+  /** 检索之失败（读者所见 —— 勿仅 console） */
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   // ── 本地状态（书架 / 进度 / 批注 / 纠错）──────────────────
   const [local, setLocal] = useState<LocalState>({ shelf: {}, progress: {}, annotations: {} });
@@ -143,8 +151,11 @@ export default function App() {
    * 故其开启与否**不另设状态**，而系于路由：点顶栏「建议」则往
    * `suggest` 路由而开其页；往他处（任何导航）则路由既变，
    * 其页自闭。故无须「关闭」之动作 —— 离开即是关闭也。
+   *
+   * ⚠ **基本功能服务之下不提供此页** —— 该档不联网、不提交任何内容，
+   * 故即在 `suggest` 路由亦不显其页（另见下之 effect：离其页而归）。
    */
-  const showSuggest = route.kind === 'suggest';
+  const showSuggest = route.kind === 'suggest' && serviceMode === 'full';
 
   /** 应用版本（附于建议 issue 之正文，便于追溯） */
   const APP_VERSION = CURRENT_VERSION;
@@ -190,33 +201,27 @@ export default function App() {
   const routeRef = useRef<Route>(route);
   routeRef.current = route;
 
-  const go = useCallback((r: Route) => {
-    setHistory((prev) => {
-      const top = prev[prev.length - 1];
-      // 建议页：开之则**累叠**（其下之页须存之，俾关闭后仍在其处）；
-      // 往他处则**弃之**（既已离开，闭矣，且不使「返回」可退回此页）。
-      if (r.kind === 'suggest') return [...prev, r];
-      if (top.kind === 'suggest') return [...prev.slice(0, -1), r];
-      // 正文换篇：替换栈顶，不累叠
-      if (top.kind === 'doc' && r.kind === 'doc') return [...prev.slice(0, -1), r];
-      // **同路由则不重复入栈** —— 判据须为**路由本身**（含其标识），
-      // 不可仅判其「种类」：否则自一集合往另一集合（如大藏经 → 入门）
-      // 皆被判为「同类」而遭弃，遂点击无应（此坑已踩）。
-      if (sameRoute(top, r)) return prev;
-      return [...prev, r];
-    });
-    const from = routeRef.current;
-    if (r.kind === 'collection') {
-      setLastCollection(r.slug);
-    } else if (r.kind === 'doc' && from.kind !== 'collection' && from.kind !== 'doc') {
-      // 自检索、书架等处入正文者，不隶属任何集合
-      setLastCollection(null);
-    }
-  }, []);
+  /**
+   * 入栈（并记来源集合）。
+   *
+   * 栈之增减由共享层之 `useRouteStack` 处置（与 WebView 历史同步），
+   * 此处仅**补记「正文所自之集合」** —— 用以回溯一级目录之高亮与面包屑。
+   */
+  const navigate = useCallback(
+    (r: Route) => {
+      go(r);
+    },
+    [go],
+  );
 
-  const back = useCallback(() => {
-    setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
-  }, []);
+  /**
+   * 基本功能服务之下，离「建议提交」页而归首页。
+   *
+   * 该档不提供「提交建议」（不联网、不提交任何内容），故其页不可停留。
+   */
+  useEffect(() => {
+    if (serviceMode === 'basic' && route.kind === 'suggest') navigate({ kind: 'home' });
+  }, [serviceMode, route.kind, navigate]);
 
   // ── 正文：随路由装载 ────────────────────────────────────────
   // 正文分块装载：首块先取，其余于读者下滚时续取
@@ -225,7 +230,7 @@ export default function App() {
     ? ({ ...current.head, paragraphs: current.paragraphs } as Doc)
     : null;
 
-  const openDoc = useCallback((id: string) => go({ kind: 'doc', id }), [go]);
+  const openDoc = useCallback((id: string) => navigate({ kind: 'doc', id }), [navigate]);
 
   /**
    * 开启某篇正文并定位至指定段落。
@@ -239,9 +244,9 @@ export default function App() {
       if (typeof paragraph === 'number') {
         setPendingAnchor({ id, paragraph });
       }
-      go({ kind: 'doc', id });
+      navigate({ kind: 'doc', id });
     },
-    [go],
+    [navigate],
   );
 
   // ── 检索（防抖）────────────────────────────────────────────
@@ -261,9 +266,11 @@ export default function App() {
       setHits([]);
       setSearchTotal(0);
       setSearching(false);
+      setSearchError(null);
       return;
     }
     setSearching(true);
+    setSearchError(null);
     try {
       const res = await api.search(q, 200);
       if (seq !== searchSeq.current) return; // 已有更新之检索：弃此旧结果
@@ -273,6 +280,9 @@ export default function App() {
     } catch (err) {
       if (seq !== searchSeq.current) return;
       console.error('检索失败', err);
+      // **失败须为读者所见** —— 昔者仅 `console.error`，读者只见一片空白，
+      // 遂以为「检索不出内容」（实则索引未成 —— 此坑已踩，勿复）。
+      setSearchError(String(err instanceof Error ? err.message : err));
     } finally {
       // 唯有最新之检索方得清除「检索中」（否则旧检索返归即误清）
       if (seq === searchSeq.current) setSearching(false);
@@ -285,15 +295,31 @@ export default function App() {
       window.clearTimeout(searchTimer.current);
       searchTimer.current = window.setTimeout(() => runSearch(q), 140);
       // 输入即出结果：内容区切至检索
-      if (q.trim() && route.kind !== 'search') go({ kind: 'search' });
+      if (q.trim() && route.kind !== 'search') navigate({ kind: 'search' });
     },
-    [runSearch, route.kind, go],
+    [runSearch, route.kind, navigate],
+  );
+
+  /**
+   * **回车即检索**（显式触发，不待防抖）。
+   *
+   * 移动端之软键盘「搜索」键即由此而接 —— 读者按之即期结果立现。
+   * 此前回车**全无作用**，键盘遂收起而状似「检索不出内容」（此坑已踩）。
+   */
+  const onSubmitSearch = useCallback(
+    (q: string) => {
+      if (!q.trim()) return;
+      window.clearTimeout(searchTimer.current);
+      if (route.kind !== 'search') navigate({ kind: 'search' });
+      void runSearch(q);
+    },
+    [runSearch, route.kind, navigate],
   );
 
   const focusSearch = useCallback(() => {
-    go({ kind: 'search' });
+    navigate({ kind: 'search' });
     setTimeout(() => searchInputRef.current?.focus(), 30);
-  }, [go]);
+  }, [navigate]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -389,11 +415,20 @@ export default function App() {
   }, []);
 
   /** 「导出我的」—— 五类记录写为单一 JSON 后，
-   *  唤起系统分享面板（移动端无「另存为」对话框）。 */
+   *  唤起系统分享面板（移动端无「另存为」对话框）。
+   *
+   *  ⚠ **失败须对读者可见** —— 此前原生侧之失败（写盘失败、分享面板
+   *  唤起失败）皆被吞掉，读者只见「点了没反应」（AGC 机器检测即报
+   *  「导出我的无法正常工作」）。故此处捕获并提示。 */
   const onExportMy = useCallback(async () => {
-    const res = await api.exportMy();
-    await shareText(`阅藏 · 导出我的（${res.docs} 条）`, res.path);
-  }, []);
+    try {
+      const res = await api.exportMy();
+      await shareText(`阅藏 · 导出我的（${res.docs} 条）`, res.path);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      alert(t('app.export.failed', { reason }));
+    }
+  }, [t]);
 
   // ── 当前篇目的相邻篇目 ────────────────────────────────────
   const neighbors = useMemo(() => {
@@ -526,7 +561,7 @@ export default function App() {
             />
           </svg>
         </div>
-        <div className="boot-text">正在装载语料…</div>
+        <div className="boot-text">{t('boot.loading')}</div>
       </div>
     );
   }
@@ -549,18 +584,17 @@ export default function App() {
           </svg>
         </div>
         <div className="boot-text">
-          {notTauri ? '须在桌面端中运行' : '语料装载失败'}
+          {notTauri ? t('boot.desktopOnly') : t('boot.loadFailed')}
         </div>
         <pre className="boot-error">{loadError}</pre>
         <div className="boot-hint">
           {notTauri ? (
             <>
-              浏览器中仅有前端，主进程命令不可用。请用 <code>npm run app:dev</code>{' '}
-              启动桌面端。
+              {t('boot.notTauriHint', { cmd: 'npm run app:dev' })}
             </>
           ) : (
             <>
-              开发环境下请先运行：<code>npm run corpus</code>
+              {t('boot.devHint', { cmd: 'npm run corpus' })}
             </>
           )}
         </div>
@@ -576,20 +610,31 @@ export default function App() {
         query={query}
         onQueryChange={onQueryChange}
         onFocusSearch={focusSearch}
-        onOpenShelf={() => go({ kind: 'shelf' })}
-        onOpenRead={() => go({ kind: 'read' })}
-        onOpenHot={() => go({ kind: 'hot' })}
-        onOpenNotes={() => go({ kind: 'notes' })}
-        onOpenErrata={() => go({ kind: 'errata' })}
-        onOpenSuggest={() => go({ kind: 'suggest' })}
-        showSuggest={!IS_OHOS}
+        onSubmitSearch={onSubmitSearch}
+        onOpenShelf={() => navigate({ kind: 'shelf' })}
+        onOpenRead={() => navigate({ kind: 'read' })}
+        onOpenHot={() => navigate({ kind: 'hot' })}
+        onOpenNotes={() => navigate({ kind: 'notes' })}
+        onOpenErrata={() => navigate({ kind: 'errata' })}
+        onOpenSuggest={() => navigate({ kind: 'suggest' })}
+        /* 鸿蒙端无「建议」入口；基本功能服务之下亦不提供（其须联网） */
+        showSuggest={!IS_OHOS && serviceMode === 'full'}
         shelfCount={shelfCount}
         readCount={readCount}
         notesCount={notesCount}
         errataCount={errataCount}
         onExportMy={onExportMy}
-        onCheckUpdate={() => setUpdateOpen(true)}
+        onCheckUpdate={() => {
+          /* 「版本与更新」已改为**离线**（不请求网络，只列当前版本
+             与手动更新方式），故基本档下亦可用 —— 读者始终当知
+             当前版本与升级之途。 */
+          setUpdateOpen(true);
+        }}
         onAboutSoftware={() => setAboutSoftwareOpen(true)}
+        /* 服务模式（基本／全量）与隐私声明页 */
+        serviceMode={serviceMode}
+        onServiceModeChange={setServiceMode}
+        onOpenPrivacy={() => navigate({ kind: 'privacy' })}
         inputRef={searchInputRef}
         toc={toc}
         onTocSelect={(i) => scrollToParaRef.current?.(i)}
@@ -597,7 +642,7 @@ export default function App() {
            左栏不复存在（故不渲染 Sidebar）。 */
         compact
         nav={navItems}
-        onNavigate={go}
+        onNavigate={navigate}
         routeKind={route.kind}
         activeSlug={route.kind === 'collection' ? route.slug : lastCollection}
         openMoreSignal={morePulse}
@@ -613,7 +658,7 @@ export default function App() {
               corpus={corpus}
               docs={docs}
               counts={counts}
-              onNavigate={go}
+              onNavigate={navigate}
               onExpandAlbums={expandAlbums}
             />
           )}
@@ -623,10 +668,14 @@ export default function App() {
               docs={collectionDocs}
               collection={activeCollection}
               onOpenDoc={openDoc}
-              title={activeCollection?.name ?? '大藏目录'}
-              subtitle={`${collectionDocs.length.toLocaleString('en-US')} 篇 · ${
-                activeCollection?.kind === 'album' ? '专辑' : '一级分类'
-              }`}
+              title={activeCollection?.name ?? t('collection.defaultTitle')}
+              subtitle={t('collection.subtitle', {
+                n: collectionDocs.length.toLocaleString('en-US'),
+                kind:
+                  activeCollection?.kind === 'album'
+                    ? t('collection.kind.album')
+                    : t('collection.kind.category'),
+              })}
             />
           )}
 
@@ -678,9 +727,10 @@ export default function App() {
               total={searchTotal}
               elapsedMs={searchMs}
               searching={searching}
+              error={searchError}
               onOpenDoc={openDoc}
               onFocusSearch={focusSearch}
-              /* 卡片滚入视口时按需取摘录（首屏 20 条已由 api.search 预取） */
+              /* 卡片滚入视口时按需取摘录（首屏亦随之而取 —— 见 api.search 之注） */
               onRequestSnippet={(id) => api.docSnippet(id, query)}
               docCount={docs.length}
             />
@@ -730,7 +780,14 @@ export default function App() {
             />
           )}
 
-          {route.kind === 'about' && <About assetPrefix={corpus?.assetPrefix ?? ''} />}
+          {route.kind === 'about' && (
+            <About
+              assetPrefix={corpus?.assetPrefix ?? ''}
+              onOpenPrivacy={() => navigate({ kind: 'privacy' })}
+            />
+          )}
+
+          {route.kind === 'privacy' && <PrivacyStatement serviceMode={serviceMode} />}
         </main>
       </div>
 
@@ -754,9 +811,10 @@ export default function App() {
       {aboutSoftwareOpen && (
         <AboutSoftwareDialog
           version={appVersion}
-          platform="移动端（Android / iOS / 鸿蒙）"
+          platform={t('dialog.about.platform.mobile')}
           onOpenUrl={(u) => void api.openUrl(u)}
-          showSuggest={!IS_OHOS}
+          showSuggest={!IS_OHOS && serviceMode === 'full'}
+          basicMode={serviceMode === 'basic'}
           onClose={() => setAboutSoftwareOpen(false)}
         />
       )}

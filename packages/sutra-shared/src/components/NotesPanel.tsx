@@ -71,7 +71,7 @@ export default function NotesPanel({ docs, local, onOpenDoc, onRemove, onExport 
                       {a.underline && <div className="annotation-tag">{t('panel.notes.underline')}</div>}
                       {a.note && <div className="annotation-note">{a.note}</div>}
                       <div className="mono" style={{ marginTop: 5, fontSize: 10.5, opacity: 0.6 }}>
-                        第 {a.paragraph + 1} 段
+                        {t('reader.paragraphNo', { n: a.paragraph + 1 })}
                       </div>
                     </div>
                     <button

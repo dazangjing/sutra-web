@@ -3,7 +3,7 @@ import { useT } from '../i18n/index.ts';
 import type { Collection } from '../lib/collections.ts';
 import type { DocMeta } from '../lib/types.ts';
 import { useSpacePaging } from '../lib/space-paging.ts';
-import { DIVISION_GROUP } from '../lib/stats.ts';
+import { DIVISION_GROUP_ID } from '../lib/stats.ts';
 import ImageMark from './ImageMark';
 
 interface Props {
@@ -20,15 +20,12 @@ const PAGE = 20;
 const GROUP_PAGE = 20;
 /** 滚动距底多少像素之内即自动续载 */
 const NEAR_BOTTOM = 400;
-/** 五大归类之键序（DIVISION_GROUP 之值域），定部类 tab 次序
- *  —— 存**i18n 键**而非中文，故可随界面语言而变 */
-const GROUP_ORDER_KEYS = [
-  'doclist.group.sutra',
-  'doclist.group.vinaya',
-  'doclist.group.treatise',
-  'doclist.group.commentary',
-  'doclist.group.modern',
-];
+/** 五大归类之键序（`DIVISION_GROUP_ID` 之值域），定部类 tab 次序
+ *  —— 存**与语言无关之标识**而非 i18n 键或中文：
+ * 排序之判据若用译文，则非中文档下与 `DIVISION_GROUP`（值皆中文）
+ * 永不相配，页签次序遂退化为「语料首见序」而与中文档不一致
+ * （此坑已踩 —— 切语言而页签次序自变）。 */
+const GROUP_ORDER_IDS = ['sutra', 'vinaya', 'treatise', 'commentary', 'modern'];
 
 export default function DocList({ docs, onOpenDoc, title, subtitle, collection }: Props) {
   const t = useT();
@@ -83,10 +80,13 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
     if (counts.size === 0) return null;
     const ordered: string[] = [];
     const seen = new Set<string>();
-    for (const groupKey of GROUP_ORDER_KEYS) {
-      const group = t(groupKey);
-      for (const [name, g] of Object.entries(DIVISION_GROUP)) {
-        if (g === group && counts.has(name)) {
+    // 次序之判据为**与语言无关之归类标识**（`DIVISION_GROUP_ID`），
+    // **不可用译文** —— `DIVISION_GROUP` 之值为中文，而 `t()` 取译文，
+    // 二者在非中文档下永不相配，页签次序遂退化为「语料首见序」
+    // 而与中文档不一致（此坑已踩 —— 切语言而页签次序自变）。
+    for (const groupId of GROUP_ORDER_IDS) {
+      for (const [name, id] of Object.entries(DIVISION_GROUP_ID)) {
+        if (id === groupId && counts.has(name)) {
           seen.add(name);
           ordered.push(name);
         }
@@ -99,13 +99,13 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
       }
     }
     return ordered.map((name) => ({ name, count: counts.get(name)! }));
-  }, [docs, isTripitaka]);
+  }, [docs, isTripitaka, t]);
 
   /** 先依部类页签取子集，再施文本过滤（先 tab 后过滤） */
   const divisionFiltered = useMemo(() => {
     if (!division) return docs;
     return docs.filter((d) => (d.division || t('doclist.undivided')) === division);
-  }, [docs, division]);
+  }, [docs, division, t]);
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -138,7 +138,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
     const rest = filtered.filter((d) => !used.has(d.id));
     if (rest.length > 0) list.push({ key: '__rest', title: t('doclist.group.rest'), items: rest });
     return list;
-  }, [collection, filtered]);
+  }, [collection, filtered, t]);
 
   const visible = filtered.slice(0, shown);
 
@@ -190,7 +190,7 @@ export default function DocList({ docs, onOpenDoc, title, subtitle, collection }
             </button>
             {divisionTabs.map((tab) => (
               <button
-                key={t.name}
+                key={tab.name}
                 type="button"
                 role="tab"
                 aria-selected={division === tab.name}

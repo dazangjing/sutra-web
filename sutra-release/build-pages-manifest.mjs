@@ -4,12 +4,14 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 function packageDetails(asset) {
+  // 变体包（如 Windows「7 兼容包」`sutra-windows-x64-win7-jk-v1.0.2.exe`）
+  // 于「架构」之后、「jk」之前缀一节变体标识
   const modern = asset.name.match(
-    /^sutra-(macos|windows|android|ios|ohos)-(x64|arm64|universal)-jk-v(\d+\.\d+\.\d+)\.(dmg|msi|exe|apk|ipa|hap|app(?:\.zip)?)$/
+    /^sutra-(macos|windows|android|ios|ohos)-(x64|arm64|universal)(?:-([a-z0-9][a-z0-9-]*))?-jk-v(\d+\.\d+\.\d+)\.(dmg|msi|exe|apk|ipa|hap|app(?:\.zip)?)$/
   );
   if (modern) {
-    const [, platform, arch, version, ext] = modern;
-    return { platform, arch, version, ext };
+    const [, platform, arch, variant, version, ext] = modern;
+    return variant ? { platform, arch, variant, version, ext } : { platform, arch, version, ext };
   }
 
   const legacy = asset.name.match(

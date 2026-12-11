@@ -126,6 +126,7 @@ def _cmd_logs(argv):
 # 每笔为 (说明, 模组路径)；模组须提供 main(argv) -> int。
 MD_COMMANDS = {
     "build": ("txt → md 主转换（卷品切块、偈颂标记、繁简转换、目录）", "sutra.md.build"),
+    "chapters": ("自 CBETA XML 抽取章节目录（依古制章节法）", "sutra.md.chapters"),
     "t2s": ("繁体 → 简体（歧义字保留繁体，组合表示式不译）", "sutra.md.t2s"),
     "variants": ("变体档关系判别", "sutra.md.variants"),
     "merge": ("变体档上下部合并", "sutra.md.merge"),

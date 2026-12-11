@@ -17,6 +17,13 @@ interface Props {
    * 鸿蒙端无「建议」入口，故其「须联网」之说明亦随之删去。
    */
   showSuggest?: boolean;
+  /**
+   * 当前是否为「基本功能服务」（缺省否）。
+   *
+   * 基本档之下应用全离线、不发任何网络请求，故其说明另作一语
+   * （既非「检查更新须联网」，亦无「建议提交」）。
+   */
+  basicMode?: boolean;
   /** 关闭弹窗 */
   onClose: () => void;
 }
@@ -30,13 +37,16 @@ interface Props {
  */
 export default function AboutSoftwareDialog({
   version = CURRENT_VERSION,
-  appName = '阅藏',
+  appName,
   platform,
   onOpenUrl,
   showSuggest = true,
+  basicMode = false,
   onClose,
 }: Props) {
   const t = useT();
+  // 应用名缺省取 `app.name`（品牌名，各语种有定译）
+  const name = appName ?? t('app.name');
   // Escape 关闭
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -100,7 +110,7 @@ export default function AboutSoftwareDialog({
           <dl className="about-software-list">
             <div className="about-software-item">
               <dt>{t('dialog.about.name')}</dt>
-              <dd>{appName}</dd>
+              <dd>{name}</dd>
             </div>
             <div className="about-software-item">
               <dt>{t('dialog.about.version')}</dt>
@@ -155,9 +165,11 @@ export default function AboutSoftwareDialog({
           </dl>
 
           <p className="about-software-note">
-            {showSuggest
-              ? t('dialog.about.offlineNote')
-              : t('dialog.about.offlineNoteShort')}
+            {basicMode
+              ? t('dialog.about.offlineNoteBasic')
+              : showSuggest
+                ? t('dialog.about.offlineNote')
+                : t('dialog.about.offlineNoteShort')}
           </p>
         </div>
       </div>

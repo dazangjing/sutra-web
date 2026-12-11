@@ -67,8 +67,8 @@
 | 隐私 | 零采集、零追踪；除「检查更新」「提交建议」两个只读请求外不发出任何网络请求 |
 | 价格 | 免费 —— 无收费、无账号、无广告、无内购、无订阅 |
 | 体积 | 安装包约 808 MB（鸿蒙 .app 875 MB）· 语料包解压约 2.1 GB |
-| 作者 | 传魁居士，开源公益 |
-| 官网 | <https://yuezangjing.com> |
+| 作者 | Shijinkui，开源公益 |
+| 官网 | <https://www.yuezangjing.com> |
 | 反馈 | <https://github.com/dazangjing/sutra-web/issues> |
 | 联络 | 公众号「阅藏经」· <yuezangjing@163.com> |
 
@@ -143,6 +143,18 @@ Android 与鸿蒙恒为 `universal`（纯 WebView 壳，无原生库）。
 
 - Windows 只出 NSIS `exe` —— MSI 不可出（语料约 11.7 万文件，逾 WiX 单 CAB
   之 65535 上限）。
+- **Windows 7 / 8 / 8.1 不受支持** —— 阅藏桌面版须 **Windows 10 1803 及以上**，
+  其因有二（独立）：① 微软已于 2023-01-10 终止对 Win7／8／8.1 之
+  WebView2 运行时支持，安装时会报「无法找到入口 PackageIdFromFullName 于动态链接库
+  KERNEL32.dll 上」；② Tauri 自 2.12 起亦放弃 Win7 支持
+  （本仓库锁 tauri 2.12.7 / webview2-com 0.39 / windows 0.62），
+  纵令装上运行时，程序在 Win7 上亦起不来。
+  故安装器于旧系统上会**以中文说明原委并中止**，并给出两条出路：
+  升级系统，或改用 Android / iOS / 鸿蒙版（功能相同、完全离线）。
+  「7 兼容包」之构建路径（内置固定版 WebView2 运行时 109）已备妥，
+  然须先把 Tauri 钉回 2.11.6 方为可用 —— 见
+  `sutra-desktop/scripts/prepare-webview2-fixed.sh`
+  与根 `AGENTS.md`「Windows 7 之 WebView2 与 Tauri」。
 - 鸿蒙为 `.app`（AppGallery 之应用包格式，内含 `entry-default.hap`），
   非 `.hap`（后者为侧载用之单模块包）。
 
@@ -181,6 +193,8 @@ node sutra_lib_tool/scripts/build-dist.mjs app        # 移动端前端 → dist
 # 出包（产安装包者打包前自动校语料新鲜度，语料缺失即失败）：
 node sutra_lib_tool/scripts/build-dist.mjs macos      # macOS 安装包（dmg）→ dist/sutra-macos
 node sutra_lib_tool/scripts/build-dist.mjs windows    # Windows 安装包（exe）→ dist/sutra-windows
+node sutra_lib_tool/scripts/build-dist.mjs windows-win7  # Windows「7 兼容包」（内置固定版
+                                                        # WebView2 运行时；须先备置运行时）
 node sutra_lib_tool/scripts/build-dist.mjs android    # Android 安装包（apk）→ dist/sutra-android
 node sutra_lib_tool/scripts/build-dist.mjs ios        # iOS 安装包（ipa）→ dist/sutra-ios
 node sutra_lib_tool/scripts/build-dist.mjs ohos       # 鸿蒙安装包（app）→ dist/sutra-ohos
@@ -236,7 +250,7 @@ node sutra-release/build.mjs
   以相同方式共享）
 - 语料来源：https://github.com/cbeta-org/xml-p5 ｜ 版权声明：https://www.cbeta.org/copyright
 - 生僻字字形图：CBETA `gaiji-CB`
-- 完整声明（含版本信息与再传播之说明）：<https://yuezangjing.com/copyright.html>
+- 完整声明（含版本信息与再传播之说明）：<https://www.yuezangjing.com/copyright.html>
 
 经文为历史文献之数字化呈现，仅供学习研究参考，不构成宗教活动之指导；
 本项目不提供算命、占卜、开光、择日、法会、募捐等服务。

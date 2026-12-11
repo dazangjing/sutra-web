@@ -146,6 +146,6 @@ echo "✓ 完成：https://github.com/${REPO}/releases/tag/${TAG}"
 echo "  整包 SHA-256：$SHA"
 echo
 echo "  尚须者："
-echo "  1. 将此 SHA-256 填入 sutra-release/fdroid/metadata/com.yuezangjing.app.yml"
+echo "  1. 将此 SHA-256 填入 sutra-release/fdroid/metadata/com.yuezangjing.read.yml"
 echo "     （现已填入 $SHA —— 若重打包则须更新）"
 echo "  2. 于 fdroiddata 提交 metadata（见 docs/f-droid.md）"

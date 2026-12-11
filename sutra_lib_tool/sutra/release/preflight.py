@@ -600,7 +600,7 @@ def check_privacy_url(root: str, targets: list[pf.Platform]) -> Check:
     except Exception as exc:  # 网络异常皆归此
         return Check("privacy-url", "隐私政策 URL", WARN, FAIL,
                      f"取不到 {url} —— {type(exc).__name__}；商店审核机亦可能取不到，"
-                     f"请以可公开访问之 URL 替代（发布站正式域为 https://yuezangjing.com/）")
+                     f"请以可公开访问之 URL 替代（发布站正式域为 https://www.yuezangjing.com/）")
     if code != 200:
         return Check("privacy-url", "隐私政策 URL", WARN, FAIL,
                      f"{url} 返回 HTTP {code}（须 200 且匿名可达）")

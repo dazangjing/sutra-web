@@ -33,14 +33,15 @@
 import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
-import { fileIo } from '@kit.CoreFileKit';
+import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { common, Want } from '@kit.AbilityKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { systemShare } from '@kit.ShareKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { resourceManager } from '@kit.LocalizationKit';
 
-const DOMAIN = 'com.yuezangjing.app';
+/** 应用之包标识（与 `AppScope/app.json5` 之 `bundleName` 同） */
+const DOMAIN = 'com.yuezangjing.read';
 const TAG = 'SutraOHOS';
 
 /** 承载 Web 产物之虚拟域（真实 https origin，故同源请求无 CORS 之虞） */
@@ -126,6 +127,8 @@ if (n < 4) {
 /** Web 侧经 `javaScriptProxy` 调用之原生桥（导出与分享） */
 class YzjOhosBridge {
   private ctx: common.UIAbilityContext;
+  /** 上一次分享之失败之因（空串＝无失败）—— 供 Web 侧查询 */
+  private lastShareError: string = '';
 
   constructor(ctx: common.UIAbilityContext) {
     this.ctx = ctx;
@@ -172,45 +175,100 @@ class YzjOhosBridge {
     }
   }
 
-  /** 唤起系统分享面板（uri 可为 file:// 或绝对路径） */
-  share(title: string, uri: string): void {
+  /**
+   * 唤起系统分享面板。
+   *
+   * ⚠ **URI 须为官方之 App file URI** —— ShareKit 之 `SharedData.uri`
+   * 明文只接受「App file URI and user file URI」，且注「method to obtain
+   * the file URI from the sandbox path」；故**沙箱路径须经
+   * `fileUri.getUriFromPath()` 转换**（`@kit.CoreFileKit` 之 `fileUri`）。
+   *
+   * **此前手拼 `file://` + 绝对路径（`file:///data/storage/el2/base/cache/…`）
+   * 必败** —— 既非 App file URI，且文件名含中文（`阅藏-我的数据-….json`）
+   * 亦未作 URI 编码；`ShareController.show()` 遂抛 401 或被 ShareKit 拒，
+   * 而错误被 `.catch()` 吞掉，Web 侧毫不知情 ——
+   * 读者所见即「点了导出我的，什么都没发生」（AGC 机器检测即报此）。
+   *
+   * @param title 分享标题
+   * @param uri 文件之沙箱绝对路径（或已是 file URI 者）
+   * @returns 空串＝成功；非空＝失败之因（供 Web 侧提示读者）
+   */
+  share(title: string, uri: string): string {
     try {
-      const fileUri = uri.startsWith('file://') ? uri : `file://${uri}`;
+      // 沙箱路径 → App file URI（官方要求；已是 URI 者则原样取用）
+      let appFileUri: string;
+      if (uri.startsWith('file://')) {
+        appFileUri = uri;
+      } else {
+        try {
+          appFileUri = fileUri.getUriFromPath(uri);
+        } catch (e2) {
+          // 官方转换失败（如路径不在沙盒内）—— 退而求其次：手拼 file URI
+          // 并作百分号编码（文件名含中文，不编码则 URI 非法）。
+          const enc = encodeURIComponent(uri);
+          appFileUri = `file://${enc}`;
+          hilog.warn(0x0000, TAG, 'getUriFromPath 失败，退回手拼 URI');
+        }
+      }
       // PDF 等二进制导出按通用二进制类型分享（本 SDK 之 UniformDataType
       // 无 PDF 专用项），余为文本
-      const isPdf = fileUri.toLowerCase().endsWith('.pdf');
+      const isPdf = appFileUri.toLowerCase().endsWith('.pdf');
       const data = new systemShare.SharedData({
         utd: isPdf ? utd.UniformDataType.OCTET_STREAM : utd.UniformDataType.PLAIN_TEXT,
-        uri: fileUri,
+        uri: appFileUri,
         title: title,
       });
+      // ⚠ 失败须**回传** —— `show()` 为 Promise，异步失败无法在此同步得知；
+      //   故另记一标志，由 Web 侧于短暂延时后查询（`shareResult`）。
+      this.lastShareError = '';
       new systemShare.ShareController(data)
         .show(this.ctx, {})
         .catch((e: BusinessError) => {
-          hilog.error(0x0000, TAG, 'share 面板唤起失败：', JSON.stringify(e));
+          const msg = `分享面板唤起失败：${e.code} ${e.message}`;
+          hilog.error(0x0000, TAG, '%{public}s', msg);
+          this.lastShareError = msg;
         });
+      return '';
     } catch (e) {
-      hilog.error(0x0000, TAG, 'share 失败：', JSON.stringify(e));
+      const err = e as BusinessError;
+      const msg = `分享失败：${err.code} ${err.message}`;
+      hilog.error(0x0000, TAG, '%{public}s', msg);
+      this.lastShareError = msg;
+      return msg;
     }
   }
 
   /**
-   * 唤起系统浏览器打开链接（建议提交之 issue 链接）。
+   * 查上一次分享之结果（空串＝成功或未分享；非空＝失败之因）。
+   *
+   * `share()` 之 `show()` 为异步（Promise），失败无法同步回传，
+   * 故由 Web 侧于唤起后稍候查询之 —— 免得失败无声，读者只觉「无反应」。
+   */
+  shareResult(): string {
+    return this.lastShareError;
+  }
+
+  /**
+   * 唤起系统浏览器打开链接（更新弹窗之下载链接等）。
    *
    * 鸿蒙无 Browser 插件之等价物，故以**隐式 Want**（`action.browsable`
    * 之标准动作）交由系统浏览器处理。
    */
-  openUrl(url: string): void {
+  openUrl(url: string): string {
     try {
       const want: Want = {
         action: 'action.browsable',
         uri: url,
       };
       this.ctx.startAbility(want).catch((e: BusinessError) => {
-        hilog.error(0x0000, TAG, 'openUrl 失败：', JSON.stringify(e));
+        hilog.error(0x0000, TAG, 'openUrl 失败：%{public}d %{public}s', e.code, e.message);
       });
+      return '';
     } catch (e) {
-      hilog.error(0x0000, TAG, 'openUrl 失败：', JSON.stringify(e));
+      const err = e as BusinessError;
+      const msg = `打开链接失败：${err.code} ${err.message}`;
+      hilog.error(0x0000, TAG, '%{public}s', msg);
+      return msg;
     }
   }
 }
@@ -233,6 +291,43 @@ struct Index {
       this.bridge = new YzjOhosBridge(actx);
       this.resMgr = actx.resourceManager;
     }
+  }
+
+  /**
+   * **接管系统返回手势**（左缘侧滑返回／系统返回键／导航栏返回）。
+   *
+   * 官方语义（`component/common.d.ts` 之 `onBackPress`）：
+   * 返回 `true` 即**由本页自行处置返回**，不再走默认之页面路由；
+   * 返回 `false`（或不返回）则由系统默认处置（如退出应用）。
+   *
+   * **为何须接管** —— 系统之侧滑返回手势**不会**自动递交给 Web 组件
+   * 之页面历史；须由本页显式将手势转为 WebView 之后退
+   * （`controller.backward()`），方可逐级退回。
+   *
+   * **为何 WebView 侧已有栈可退** —— Web 侧已将路由栈镜像于
+   * 浏览器历史（共享层 `use-route-stack.ts`：`pushState`／`popstate`），
+   * 故 `backward()` 所退者即是应用之路由栈；Web 侧之 `popstate`
+   * 监听遂收其讯而退栈。
+   * ⚠ 二者**互补而非重复**：原生侧提供「手势被送达」之通路，
+   * Web 侧提供「有栈可退」之内容。若 Web 侧不写历史，
+   * 则 `backward()` 无所退，读者侧滑只回首页 —— 此正是
+   * AGC 机器检测所报「手势与系统手势冲突」之实况。
+   *
+   * 于首页（栈仅一项）则**返回 `false`**，交系统退出应用 ——
+   * 此为系统预期之行为（「已在顶层，退即退出」）。
+   */
+  onBackPress(): boolean {
+    try {
+      if (this.controller.accessBackward()) {
+        this.controller.backward();
+        return true;
+      }
+    } catch (e) {
+      const err = e as BusinessError;
+      hilog.error(0x0000, TAG, '后退失败：code=%{public}d %{public}s', err.code, err.message);
+    }
+    // 无栈可退（已在首页）—— 交系统默认处置（退出应用）
+    return false;
   }
 
   /**
@@ -360,7 +455,7 @@ struct Index {
           name: 'yzjOhos',
           controller: this.controller,
           object: this.bridge,
-          methodList: ['writeFile', 'writeFileBase64', 'share'],
+          methodList: ['writeFile', 'writeFileBase64', 'share', 'shareResult', 'openUrl'],
         })
         .onInterceptRequest((event: OnInterceptRequestEvent): WebResourceResponse | null => {
           if (!event) {

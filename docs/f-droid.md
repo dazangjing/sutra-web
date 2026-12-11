@@ -31,7 +31,7 @@
 
 F-Droid 不是应用商店，是「**自源码构建 + 人工审核**」的仓库：
 
-1. 提交的不是安装包，是**元数据**（`metadata/com.yuezangjing.app.yml`）；
+1. 提交的不是安装包，是**元数据**（`metadata/com.yuezangjing.read.yml`）；
 2. F-Droid 的构建机（**纯净的 Debian 虚拟机**）自行 clone 源码、装依赖、跑构建；
 3. 产物由 **F-Droid 用自己的密钥签名**（与阅藏的签名密钥无关）；
 4. 审核员人工检查合规性。
@@ -195,7 +195,7 @@ SUTRA_FDROID_TOKEN=<PAT> bash sutra-release/fdroid/publish-snapshot.sh
 
 ### 4.2 填实 metadata 之三个占位
 
-编辑 `sutra-release/fdroid/metadata/com.yuezangjing.app.yml`：
+编辑 `sutra-release/fdroid/metadata/com.yuezangjing.read.yml`：
 
 | 字段 | 现值 | 状态 |
 | --- | --- | --- |
@@ -221,8 +221,8 @@ SUTRA_FDROID_TOKEN=<PAT> bash sutra-release/fdroid/publish-snapshot.sh
 git clone https://gitlab.com/fdroid/fdroiddata.git
 cd fdroiddata
 mkdir -p metadata
-cp /path/to/com.yuezangjing.app.yml metadata/
-git add metadata/com.yuezangjing.app.yml
+cp /path/to/com.yuezangjing.read.yml metadata/
+git add metadata/com.yuezangjing.read.yml
 git commit -m "Add 阅藏 (Yuezang) — offline Buddhist Canon reader"
 git push origin HEAD
 ```
@@ -233,7 +233,7 @@ git push origin HEAD
 
 | 事项 | 答复 |
 | --- | --- |
-| 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0，无一例外** —— 见 <https://yuezangjing.com/copyright.html> |
+| 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0，无一例外** —— 见 <https://www.yuezangjing.com/copyright.html> |
 | APK 如此之大（771 MB）？ | 内置全量大藏经（4,747 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
 | 语料如何取得？ | 构建时自公开 Release 取已校验之快照（整包 SHA-256 固定于 metadata，故可复现） |
 | 有无追踪？ | 无任何第三方 SDK；唯二对外请求为「检查更新」之 GitHub API 只读调用，与「提交建议」之浏览器跳转（用户自行提交） |
@@ -246,7 +246,7 @@ git push origin HEAD
 | 位置 | 内容 |
 | --- | --- |
 | `sutra-release/fdroid/build.sh` | 构建机所执行之脚本（取 Node → 取 pnpm → 装依赖 → 取语料快照 → 构建 APK） |
-| `sutra-release/fdroid/metadata/com.yuezangjing.app.yml` | 提交至 fdroiddata 之元数据 |
+| `sutra-release/fdroid/metadata/com.yuezangjing.read.yml` | 提交至 fdroiddata 之元数据 |
 | `sutra-release/fdroid/README.md` | 提交者须知（本文之操作向版本） |
 | `fastlane/metadata/android/en-US/` | 英文之应用标题、短描述、长描述、图标、三张手机截图、变更日志 |
 | `fastlane/metadata/android/zh-CN/` | 简体中文之同上 |

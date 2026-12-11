@@ -75,10 +75,20 @@ declare global {
       writeFile?: (name: string, content: string) => string;
       /** base64 二进制写入应用缓存目录（PDF 导出），回其文件绝对路径（失败回空串） */
       writeFileBase64?: (name: string, base64: string) => string;
-      /** 唤起系统分享面板（uri 可为 file:// 或绝对路径） */
-      share?: (title: string, uri: string) => void;
-      /** 唤起系统浏览器打开链接（建议提交之 issue 链接） */
-      openUrl?: (url: string) => void;
+      /**
+       * 唤起系统分享面板（uri 为文件之沙箱绝对路径）。
+       *
+       * @returns 空串＝已发起；非空＝失败之因（同步失败之情形）。
+       */
+      share?: (title: string, uri: string) => string;
+      /** 查上一次分享之结果（空串＝成功或未分享；非空＝失败之因） */
+      shareResult?: () => string;
+      /**
+       * 唤起系统浏览器打开链接（更新弹窗之下载链接等）。
+       *
+       * @returns 空串＝已发起；非空＝失败之因。
+       */
+      openUrl?: (url: string) => string;
     };
   }
 }
@@ -296,30 +306,25 @@ export async function getDoc(id: string, lang: SutraLang = SUTRA_DOC_LANG): Prom
 // ── 检索 ─────────────────────────────────────────────────────────
 
 /**
- * 检索时**预取**摘录之条数。
+ * 检索（**命中即返，不待摘录**）。
  *
- * 摘录须取全文而后寻命中处（`buildDocSnippet` → `getDoc`），代价高昂：
- * 实测 200 条命中各取全文，须下载 **73 MB**、耗时 **8 秒**。
- * 故仅为首屏可见之 20 条预取；其余由 `SearchPanel` 于卡片**滚入视口时**
- * 按需索取（`docSnippet`）。读者所见者方取之。
+ * ⚠ **摘录不得阻结果之返回** —— 摘录须取全文而后寻命中处
+ * （`buildDocSnippet` → `getDoc`），代价高昂（实测：200 条命中各取全文，
+ * 须下载 **73 MB**、耗时 **8 秒**）。曩者 `search` 以 `await` 待首屏 20 条
+ * 之摘录既成方返回，读者遂久候「检索中」而不见结果
+ * （设备上尤甚：全文取自应用包内之语料，动辄数 MB／篇 —— 状似
+ * 「回车检索不出内容」，此坑已踩 2026-12-11，勿复）。
+ *
+ * 今之制：**命中即返**（摘录暂空）；摘录由 `SearchPanel` 于卡片
+ * **滚入视口时**按需索取（`docSnippet`）—— 读者所见者方取之，
+ * 各篇互不相碍，亦不阻结果之呈现。
  */
-const SNIPPET_EAGER = 20;
-
 export async function search(query: string, limit = 50): Promise<SearchResult> {
   const t0 = performance.now();
   // 篇目元数据取自 manifest 缓存（与索引同源同序）—— 不另载
   // `docs-index.json`（其与 manifest 之 `docs` 完全重复，昔者两度解析）。
   const { docs } = await loadManifest();
   const hits = await searchIndex(query, limit, docs);
-  // 补摘录 —— 与桌面端 Rust 侧同法。
-  // 此前移动端恒返空摘录（`snippet: ''`），而检索面板两端同渲染
-  // `hit.snippet`，故移动端之结果恒无摘要（此坑已踩）。
-  // 今为首屏之若干条**并行**预取（`Promise.all`，非逐篇串行）。
-  await Promise.all(
-    hits.slice(0, SNIPPET_EAGER).map(async (hit) => {
-      hit.snippet = await buildDocSnippet(hit.id, query);
-    }),
-  );
   return {
     hits,
     total: hits.length,
@@ -427,21 +432,36 @@ export async function removeErrata(id: string, errataId: string): Promise<LocalS
  */
 export async function shareText(title: string, uri: string): Promise<void> {
   if (window.yzjOhos?.share) {
-    window.yzjOhos.share(title, uri);
+    const err = window.yzjOhos.share(title, uri);
+    if (err) throw new Error(err);
+    // `show()` 为异步，失败无法同步得知 —— 故稍候查询原生侧所记之失败，
+    // 若有则抛出（免得读者只见「点了没反应」，不知其故）。
+    if (window.yzjOhos?.shareResult) {
+      await new Promise((r) => setTimeout(r, 600));
+      const late = window.yzjOhos.shareResult();
+      if (late) throw new Error(late);
+    }
     return;
   }
   try {
     const { Share } = await import('@capacitor/share');
     await Share.share({ title, text: title, url: uri, dialogTitle: title });
-  } catch {
-    // 用户取消分享则静默
+  } catch (e) {
+    // 用户取消分享则静默；其余失败（原生侧报错）则上抛，
+    // 俾调用方提示读者 —— 静默失败只会令读者觉「无反应」。
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/cancel|dismiss/i.test(msg)) return;
+    throw e;
   }
 }
 
 async function writeFile(name: string, content: string): Promise<string> {
   if (window.yzjOhos?.writeFile) {
     const p = window.yzjOhos.writeFile(name, content);
-    return p || name;
+    // ⚠ 原生侧失败回空串 —— **不可回落为裸文件名**（无路径，
+    //   分享必败且读者无从得知）；故抛出，使调用方得以提示。
+    if (!p) throw new Error('导出文件写入失败');
+    return p;
   }
   if (isNative()) {
     const res = await Filesystem.writeFile({
@@ -620,7 +640,8 @@ export const api: SutraApi & {
    */
   openUrl: async (url: string) => {
     if (window.yzjOhos?.openUrl) {
-      window.yzjOhos.openUrl(url);
+      const err = window.yzjOhos.openUrl(url);
+      if (err) throw new Error(err);
       return;
     }
     try {

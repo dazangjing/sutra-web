@@ -172,7 +172,7 @@ GATE_DATA_SAFETY = Gate(
     scope="both",
     evidence="Google Play 要求填写 Data safety 表并提供隐私政策链接；"
     "App Store 要求 App 隐私标签与隐私政策 URL",
-    how="本应用不收集任何数据，如实填「不收集数据」；隐私政策见 https://yuezangjing.com/privacy.html",
+    how="本应用不收集任何数据，如实填「不收集数据」；隐私政策见 https://www.yuezangjing.com/privacy.html",
     owner="开发者",
     external=False,
 )
@@ -235,14 +235,14 @@ PLATFORMS: tuple[Platform, ...] = (
     ),
     Platform(
         id="site",
-        name="发布站 yuezangjing.com",
+        name="发布站 www.yuezangjing.com",
         region="both",
         kind="web",
         store=False,
         ext="",
         dist_dir="sutra-release",
         channel="auto",
-        store_url="https://yuezangjing.com/",
+        store_url="https://www.yuezangjing.com/",
         gates=(),
         notes="GitHub Pages 托管，境内访问较慢；须挂「隐私政策」「许可与授权」两页",
     ),
@@ -301,7 +301,7 @@ PLATFORMS: tuple[Platform, ...] = (
                 required=True,
                 scope="global",
                 evidence="CBETA 版權宣告：https://www.cbeta.org/copyright；"
-                "本项目之声明：https://yuezangjing.com/copyright.html",
+                "本项目之声明：https://www.yuezangjing.com/copyright.html",
                 how="全库皆适用 CC BY-NC-SA 4.0（可再分发，故 F-Droid 收录无碍）；"
                 "审核员若问及 CBETA 版權宣告中「不适用 CC 条款」之文献 —— "
                 "答曰：阅藏不收录之，语料目录之 LICENSE 档与发布站"

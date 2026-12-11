@@ -125,7 +125,7 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
                 className="suggest-link"
                 onClick={() => onOpenUrl(status.kind === 'done' ? status.url : '')}
               >
-                查看所建之 issue
+                {t('panel.suggest.viewIssue')}
               </button>
             )}
           </div>
@@ -182,7 +182,7 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
                     className="suggest-ghost"
                     onClick={() => void copyText(status.kind === 'failed' ? status.text : '')}
                   >
-                    复制 issue 文本
+                    {t('panel.suggest.copyIssue')}
                   </button>
                   {onOpenUrl && (
                     <button
@@ -190,7 +190,7 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
                       className="suggest-link"
                       onClick={() => onOpenUrl(SUGGEST_ISSUES_URL)}
                     >
-                      打开 issues 页面
+                      {t('panel.suggest.openIssues')}
                     </button>
                   )}
                 </div>
@@ -218,10 +218,7 @@ export default function SuggestPanel({ appVersion, onCopy, onOpenUrl }: Props) {
             </div>
 
             <p className="suggest-note">
-              提交将创建 issue 至{' '}
-              <span className="mono">{SUGGEST_ISSUES_URL}</span>
-              。
-              应用完全离线，此提交须联网。
+              {t('panel.suggest.note', { url: SUGGEST_ISSUES_URL })}
             </p>
           </>
         )}

@@ -205,6 +205,15 @@ pub struct DocHead {
     /// 标题目次（深度、文本）
     #[serde(default)]
     pub toc: Vec<TocItem>,
+    /// **章节目录**（依古制章节法；较 `toc` 更细，且逐项锚定段落）
+    ///
+    /// 自 CBETA XML 直抽（工具链 `md chapters`），故含古制之章节名类：
+    /// 序文／品／分（流通分、序分……）／章／节／卷／跋。
+    ///
+    /// 缺者（`Vec::new()`）则读者于下拉目录中只见卷／品两级 ——
+    /// 故旧语料包无此，不为病。
+    #[serde(default)]
+    pub chapters: Vec<ChapterItem>,
     /// 每档所含之块数 —— **归组格式**者有之，缺则每档一块
     ///
     /// 正文分块之档有二式，**其别随包自述**（即此字段）：
@@ -232,6 +241,26 @@ pub struct TocItem {
     pub level: u8,
     /// 标题文字
     pub text: String,
+}
+
+/// **章节目录之一项**（依古制章节法）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterItem {
+    /// 层级（1 序文／跋；2 卷；3 分；4 品／章；5 节／科判）
+    pub level: u8,
+    /// 章节之类目（序文／品／分／章／节／卷／跋／经／论／科判……）
+    #[serde(default)]
+    pub kind: String,
+    /// 题文
+    pub text: String,
+    /// 所锚之正文段落序号（-1 为锚定不着 —— 点击不移）
+    #[serde(default = "default_no_para")]
+    pub para: i64,
+}
+
+fn default_no_para() -> i64 {
+    -1
 }
 
 // ── 检索结果 ──────────────────────────────────────────────────────
@@ -386,7 +415,7 @@ impl Corpus {
         // 语料中只存相对占位（`asset://figures/…`），此处补全。
         let asset_prefix = asset_url_prefix(&assets_root(&root));
 
-        Ok(Self {
+        let corpus = Self {
             root,
             manifest,
             index,
@@ -395,7 +424,35 @@ impl Corpus {
             heads_cache: Mutex::new(HashMap::new()),
             chunks_cache: Mutex::new(HashMap::new()),
             groups_cache: Mutex::new(HashMap::new()),
-        })
+        };
+        corpus.self_check()?;
+        Ok(corpus)
+    }
+
+    /// 装载后自检：读首篇之篇首档与首块，读不出即报错。
+    ///
+    /// **为何须自检** —— 语料之**档式**与读法若相左，则正文尽空
+    /// （此坑已踩 2026-12-10：CI 复用移动端语料快照，而两端分块档式不同，
+    /// 桌面端读不得归组格式，遂致安装后「所有正文皆空」）。
+    /// 宁**启动即明言「语料不可读」**（并附其因），
+    /// 勿令读者只见一片空白正文而不知其故。
+    fn self_check(&self) -> Result<(), String> {
+        let Some(meta) = self.manifest.docs.first() else {
+            return Ok(()); // 空语料包（测试夹具）不阻
+        };
+        let head = self
+            .doc_head(&meta.id, LANG_ZH)
+            .map_err(|e| format!("语料不可读（{e}）"))?;
+        if head.chunks == 0 {
+            return Err(format!("语料不可读：篇目 {} 之块数为零", meta.id));
+        }
+        let chunk = self
+            .doc_chunk(&meta.id, LANG_ZH, 0)
+            .map_err(|e| format!("语料不可读（{e}）"))?;
+        if chunk.is_empty() {
+            return Err(format!("语料不可读：篇目 {} 之首块为空", meta.id));
+        }
+        Ok(())
     }
 
     /// 读取单篇之篇首档（元数据、块数、标题目次）。
@@ -1111,6 +1168,48 @@ mod tests {
         let doc = corpus.doc_full("t0001", LANG_ZH).unwrap();
         let texts: Vec<&str> = doc.paragraphs.iter().map(|p| p.t.as_str()).collect();
         assert_eq!(texts, vec!["甲", "乙", "丙"]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// 档式与读法相左时，**装载即报错** —— 宁启动即明言，
+    /// 勿令读者见一片空白正文而不知其故（此坑已踩 2026-12-10，勿复）。
+    ///
+    /// 所造之坏包：内容实为归组档式（只有 `g0.json`），
+    /// 然 `head.json` 未记 `chunksPerFile` —— 读法无从得知其为归组，
+    /// 遂按块分档寻 `0.json` 而不得。此即「修复前」之情形。
+    #[test]
+    fn test_load_reports_unreadable_corpus() {
+        let root = tmp_root("mismatch");
+        write_skeleton(&root);
+        let doc_dir = root.join("sutra/zh/t0001");
+        fs::create_dir_all(&doc_dir).unwrap();
+        // 只有归组档，无按块分档之 `0.json`
+        fs::write(
+            doc_dir.join("g0.json"),
+            serde_json::to_string(&vec![vec![para("第一段")]]).unwrap(),
+        )
+        .unwrap();
+        let head = serde_json::json!({
+            "id": "t0001",
+            "title": "测试篇",
+            "chunks": 1,
+            "paragraphCount": 1,
+        });
+        fs::write(
+            doc_dir.join("head.json"),
+            serde_json::to_string(&head).unwrap(),
+        )
+        .unwrap();
+
+        let err = match Corpus::load(root.clone()) {
+            Ok(_) => panic!("坏包应报错，而非静默空正文"),
+            Err(err) => err,
+        };
+        assert!(
+            err.contains("语料不可读"),
+            "错误信息须明言「语料不可读」，实得：{err}"
+        );
+
         fs::remove_dir_all(&root).unwrap();
     }
 

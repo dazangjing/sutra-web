@@ -1,22 +1,62 @@
 /* ══════════════════════════════════════════════════════════
    阅藏 · 版本发布站（静态）
-   素白主题（纯白底 + 青蓝强调），令牌取值同公共层 tokens.css
+   墨夜（ink）↔ 素白（paper）双主题，由 <html data-theme> 切换；
+   令牌取值同公共层 tokens.css（两端共用之唯一真源）
    ══════════════════════════════════════════════════════════ */
 
 :root {
   --bg: #ffffff;
   --bg-soft: #f7f9fb;
+  --bg-veil: rgb(255 255 255 / 0.92);
   --ink: #16202b;
   --ink-2: #46586a;
-  --ink-3: #7b8b9c;
+  --ink-3: #647484;
   --line: rgb(14 116 144 / 0.18);
   --line-2: rgb(30 60 90 / 0.1);
   --jade: #0e7490;
   --jade-2: #0891b2;
+  --on-jade: #ffffff;
   --gold: #a16207;
+  --warn-bg: rgb(161 98 7 / 0.07);
+  --warn-border: rgb(161 98 7 / 0.25);
+  --warn-ink: #7c4a03;
+  --notice-bg: rgb(194 65 12 / 0.08);
+  --notice-border: rgb(194 65 12 / 0.3);
+  --notice-ink: #9a3412;
+  --shadow: 0 1px 2px rgb(30 60 90 / 0.04);
+  --card: #ffffff;
   --sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
   --mono: 'SF Mono', ui-monospace, 'Menlo', 'Consolas', monospace;
+}
+
+/* 墨夜（ink）：深底 + 翠青强调 —— 取值同公共层 tokens.css 之 :root
+ * 对比度（实测，非目测；底 #2b2f35）：
+ *   正文 #e2e9e6  10.9:1　次级 #9dadaa 5.76:1　三级 #96a3a0 5.15:1
+ *   强调 #5fe3c0  8.48:1　按钮字 #08110d 于 #5fe3c0 12.1:1
+ *   提示 #e3c069  7.70:1　警示 #f0785f 4.82:1 */
+[data-theme='ink'] {
+  --bg: #2b2f35;
+  --bg-soft: #080b10;
+  --bg-veil: rgb(43 47 53 / 0.92);
+  --ink: #e2e9e6;
+  --ink-2: #9dadaa;
+  --ink-3: #96a3a0;
+  --line: rgb(125 226 199 / 0.16);
+  --line-2: rgb(180 200 210 / 0.1);
+  --jade: #5fe3c0;
+  --jade-2: #2fb392;
+  --on-jade: #08110d;
+  --gold: #e3c069;
+  --warn-bg: rgb(227 192 105 / 0.08);
+  --warn-border: rgb(227 192 105 / 0.28);
+  --warn-ink: #e3c069;
+  --notice-bg: rgb(240 120 95 / 0.08);
+  --notice-border: rgb(240 120 95 / 0.3);
+  --notice-ink: #f0785f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  /* 图版衬底：脉络图为不透明白底图，墨夜下承于浅卡（观如纸本） */
+  --card: #f4f1e8;
 }
 
 * { box-sizing: border-box; }
@@ -57,7 +97,7 @@ code {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: rgb(255 255 255 / 0.92);
+  background: var(--bg-veil);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line-2);
 }
@@ -98,6 +138,68 @@ code {
 }
 .site-nav a:hover { color: var(--jade); text-decoration: none; }
 
+/* ── 首屏（当前版本与下载）────────────────────────────── */
+
+.hero { padding: 60px 0 8px; }
+.hero-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.hero-ver {
+  font-family: var(--mono);
+  font-size: 21px;
+  font-weight: 400;
+  color: var(--jade);
+  margin-left: 10px;
+}
+.hero-lede {
+  margin: 14px 0 0;
+  color: var(--ink-2);
+  font-size: 17px;
+  max-width: 46em;
+}
+.hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+.hero-cta a { text-decoration: none; }
+
+/* 百度网盘分享（网盘直取全量安装包） */
+.pan-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 24px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding: 18px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+.pan-main { min-width: 0; flex: 1 1 380px; }
+.pan-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.pan-meta { margin: 6px 0 0; color: var(--ink-2); font-size: 13px; }
+.pan-url {
+  margin: 6px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  word-break: break-all;
+}
+.pan-act { display: flex; align-items: center; gap: 10px; }
+.pan-act a { text-decoration: none; }
+
 /* ── 节区 ─────────────────────────────────────────────── */
 
 .section { padding: 56px 0 8px; }
@@ -128,7 +230,7 @@ code {
   border-radius: 12px;
   background: var(--bg);
   padding: 28px 32px;
-  box-shadow: 0 1px 2px rgb(30 60 90 / 0.04);
+  box-shadow: var(--shadow);
 }
 .sys-card .loading { margin: 0; color: var(--ink-3); }
 
@@ -173,7 +275,7 @@ code {
   align-items: center;
   gap: 8px;
   background: var(--jade);
-  color: #fff;
+  color: var(--on-jade);
   border: none;
   border-radius: 8px;
   padding: 11px 26px;
@@ -183,7 +285,7 @@ code {
   letter-spacing: 0.06em;
   cursor: pointer;
 }
-.btn:hover { background: var(--jade-2); text-decoration: none; color: #fff; }
+.btn:hover { background: var(--jade-2); text-decoration: none; color: var(--on-jade); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn-ghost {
@@ -201,9 +303,9 @@ code {
 .btn-ghost:hover { color: var(--jade); border-color: var(--jade); text-decoration: none; }
 
 .sys-warn {
-  background: rgb(161 98 7 / 0.07);
-  border: 1px solid rgb(161 98 7 / 0.25);
-  color: #7c4a03;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
   border-radius: 8px;
   padding: 12px 16px;
   font-size: 14px;
@@ -349,14 +451,18 @@ code {
   text-align: center;
 }
 
-.lineage { margin: 0 0 8px; }
+/* 脉络图：不透明白底图 —— 墨夜主题下承于浅卡（观如纸本） */
+.lineage {
+  margin: 0 0 8px;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 18px;
+}
 .lineage img {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid var(--line-2);
   border-radius: 10px;
-  background: #fff;
 }
 .lineage figcaption {
   margin-top: 10px;
@@ -388,9 +494,9 @@ code {
 .footer-publisher a { color: inherit; }
 
 .noscript {
-  background: rgb(194 65 12 / 0.08);
-  color: #9a3412;
-  border: 1px solid rgb(194 65 12 / 0.3);
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+  border: 1px solid var(--notice-border);
   border-radius: 8px;
   padding: 14px 18px;
   margin: 24px auto;

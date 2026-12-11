@@ -533,6 +533,204 @@ def load_sutra_index(sutra_dir: Path) -> dict[str, dict]:
     return out
 
 
+# ── 章节目录（依古制章节法）────────────────────────────────────────────────
+#
+# 阅读版之目录（md 之「## 目录」一节）只分卷／品两级 —— CBETA 之
+# `cb:div` 所载之较细层级（分／章／节／序文／跋）在 `md build` 之
+# 「卷品切块」中被降为正文段落，故读者于下拉目录中见不到
+# 「流通分」「序分」「品」「章」「跋」等古制之章节名。
+#
+# 故另自 CBETA XML 直抽一份章节目录（工具链之 `md chapters`），
+# 于构建期并入篇首档（`head.json` 之 `chapters`），
+# 供阅读器之下拉目录呈现，并逐项**锚定正文段落**（点击即跳）。
+#
+# 锚定之法：以目录题文于正文段落中**首次出现**处为锚 —— 目录题
+# 多为合并式（如「本地分中菩萨地第十五初持瑜伽处种姓品第一」），
+# 故取其**首现**之段落，读者点击即达其所属之文。
+
+CHAP_DIR_NAME = "chapters"
+
+
+def load_chapters(chapters_dir: Path) -> dict[str, dict]:
+    """载入章节目录（档号大写 → 章节树）。"""
+    if not chapters_dir.is_dir():
+        return {}
+    out: dict[str, dict] = {}
+    for p in chapters_dir.glob("*.json"):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        cid = str(data.get("id") or p.stem).upper()
+        if cid and data.get("chapters"):
+            out[cid] = data
+    return out
+
+
+def flatten_chapters(nodes: list[dict], out: list[dict] | None = None) -> list[dict]:
+    """章节树 → 扁平表（``level`` 即层级，读者据此缩进）。"""
+    if out is None:
+        out = []
+    for nd in nodes or []:
+        out.append({
+            "level": int(nd.get("level") or 1),
+            "kind": nd.get("kind") or "",
+            "text": nd.get("title") or "",
+        })
+        flatten_chapters(nd.get("children") or [], out)
+    return out
+
+
+def _norm_anchor(s: str) -> str:
+    """锚定用之题文归一（去空白、括号、序号前缀）。"""
+    s = re.sub(r"[\s　]", "", s)
+    s = re.sub(r"[〈〉《》()（）\[\]【】]", "", s)
+    s = re.sub(r"^[（(]?[0-9０-９一二三四五六七八九十百千]+[）)、.．]?", "", s)
+    return s
+
+
+#: 汉字数字 → 阿拉伯数字（供「第 N 分」之匹配）
+_CN_NUM = {
+    "一": "1", "二": "2", "三": "3", "四": "4", "五": "5",
+    "六": "6", "七": "7", "八": "8", "九": "9", "十": "10",
+    "〇": "0", "零": "0",
+}
+
+
+def _cn_to_num(s: str) -> str:
+    """汉字数字串 → 阿拉伯数字串（十／二十／二十一皆可）。"""
+    if not s:
+        return ""
+    if all(c in _CN_NUM for c in s):
+        # 逐位直译（「二十一」→「21」）；「十」单独者译「10」
+        return "".join(_CN_NUM[c] for c in s)
+    # 复合式（如「二十」「三十一」）
+    m = re.fullmatch(r"([一二三四五六七八九])?十([一二三四五六七八九])?", s)
+    if m:
+        tens = _CN_NUM[m.group(1)] if m.group(1) else "1"
+        ones = _CN_NUM[m.group(2)] if m.group(2) else "0"
+        return tens + ones
+    return ""
+
+
+def _anchor_variants(text: str) -> list[str]:
+    """一题文之锚定候选（归一）。
+
+    CBETA 之简称（如「1 分」「2 分」）在正文中作全称
+    （「第一分初大本经第一」）—— 故于简称之外，
+    另生「第 N 分」之候选，以求锚定。
+    """
+    base = _norm_anchor(text)
+    out = [base] if len(base) >= 3 else []
+    m = re.fullmatch(r"([0-9]+)(.+)",
+                     re.sub(r"[\s　]", "", text))
+    if m:
+        num, rest = m.groups()
+        cn = {"1": "一", "2": "二", "3": "三", "4": "四", "5": "五",
+              "6": "六", "7": "七", "8": "八", "9": "九", "10": "十"}
+        if num in cn:
+            cand = f"第{cn[num]}{rest}"
+            if len(cand) >= 3:
+                out.append(cand)
+    return out
+
+
+def anchor_chapters(
+    chapters: list[dict],
+    paragraphs: list[dict],
+) -> list[dict]:
+    """为章节目录逐项锚定正文段落。
+
+    返回之每项：``{level, kind, text, para}`` —— ``para`` 为段落序号
+    （读者点击即滚至该段）；**锚定不着者 ``para`` 为 -1**
+    （仍可显示，但点击不移 —— 勿使其跳至篇首，误以为其有效）。
+    """
+    # 正文之归一题文 → 首个段落序号
+    index: dict[str, int] = {}
+    for i, p in enumerate(paragraphs):
+        key = _norm_anchor(re.sub(r"<[^>]+>", "", p["t"]))
+        if len(key) >= 3 and key not in index:
+            index[key] = i
+    # 「第 N 分」式之候选 → 首个含者（供简称之目录项锚定）
+    for i, p in enumerate(paragraphs):
+        key = _norm_anchor(re.sub(r"<[^>]+>", "", p["t"]))
+        for num in range(1, 13):
+            cn = {"1": "一", "2": "二", "3": "三", "4": "四", "5": "五",
+                  "6": "六", "7": "七", "8": "八", "9": "九", "10": "十",
+                  "11": "十一", "12": "十二"}.get(str(num))
+            if not cn:
+                continue
+            cand = f"第{cn}分"
+            if cand not in index and cand in key:
+                index[cand] = i
+
+    out: list[dict] = []
+    last_para = -1
+    last_level = 0
+    for nd in chapters:
+        text = nd.get("text") or ""
+        level = int(nd.get("level") or 1)
+        para = -1
+        for cand in _anchor_variants(text):
+            if cand in index:
+                para = index[cand]
+                break
+            # 合并式之题（如「本地分中菩萨地第十五初持瑜伽处种姓品第一」）
+            # 之细分目（分／地／品）不独见，则取其**首段含者**为锚
+            for pkey, pidx in index.items():
+                if cand in pkey:
+                    para = pidx
+                    break
+            if para >= 0:
+                break
+        if para < 0:
+            # **逐字渐进** —— 细分目（如「五識身相應地」「十七地總說」）
+            # 在合并式标题中只存其**片段**（如「本地分中五識身相應地第一」），
+            # 故取其**最长之共有片段**为锚。
+            para = _fuzzy_anchor(text, index)
+        if para < 0 and last_para >= 0 and level >= last_level:
+            # 皆不中者，承其**前项**（父子相承：细分目当在其所属之卷／品处）
+            para = last_para
+        if para >= 0:
+            last_para = para
+            last_level = level
+        out.append({
+            "level": level,
+            "kind": nd.get("kind") or "",
+            "text": text,
+            "para": para,
+        })
+    return out
+
+
+def _fuzzy_anchor(text: str, index: dict[str, int]) -> int:
+    """逐字渐进之锚定 —— 取题文与正文标题之**最长共有片段**。
+
+    细分目（如「五識身相應地」）在合并式标题（「本地分中五識身相應地第一」）
+    中只存片段，故以共有片段为锚。
+    """
+    key = _norm_anchor(text)
+    if len(key) < 3:
+        return -1
+    best = -1
+    best_len = 0
+    for pkey, pidx in index.items():
+        # 共有片段之长
+        n = 0
+        for i in range(len(key)):
+            for j in range(len(key) - i, best_len, -1):
+                if key[i:i + j] and key[i:i + j] in pkey:
+                    n = j
+                    break
+            if n > best_len:
+                best_len = n
+                best = pidx
+            if n:
+                break
+    # 共有片段须够长（至少三字），否则多为泛同之字（如「之」「第」）
+    return best if best_len >= 3 else -1
+
+
 def to_asset_url(rel: str) -> str:
     """
     相对路径 → 资源占位符。
@@ -603,6 +801,7 @@ def build_doc(
     used_assets: set[str],
     i: int,
     lang: str = "zh",
+    chapters: list[dict] | None = None,
 ) -> tuple[dict, str, int, int]:
     """
     解析单篇 Markdown，并于 `lang_dir/<id>/` 下写出分块正文
@@ -683,7 +882,17 @@ def build_doc(
     # `paragraphCount` —— 全篇之段数（非已载之段）。
     # 必载之：正文分块装载，读者所见之 `doc.paragraphs.length` 仅为**已载**之段，
     # 故进度百分之分母不可取之（会随装载而变），须取全篇之段数。
-    head = {**doc, "chunks": len(chunks), "paragraphCount": len(paragraphs), "toc": toc}
+    head = {
+        **doc,
+        "chunks": len(chunks),
+        "paragraphCount": len(paragraphs),
+        "toc": toc,
+    }
+    # 章节目录（依古制章节法；自 CBETA XML 直抽）——
+    # 逐项锚定正文段落，读者点击目录即滚至其处。
+    # 入参 `chapters` 为**已扁平化**之表（`text` 字段）。
+    if chapters:
+        head["chapters"] = anchor_chapters(chapters, paragraphs)
     (doc_dir / "head.json").write_text(
         json.dumps(head, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
@@ -1064,6 +1273,16 @@ def main() -> int:
     ap.add_argument("--no-assets", action="store_true", help="不复制资源（调试用）")
     ap.add_argument("--no-index", action="store_true", help="不建倒排索引（调试用）")
     ap.add_argument(
+        "--chapters",
+        default="",
+        help="章节目录目录（工具链 `md chapters` 之产出；缺则篇首档不含目录）",
+    )
+    ap.add_argument(
+        "--chapters-tw",
+        default="",
+        help="繁体章节目录目录（缺则繁体篇首档不含目录）",
+    )
+    ap.add_argument(
         "--min-docs",
         type=int,
         default=2,
@@ -1114,10 +1333,30 @@ def main() -> int:
     print(f"扫描简体语料：{len(md_files)} 篇")
 
     load_gaiji(gaiji_path)
+    # 章节目录（依古制章节法）—— 自 CBETA XML 直抽，工具链 `md chapters` 之产出
+    chapters_all: dict[str, list[dict]] = {}
+    if args.chapters:
+        ch_dir = _resolve(root, args.chapters)
+        if ch_dir.is_dir():
+            raw_ch = load_chapters(ch_dir)
+            for cid, data in raw_ch.items():
+                chapters_all[cid] = flatten_chapters(data.get("chapters") or [])
+            print(f"章节目录：{len(chapters_all):,} 档（依古制章节法）")
+        else:
+            print(f"（章节目录目录不存在：{ch_dir} —— 篇首档将不含目录）")
     # sutra_md/index.json（若存）—— 取繁体题名等
     sutra_index = load_sutra_index(sutra_dir)
     if sutra_index:
         print(f"档号索引：{len(sutra_index):,} 档（含繁体题名）")
+
+    # 繁体章节目录（繁体底本原貌，故另出一份）
+    chapters_tw_all: dict[str, list[dict]] = {}
+    if args.chapters_tw:
+        ch_tw_dir = _resolve(root, args.chapters_tw)
+        if ch_tw_dir.is_dir():
+            for cid, data in load_chapters(ch_tw_dir).items():
+                chapters_tw_all[cid] = flatten_chapters(data.get("chapters") or [])
+            print(f"繁体章节目录：{len(chapters_tw_all):,} 档")
 
     # 繁体语料（CBETA 底本原貌）—— 与简体并置同包；
     # 检索索引与 manifest 不依之而建（简繁两版篇目集略有出入）
@@ -1142,7 +1381,10 @@ def main() -> int:
     used_assets: set[str] = set()
 
     for i, md in enumerate(md_files):
-        doc, plain, n_paras, n_chunks = build_doc(md, sutra_index, zh_dir, used_assets, i, "zh")
+        doc, plain, n_paras, n_chunks = build_doc(
+            md, sutra_index, zh_dir, used_assets, i, "zh",
+            chapters_all.get(md.stem.upper()),
+        )
         entries.append(
             {
                 "id": doc["id"],
@@ -1195,7 +1437,10 @@ def main() -> int:
     # ── 繁体正文（与简体并置；不入索引、不入 manifest）──────────
     empty_tw: list[str] = []
     for i, md in enumerate(tw_files):
-        doc, _plain, n_paras, _n_chunks = build_doc(md, tw_index, tw_dir, used_assets, i, "tw")
+        doc, _plain, n_paras, _n_chunks = build_doc(
+            md, tw_index, tw_dir, used_assets, i, "tw",
+            chapters_tw_all.get(md.stem.upper()),
+        )
         if n_paras == 0:
             empty_tw.append(doc["id"])
         if (i + 1) % 500 == 0:

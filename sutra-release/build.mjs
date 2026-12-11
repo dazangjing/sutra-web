@@ -6,6 +6,9 @@
  *   1. `release.json` —— 机器可读之发布清单（平台／架构／版本／体积／SHA-256）
  *   2. `release.js`   —— 同一清单注入 `window.RELEASE_MANIFEST`（免 fetch，`file://` 亦可用）
  *   3. `packages/`    —— 指向 `dist/` 实际文件之符号链接（勿复制 800 MB 之体量）
+ *   4. `privacy.html` —— 自 `packages/sutra-shared/public/privacy.md`
+ *      （隐私声明之唯一真源）**整页**生成，故发布之声明与应用内声明恒同文；
+ *      该页不与站内他页互链，亦不附加原文所无之文字
  *
  * 用法：
  *   node sutra-release/build.mjs
@@ -17,6 +20,7 @@
 
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { mkdir, readdir, lstat, rm, symlink, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +28,22 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..');
 const distRoot = path.join(repoRoot, 'dist');
+
+/**
+ * 隐私声明页之正文区 —— 自 Markdown 真源生成
+ *
+ * 真源：`packages/sutra-shared/public/privacy.md`（唯一真源）；
+ * 生成：应用内声明页之数据（`config/privacy.ts`）与本页之正文区。
+ * 故发布之声明与应用内声明恒同文 —— 改文案只改 Markdown 一处。
+ */
+function buildPrivacyPage() {
+  const py = process.platform === 'win32' ? 'python' : 'python3';
+  const script = path.join(repoRoot, 'packages', 'sutra-shared', 'scripts', 'build-privacy.py');
+  const res = spawnSync(py, [script], { cwd: repoRoot, stdio: 'inherit' });
+  if (res.status !== 0) {
+    throw new Error(`隐私声明生成失败（${res.status}）：${py} ${script}`);
+  }
+}
 
 /** 平台 → dist 子目录与后缀（顺序即页面陈列序）
  *
@@ -64,6 +84,10 @@ async function sha256(file, key) {
   cache[key] = hex;
   return hex;
 }
+
+/* ── 隐私声明页：自 Markdown 真源生成正文区 ───────────────── */
+
+buildPrivacyPage();
 
 /* ── 扫描 dist/ ─────────────────────────────────────────── */
 
