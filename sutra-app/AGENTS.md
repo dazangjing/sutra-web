@@ -172,6 +172,8 @@
     15px 之钮虽小，**命中区不可小**（此坑已踩）。
     阅读器工具条因七钮并排超一屏之宽，故令其**横向可滚**
     （`overflow-x: auto`；子项 `flex-shrink: 0`，否则分段控件会被挤扁）。
+    正文页右侧浮动之「回到顶部」钮亦放大至 48×48（共享层 38×38，
+    见 `sutra-app/src/styles/platform.css`）。
   - ⚠ **工具条可滚，故其内之浮层必被裁切** ——
     `overflow-x: auto` 之容器会裁去溢出之内容；且 `overflow-y: visible`
     依 CSS 规范亦 computes 为 `auto`，故**不可**「只令其纵不裁」。

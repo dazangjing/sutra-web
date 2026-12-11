@@ -372,6 +372,7 @@ export const en: Record<string, string> = {
   'reader.pdfSourceMissing': 'The PDF rendering source is not in place',
   'reader.toc': 'Contents',
   'reader.backToToc': 'Back to contents',
+  'reader.backToTop': 'Back to top',
   'suggest.cooldown': 'Try again in {t}',
   'suggest.minutes': '{m} min {s} sec',
   'suggest.seconds': '{s} sec',

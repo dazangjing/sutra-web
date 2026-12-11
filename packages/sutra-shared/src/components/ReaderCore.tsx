@@ -176,6 +176,8 @@ export default function Reader({
   const [restored, setRestored] = useState(false);
   /** 当前所读之段（吸顶标题之进度百分比起之） */
   const [readIndex, setReadIndex] = useState(0);
+  /** 「回到顶部」钮之显隐（正文滚动逾阈则现，旋回顶部则隐） */
+  const [showTop, setShowTop] = useState(false);
 
   // ── 繁简：三钮直选（简体 / 繁体 / 对照），默认简体 ────────────
   /** 正文语言模式（简体 / 繁体 / 繁简对照） */
@@ -758,6 +760,58 @@ export default function Reader({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc?.id, restored]);
+
+  /**
+   * 「回到顶部」钮之显隐 —— 正文滚动逾阈则现，旋回顶部则隐。
+   *
+   * 两端之阈：
+   * - **上阈 400px** —— 短篇（不足四屏）则此钮恒隐，长篇方见其用；
+   * - **下阈 120px**（距文末之余）—— 篇末「上一篇／下一篇」之导航
+   *   在文末约 90px 处，浮动钮若压之，则「下一篇」不可点
+   *   （浮动钮恒浮于内容之上，故须让之）。
+   *
+   * 状态**仅于跨阈时变**（同值则 React 不重渲），故滚动中不致频仍重渲。
+   */
+  const updateTopVisibility = useCallback(() => {
+    const container = bodyRef.current;
+    if (!container) return;
+    const TOP_AT = 400;
+    const BOTTOM_AT = 120;
+    const remaining = container.scrollHeight - container.scrollTop - container.clientHeight;
+    const show = container.scrollTop > TOP_AT && remaining > BOTTOM_AT;
+    setShowTop((prev) => (prev === show ? prev : show));
+  }, []);
+
+  useEffect(() => {
+    const container = bodyRef.current;
+    if (!container) return;
+    // 初渲即核一次 —— 续读者之位置可在深处（篇目切换之定位），
+    // 彼时若不核，则钮须待读者手动一滚方现。
+    updateTopVisibility();
+    container_add(container, updateTopVisibility);
+    return () => container_remove(container, updateTopVisibility);
+  }, [doc?.id, updateTopVisibility]);
+
+  // 正文续载则文末之距变，故复核之（否则末段既载而钮仍隐，
+  // 须待读者再一滚方现）
+  useEffect(() => {
+    updateTopVisibility();
+  }, [loadedCount, updateTopVisibility]);
+
+  /**
+   * 回到顶部：平滑滚回正文之首。
+   *
+   * 「减弱动态效果」开启时改为瞬至（Apple HIG 之要求：
+   * 界面须随人之设定而适应）。
+   */
+  const scrollToTop = useCallback(() => {
+    const container = bodyRef.current;
+    if (!container) return;
+    const reduce =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    container.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }, []);
 
   // 正文分块：读者下滚近底则续取其块
   // （对照模式两栏同页滚动，近底则简繁两式俱取；繁体模式独取繁体）
@@ -1795,6 +1849,37 @@ export default function Reader({
           </div>
         </div>
       </div>
+
+      {/* 「回到顶部」：右侧浮动固定钮 ——
+          正文滚动逾 400px 则现，旋回顶部则隐（淡入淡出，不占布局，
+          故不碍正文；绝对定位，故随阅读区之内侧贴边）。
+          隐藏时既不可点（`pointer-events: none`），亦不可聚焦
+          （`tabIndex={-1}`）且为读屏所隐（`aria-hidden`）。 */}
+      <button
+        type="button"
+        className={`reader-top-btn${showTop ? ' is-visible' : ''}`}
+        onClick={(e) => {
+          scrollToTop();
+          // 点毕即去焦 —— 否则焦点留于钮上，空格键将再触发此钮
+          // （而非向下翻一屏；见 `space-paging.ts`：钮上有焦点则放行空格）
+          e.currentTarget.blur();
+        }}
+        title={t('reader.backToTop')}
+        aria-label={t('reader.backToTop')}
+        aria-hidden={showTop ? undefined : true}
+        tabIndex={showTop ? 0 : -1}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path
+            d="M8 13.5V3M4.2 6.8L8 3l3.8 3.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
 
       {/* 选中文本浮层：竖排四钮（复制／划线／纠错／批注），分割线而下按需开输入框 */}
       {selection && (

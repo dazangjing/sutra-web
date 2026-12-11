@@ -380,6 +380,7 @@ export const th: Record<string, string> = {
   'reader.pdfSourceMissing': 'แหล่งข้อมูลสำหรับเรนเดอร์ PDF ไม่พร้อมใช้งาน',
   'reader.toc': 'สารบัญ',
   'reader.backToToc': 'ย้อนกลับไปสารบัญ',
+  'reader.backToTop': 'กลับสู่ด้านบน',
   'suggest.cooldown': 'โปรดลองอีกครั้งใน {t}',
   'suggest.minutes': '{m} นาที {s} วินาที',
   'suggest.seconds': '{s} วินาที',

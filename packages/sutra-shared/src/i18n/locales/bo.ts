@@ -385,6 +385,7 @@ export const bo: Record<string, string> = {
   'reader.pdfSourceMissing': 'PDF རྐྱེད་བའི་ཁུངས་སྟོང་བས',
   'reader.toc': 'སྟོན་འགྲེལ',
   'reader.backToToc': 'སྟོན་འགྲེལ་ལ་ལོག',
+  'reader.backToTop': 'སྟེང་ལ་ལོག',
   'suggest.cooldown': 'ད་ལྟར་ {t} ནས་སྐྱེས་ནས་བསྐྱེད་གནང',
   'suggest.minutes': '{m} སྐར་ {s} སྐར',
   'suggest.seconds': '{s} སྐར',

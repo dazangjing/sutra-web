@@ -378,6 +378,7 @@ export const vi: Record<string, string> = {
   'reader.pdfSourceMissing': 'Nguồn dựng hình PDF chưa sẵn sàng',
   'reader.toc': 'Mục lục',
   'reader.backToToc': 'Quay lại mục lục',
+  'reader.backToTop': 'Lên đầu trang',
   'suggest.cooldown': 'Xin thử lại sau {t}',
   'suggest.minutes': '{m} phút {s} giây',
   'suggest.seconds': '{s} giây',

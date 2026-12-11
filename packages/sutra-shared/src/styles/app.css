@@ -1041,6 +1041,58 @@
   min-width: 0;
   /* 铺满内容区：无圆角（否则四角露底而成隙） */
   background: var(--yzj-surface);
+  /* 「回到顶部」钮之定位基准（绝对定位于此，故随阅读区之内侧贴边，
+     不随窗口而漂） */
+  position: relative;
+}
+
+/* 「回到顶部」：右侧浮动固定钮 ——
+   正文滚动逾 400px 则现，旋回顶部则隐（淡入淡出）。
+   触控命中区：共享层 38×38（桌面之度），移动端平台层覆写为 48×48
+   （Apple HIG 之 44pt 之度，见 `sutra-app/src/styles/platform.css`）。
+   z-index 8 —— 高于吸顶标题（6），低于浮层（正文内搜索 50、
+   选区浮层 60），故不与诸浮层相争。 */
+.reader-top-btn {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--yzj-line);
+  border-radius: 50%;
+  background: var(--yzj-surface);
+  color: var(--yzj-ink-2);
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.5);
+  cursor: pointer;
+  /* 隐时：不可点、不可聚焦（聚焦之禁由 JS 之 `tabIndex` 兼之） */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    color 0.16s,
+    border-color 0.16s;
+}
+
+.reader-top-btn.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.reader-top-btn:hover {
+  color: var(--yzj-ink);
+  border-color: var(--yzj-jade);
+}
+
+.reader-top-btn:active {
+  transform: translateY(1px);
 }
 
 .reader-empty {

@@ -374,6 +374,7 @@ export const ja: Record<string, string> = {
   'reader.pdfSourceMissing': 'PDF レンダリングの源泉が配置されていません',
   'reader.toc': '目次',
   'reader.backToToc': '目次へ戻る',
+  'reader.backToTop': '先頭へ戻る',
   'suggest.cooldown': 'しばらくしてから（{t}）もう一度お試しください',
   'suggest.minutes': '{m} 分 {s} 秒',
   'suggest.seconds': '{s} 秒',

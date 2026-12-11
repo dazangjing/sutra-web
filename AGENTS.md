@@ -441,6 +441,11 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
   改 `tokens.css` 之颜色后**必重算**（`tokens.css` 内已记各值之实测值）。
 - **触控目标之命中区 ≥ 44×44 pt**（Apple HIG）—— 移动端顶栏诸钮、
   一级目录项、阅读器工具条诸钮皆须达此；桌面端则 28×28 为度。
+- **正文页右侧浮动之「回到顶部」钮**（`.reader-top-btn`，共享层
+  `ReaderCore`）—— 滚动逾 400px 则现，旋回顶部则隐；
+  **距文末不足 120px 则隐**（篇末「上一篇／下一篇」在文末约 90px 处，
+  浮动钮恒浮于内容之上，若压之则「下一篇」不可点 —— 故须让之）。
+  桌面 38×38、移动端 48×48（触控之度，见 `sutra-app/AGENTS.md`）。
 - **动效须随系统之「减弱动态效果」而止** —— `base.css` 末有
   `@media (prefers-reduced-motion: reduce)` 降级（全站生效）。
 - **主题之初值恒为墨夜**（`ink`）—— **不随系统外观**
@@ -572,7 +577,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     若日后改为组织主体，须补 `duns` 并重办大陆诸资质。
   - 详见 `sutra_lib_tool/AGENTS.md` 与 `docs/发布规划.md`。
 - **界面国际化（i18n）** —— 文案之**唯一真源**居
-  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，331 键；
+  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，338 键；
   余八档 `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo`
   须键集与占位符全同，由 `scripts/check-i18n.py` 校验，
   另由 `src/i18n/i18n.test.ts` 金标准测试把关）。

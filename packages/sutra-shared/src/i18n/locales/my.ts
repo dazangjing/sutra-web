@@ -386,6 +386,7 @@ export const my: Record<string, string> = {
   'reader.pdfSourceMissing': 'PDF ရေးသားမှု အရင်းအမြစ် မပြောက်ပါ',
   'reader.toc': 'မှတ်တမ်း',
   'reader.backToToc': 'မှတ်တမ်းသို့ ပြန်ပါ',
+  'reader.backToTop': 'အထက်သို့ ပြန်ပါ',
   'suggest.cooldown': 'နောက် {t} အကြာတွင် ထပ်ကြိုးစားပါ',
   'suggest.minutes': '{m} မိနစ် {s} စက္ကန့်',
   'suggest.seconds': '{s} စက္ကန့်',

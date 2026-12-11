@@ -362,6 +362,7 @@ export const zhTW: Record<string, string> = {
   'reader.pdfSourceMissing': 'PDF 渲染源未能就位',
   'reader.toc': '目錄',
   'reader.backToToc': '返回目錄',
+  'reader.backToTop': '回到頂部',
   'suggest.cooldown': '請 {t} 後再試',
   'suggest.minutes': '{m} 分 {s} 秒',
   'suggest.seconds': '{s} 秒',

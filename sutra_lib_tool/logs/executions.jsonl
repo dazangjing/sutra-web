@@ -443,3 +443,4 @@
 {"timestamp": "2026-12-11T11:25:28+0800", "command": "md", "argv": ["chapters", "--out", "/tmp/chap-tw"], "exit_code": 0, "result": "成功", "elapsed_seconds": 30.272, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-12-11T11:32:54+0800", "command": "md", "argv": ["chapters", "--simplified", "--out", "/tmp/chap-zh"], "exit_code": 0, "result": "成功", "elapsed_seconds": 31.354, "detail": "", "host": "jk.local", "python": "3.12.7"}
 {"timestamp": "2026-12-11T11:33:24+0800", "command": "md", "argv": ["chapters", "--out", "/tmp/chap-tw"], "exit_code": 0, "result": "成功", "elapsed_seconds": 29.922, "detail": "", "host": "jk.local", "python": "3.12.7"}
+{"timestamp": "2026-12-11T17:52:52+0800", "command": "release", "argv": ["--help"], "exit_code": 0, "result": "成功", "elapsed_seconds": 0.0, "detail": "", "host": "jk.local", "python": "3.15.3"}

@@ -373,6 +373,7 @@ export const ko: Record<string, string> = {
   'reader.pdfSourceMissing': 'PDF 렌더링 원본이 준비되지 않았습니다',
   'reader.toc': '목차',
   'reader.backToToc': '목차로 돌아가기',
+  'reader.backToTop': '맨 위로',
   'suggest.cooldown': '{t} 후에 다시 시도해 주세요',
   'suggest.minutes': '{m}분 {s}초',
   'suggest.seconds': '{s}초',
