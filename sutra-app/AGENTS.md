@@ -27,6 +27,17 @@
     （停用词表与权重表为共享数据，两端同读）；
     摘录生成居 `sutra-shared/lib/snippet.ts`（命中处 `<mark>` 高亮，
     与桌面端同法 —— 此前移动端恒返空摘录，此坑已踩）；
+    ⚠ **检索之返回不得待摘录** —— 摘录须取全文而后寻命中处
+    （`buildDocSnippet` → `getDoc`），代价高昂（实测：200 条命中各取全文，
+    须下载 **73 MB**、耗时 **8 秒**；设备上更甚 —— 全文取自应用包内，
+    动辄数 MB／篇）。曩者 `search` 以 `await` 待首屏 20 条之摘录既成
+    方返回，读者遂久候「检索中」而不见结果 —— 状似「回车检索不出内容」
+    （此坑已踩 2026-12-11，勿复）。
+    今之制：**命中即返**，摘录由 `SearchPanel` 于卡片**滚入视口时**
+    按需索取（`docSnippet`）—— 读者所见者方取之。
+    ⚠ **检索失败须为读者所见** —— 昔者仅 `console.error`，
+    读者只见一片空白而以为「检索不出内容」；今于面板显「检索失败」并附其因
+    （`SearchPanel` 之 `error` prop）。
   - 本地状态（书架 / 进度 / 批注 / 纠错）—— 经 Capacitor Preferences 持久化，
     Web 环境落于 localStorage。
 - **正文配图之 URL 须替换**：语料中图片以 `asset://<相对路径>` 占位
@@ -105,11 +116,15 @@
   故今之制（`TitleBar` 之 `compact` 模式，**移动端恒真**）：
   - **顶栏「通览」**：一级目录六项（首页、大藏经、入门、禅宗、专辑、
     关于）**自左至右平陈于顶栏**（`.titlebar-nav`）。
+    ⚠ **一级目录须紧随品牌、居顶栏之左**（工具组在其右）——
+    曩者工具组在前（平板上工具组平陈，故一级目录被推至顶栏中段偏右，
+    读者「找不到分类」；此坑已踩 2026-12-11，勿复）。
     **宽度不足则折叠下拉** —— 余者折入右侧「更多」下拉之「目录」组。
     折叠之界**须实测**（各目录项之宽随文之长短而异）：故以
     `ResizeObserver` 量顶栏可用之宽，累加各项目之实宽，逾其限即折；
     量测用**隐藏容器**（`.titlebar-nav-measure`，与实陈者同样式，
-    否则量得之宽不符）。**至少陈一项**（盖全折则顶栏空然）。
+    否则量得之宽不符）。⚠ **一项亦不容则全折**（旧法强陈一项，
+    其宽溢出通览条而被裁切，读者见「首页」半截 —— 此亦「布局异常」）。
     「专辑」为组：平陈时点之展其下拉（列 14 专辑）；折叠时于「更多」
     下拉中可展。
   - **「关于阅藏」移入设置（齿轮）下拉**（`TitleBar` 依 `nav` 中
@@ -126,11 +141,14 @@
     `white-space: nowrap` + `writing-mode: horizontal-tb` +
     `word-break: keep-all` + `flex-shrink: 0`（不折作两行、不竖排、
     不为压缩顶栏其余部分而被挤扁）。
+    **LOGO 于窄屏亦显**（`.titlebar-logo`，应用图标之形制）——
+    实测：390px 下平陈四项（首页、大藏经、入门、禅宗）不变，
+    360px 下由四项减为三项，余者折入「更多」；顶栏仍不溢出。
   - **检索框默认收为放大镜之钮**（聚焦方展开为 140px；
     `.titlebar-search.is-compact`；窄屏下快捷键提示与清空钮亦隐）。
     **其槽宽 44px**（非 15px）—— 命中区之底。
     **位置在「更多」（其内含「功能」组）下拉之前**（宽屏则在「设置」之前）——
-    故窄屏顶栏之序为「阅藏｜通览（一级目录）｜🔍｜≡更多｜⚙设置」
+    故窄屏顶栏之序为「LOGO 阅藏｜通览（一级目录）｜🔍｜≡更多｜⚙设置」
     （☀主题与🌐语言移入「更多」，见下）；
     实测 390px 下 `scrollWidth === clientWidth === 390`，
     聚焦展开（140px）时一级目录自动折入「更多」，仍不溢出。
@@ -154,12 +172,24 @@
     15px 之钮虽小，**命中区不可小**（此坑已踩）。
     阅读器工具条因七钮并排超一屏之宽，故令其**横向可滚**
     （`overflow-x: auto`；子项 `flex-shrink: 0`，否则分段控件会被挤扁）。
+  - ⚠ **工具条可滚，故其内之浮层必被裁切** ——
+    `overflow-x: auto` 之容器会裁去溢出之内容；且 `overflow-y: visible`
+    依 CSS 规范亦 computes 为 `auto`，故**不可**「只令其纵不裁」。
+    曩者 `.doc-search`（正文内搜索面板）与 `.toc-panel`（卷品目录）
+    皆为 `position: absolute` 而居工具条之内，遂被裁去下半 ——
+    搜索之计数与「上一处／下一处」俱不可见（读者遂以为
+    「检索不出内容」），卷品目录亦只见其首行（此坑已踩 2026-12-11）。
+    故于移动端改作**底部浮层**（`position: fixed`，见 `platform.css`）——
+    脱离工具条之裁切，且于手机上更便于拇指操作。
+    ⚠ 底部浮层须配 `android:windowSoftInputMode="adjustResize"`
+    （已加于清单）—— 否则软键盘弹出时视口不平，浮层遂为键盘所蔽。
   - **左栏不复存在**（`App.tsx` 不渲染 `Sidebar`），`.app-body` 于移动端
     改为单栏（`platform.css` 之 `.app-body { display: block }`；
     桌面端之 `platform.css` 无此条，故仍为两栏网格）。
   - 目录项复用共享层之 `buildNav()`（与桌面同源，两端目录恒同）。
   - 首页「全部专辑」之钮改开「更多」下拉（`openMoreSignal`）。
-  - 顶栏不横向溢出：实测 390px 下 `scrollWidth === clientWidth === 390`。
+  - 顶栏不横向溢出：实测（LOGO 亦显）320／360／390／430px 下
+    `scrollWidth === clientWidth`，聚焦展开（140px）时亦然。
   - **底部通栏（状态栏）亦取窄屏式**（`StatusBar` 之 `compact`）：
     删除全部统计信息（篇目／卷数／万字／当前／段／读至／离线可用），
     **唯余题识**「遍阅大藏 · 云水禅心」（宋体、居中）。
@@ -173,6 +203,73 @@
   （大藏经 → 入门）皆被判为「同类」而遭弃，点击遂无应
   （此坑已踩 —— 顶栏「通览」平陈诸目录项，读者连点两个集合而
   后者不现，即由此而来）。两端共用此一份（`sutra-shared/lib/types`）。
+- **系统返回手势（鸿蒙左缘侧滑／安卓返回键）** ——
+  路由栈**须与 WebView 之历史绑定**（共享层 `useRouteStack`，
+  见 `packages/sutra-shared/AGENTS.md` 之「路由栈与 WebView 历史之同步」）。
+  **鸿蒙原生侧**（`ohos/entry/src/main/ets/pages/Index.ets` 之
+  `onBackPress()`）：接管手势，调 `controller.backward()`；
+  于首页（栈仅一项）则返回 `false`，交系统退出应用。
+  ⚠ **AGC 之机器检测**曾报「应用存在自定义手势与系统手势冲突问题」
+  （2026-12 提审，HarmonyOS 7.0.0.111／nova 14／API 26）——
+  **实则非冲突**：本工程**零自定义触摸手势**（已 grep 全仓核实），
+  实为**系统返回手势未被接通**（路由栈纯以 state 自管，
+  从不写 WebView 历史，故侧滑无栈可退）。今已修复。
+  ⚠ **勿以「原生侧调 `backward()`」一途了事** —— `backward()` 所退者为
+  **WebView 之历史**，若 Web 侧不写历史，则退只回首页，不逐级而退
+  （即 AGC 所报之现象）。二者**互补**：原生侧通「手势送达」之途，
+  Web 侧备「有栈可退」之实。
+  **安卓原生侧**（`android/.../read/MainActivity.java` 之
+  `onBackPressed()`）：**Capacitor 7 之 `BridgeActivity` 不覆写此方法**，
+  故系统返回键直落 Activity 默认行为（`finish()`）——
+  **纵应用内尚有几何页可退，亦直接退出应用**
+  （读者于「入门 → 某篇」途中按返回遂出应用；此坑已踩 2026-12-11）。
+  故于 `MainActivity` 覆写之：**WebView 可退则 `goBack()`**
+  （Web 侧遂收 `popstate` 而退栈），**否则** `super.onBackPressed()`
+  （交系统退出应用 —— 「已在顶层，退即退出」乃系统预期）。
+  ⚠ 需 `android:windowSoftInputMode="adjustResize"`（已加于清单）——
+  否则软键盘弹出时视口不平，底部浮层（正文内搜索／卷品目录）
+  遂为键盘所蔽。
+- **勿加 `ohos.permission.INTERNET`** —— 鸿蒙端**全无对外网络请求**：
+  语料由 `onInterceptRequest` 自 `rawfile/web/` 供源（虚拟 https 域
+  `https://app.yuezangjing.local`，本地供给，不出网）；
+  「版本与更新」已改**离线**（不查远端版本，只列手动链接）；
+  「建议提交」入口于鸿蒙端**恒隐**（`showSuggest={false}`）。
+  故**不声明 INTERNET 权限** —— 既合「完全离线」之定位，
+  亦合隐私声明「基本功能服务不发出任何对外网络请求」之约。
+  ⚠ **勿因「检查更新」之报错而加此权限** —— 该功能已改为离线
+  （AGC 机器检测曾报「检查更新功能异常」，因之而后改为不联网，
+  非加权限可解）。
+  「版本与更新」弹窗内之下载链接经 `openUrl` 唤起系统浏览器
+  （`action.browsable` 隐式 Want）—— 联网者为**浏览器**，
+  仍不需本应用之 INTERNET 权限。
+- **平板形态（>560px）** —— 移动端恒传 `compact`（一级目录入顶栏通览，
+  故左栏不复存在），然**平板横向充裕**，若仍同手机般将「书架」等工具
+  深埋于「更多」下拉之末（实测该下拉内容 623px 超可视 458–520px，
+  「书架」项落在折叠线之下），读者遂「找不到收藏」（AGC 机器检测即报
+  「平板上『收藏』按钮无法正常工作」—— MatePad 11.5 S／API 26.0.1）。
+  故今之制（`TitleBar` 内 `isTablet = compact && !useIsNarrow()`）：
+  **一级目录仍通览顶栏**（`compact` 之义），而**工具组平陈**
+  （「书架」直达），与桌面同形；「更多」下拉则不再重复陈「功能」组。
+  ⚠ **触控命中区之 44pt 规则不可锁于 `@media (max-width:560px)` 之内**
+  —— 平板亦为**触控**设备，其要求与手机同；今置于 `platform.css` 之
+  **无条件**段。实测（真实 CSS，390／800／1280px）：顶栏诸钮、检索钮、
+  一级目录项、书签钮**皆 44×44**。
+  - **平板之顶栏改为「随宽应变」，非固定形态** ——
+    AGC 机器检测报「**页面元素和内容重叠**」（MatePad 11.5 S／
+    API 26.0.1／**英文界面**）：英文之标签远长于中文
+    （工具组 494px vs 329px，目录六项 436px），
+    顶栏之地（800px 之视口，固定部分已占 326px）遂不足，
+    而工具组之钮**可压缩**（`min-width: 30px` 而文字 `nowrap`），
+    压缩则文字溢出钮外，与相邻之钮**重叠** —— 即其所报。
+    今之制（细则见共享层 `AGENTS.md` 之「顶栏之『不重叠』之约」）：
+    ① 工具组之钮与组**皆不可压缩**；
+    ② 一级目录不足则折，**一项亦不容则全折**（旧法强陈一项而被裁切）；
+    ③ 折叠之判据自顶栏之构成**算之**（不据实测宽，否则往复折叠）；
+    ④ 工具组折入「更多」时移置量测容器，以量其宽（语言切换后其宽亦变）。
+    实测（无头 Chrome，320–1440px，中英双档）：
+    **无重叠、无裁切、无横向溢出**（`scrollWidth === clientWidth`）；
+    英文 800px：六项目录俱全（工具组折入「更多」，其「功能」组居首，
+    「Bookshelf」在一眼可及处）；英文 1280px：工具组与目录**同陈**。
 - **鸿蒙原生桥**（`window.yzjOhos`，`ohos/entry/src/main/ets/pages/Index.ets`
   之 `javaScriptProxy`）：鸿蒙壳非 Capacitor 应用，无 Preferences／Share 插件 ——
   本地状态（书架 / 进度 / 批注 / 纠错）落于 localStorage（`api.ts` 之
@@ -184,6 +281,20 @@ Node 风格 `toArrayBuffer`，`util.createBase64Helper` 工厂亦不存在
 （本 SDK 为 API 9+ 形态，`new util.Base64Helper()`））与
   `yzjOhos.share`（ShareKit 之 `ShareController.show`，API 26 新形；
   无 `showSharePanel`）。桥缺失则回落 Capacitor／Web 路径。
+  - ⚠ **分享 URI 须为官方之 App file URI** —— ShareKit 之
+    `SharedData.uri` 明文只接受「App file URI and user file URI」，
+    沙箱路径**须经 `fileUri.getUriFromPath()` 转换**
+    （`@kit.CoreFileKit` 之 `fileUri`）。此前手拼 `file://` + 绝对路径
+    既非 App file URI，文件名含中文亦未作 URI 编码，
+    `ShareController.show()` 遂抛错而错误被吞，读者只见「没反应」
+    （AGC 机器检测即报「导出我的无法正常工作」）。**勿改回手拼。**
+  - ⚠ **`methodList` 须与桥类之方法一一对应** —— ArkWeb 只暴露
+    `methodList` 内之方法（官方文档明载），未列者在 JS 侧为
+    `undefined`，故回落至 Capacitor 路径（鸿蒙无此运行时）而静默失败。
+    现列：`writeFile`／`writeFileBase64`／`share`／`shareResult`／`openUrl`。
+  - ⚠ **失败须可回传** —— `show()` 为异步（Promise），同步失败无法
+    即知，故另设 `shareResult()` 供 Web 侧稍候查询；
+    Web 侧据此以可行动之中文提示读者，**勿再静默吞没**。
   **鸿蒙端不显示「建议提交」入口** —— 以其原生桥 `window.yzjOhos`
   之存在为征（`api.ts` 之 `isOhosShell()`，判于模块载入时，
   故顶栏初现即无此项，无「先有后无」之闪烁）；标题栏之 `showSuggest={false}`
@@ -195,6 +306,19 @@ Node 风格 `toArrayBuffer`，`util.createBase64Helper` 工厂亦不存在
 以下皆为实机构建所获，改动时勿忘：
 
 - **Android**：须 JDK 17 或 21（Gradle 8.11 不支持 JDK 24+）。
+  - ⚠ **改包名（`namespace`／`applicationId`）后须核三处** ——
+    ① **Java 源码之包路径与 `package` 声明**（`MainActivity.java` 须在
+    `app/src/main/java/<包路径>/` 且 `package` 与 `namespace` 相符）；
+    ② **`AndroidManifest.xml` 之 `android:name=".MainActivity"`** ——
+    此为**相对名**，以 manifest 之 `package`（即 AGP 的 `namespace`）为
+    基准解析，故类之全名必为 `<namespace>.MainActivity`；
+    ③ `strings.xml` 之 `custom_url_scheme`。
+    **漏①则启动即闪退** —— 运行时抛 `ClassNotFoundException`
+    （AGC/用户皆只见「点图标就退」；此坑已踩 2026-12-10：
+    包名统一之提交 `eb09f000d` 改了 `build.gradle` 却未迁源码）。
+    核验之法：`aapt2 dump badging <apk> | grep launchable-activity`
+    之 `name` 须与源码之 `package`＋类名相符；
+    且 dex 内该类之描述符（`L<包路径>/MainActivity;`）计数须 ≥ 1。
   若本机屏蔽 Maven Central（403），依赖多来自 `node_modules` 内之 Capacitor
   各库（其 `build.gradle` 自带 `repositories`，本工程改它不了），
   故须经 `android/maven-init.gradle` **替换**（非前插 —— Gradle 遇 403 即失败，

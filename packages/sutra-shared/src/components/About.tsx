@@ -10,10 +10,12 @@ interface Props {
    * 浏览器预览时无此前缀（空串），故退回同源之路径。
    */
   assetPrefix?: string;
+  /** 开启「隐私声明」页（不传则不陈其钮） */
+  onOpenPrivacy?: () => void;
 }
 
 /** 关于页：缘起、来源、结构、体例、技术与致谢 */
-export default function About({ assetPrefix = '' }: Props) {
+export default function About({ assetPrefix = '', onOpenPrivacy }: Props) {
   const t = useT();
   // 桌面端走 asset:// 绝对 URL；预览时走同源路径
   const wechatSrc = assetPrefix
@@ -33,7 +35,7 @@ export default function About({ assetPrefix = '' }: Props) {
         <section className="prose-section">
           <h2 className="prose-section-title">{t('about.wechat')}</h2>
           <p className="prose-para">
-            微信搜一搜「阅藏经」，即可关注本站之公众号。
+            {t('about.wechatBody')}
           </p>
           <figure className="about-wechat">
             <img
@@ -80,10 +82,14 @@ export default function About({ assetPrefix = '' }: Props) {
         <section className="prose-section">
           <h2 className="prose-section-title">{t('about.license')}</h2>
           <p className="prose-para">
-            语料：CBETA 中華電子佛典協會 整理本，繁体底本，逐字未改。
-            生僻字字形图：CBETA <code>gaiji-CB</code>。
-            桌面端与站点代码：MIT。
+            {t('about.licenseBody')}
           </p>
+          {/* 隐私声明 —— 各商店之合规审核亦取此页 */}
+          {onOpenPrivacy && (
+            <button type="button" className="prose-link-btn" onClick={onOpenPrivacy}>
+              {t('titlebar.menu.privacy')}
+            </button>
+          )}
         </section>
       </article>
     </div>

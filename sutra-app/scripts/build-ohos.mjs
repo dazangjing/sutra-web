@@ -694,8 +694,11 @@ async function collect(kind /* 'app' | 'hap' */, signingConfig) {
       .sort((a, b) => {
         const rank = (s) => {
           if (s.includes('all-signed')) return 0;
+          // ⚠ 'unsigned' 含 'signed' 子串 —— 须先判 'unsigned'，
+          //   否则 entry-default-unsigned.hap 与 signed 者同级，
+          //   复按名长取较长者而误择未签名之包（此坑已踩）。
+          if (s.includes('unsigned')) return 2;
           if (s.includes('signed')) return 1;
-          if (s.includes('all-unsigned')) return 2;
           return 3;
         };
         const d = rank(a) - rank(b);

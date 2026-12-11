@@ -16,7 +16,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # protocol-asset：正文配图之 `asset://` 协议（缺之则正文图片与
 # 生僻字字形图皆裂 —— 曾于「增加桌面端和移动端」提交中误删而致裂图）
-tauri = { version = "2", features = ["protocol-asset"] }
+# test：单元测试之 mock runtime（菜单结构断言用；见 `lib.rs` 之
+# 「菜单须含『编辑』栏」测试 —— ⌘C/Ctrl+C 之派发全赖此栏）
+tauri = { version = "2", features = ["protocol-asset", "test"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"

@@ -61,6 +61,34 @@ export interface Paragraph {
 /** 篇目（正文 + 元数据） */
 export interface Doc extends DocMeta {
   paragraphs: Paragraph[];
+  /**
+   * 章节目录（依古制章节法）
+   *
+   * 自篇首档（`head.json`）并入 —— 故须随 `head` 一并传下。
+   * 缺者（旧语料包）则下拉目录退为卷／品两级。
+   */
+  chapters?: ChapterItem[];
+}
+
+/**
+ * 章节目录之一项（**依古制章节法**）
+ *
+ * 自 CBETA XML 直抽（工具链 `md chapters`），故含古制之章节名类：
+ * 序文／品／分（流通分、序分……）／章／节／卷／跋。
+ *
+ * 与 `DocHead.toc` 之别：后者自阅读版之标题（h2/h3）派生，只分卷／品
+ * 两级；本者层级更细，且**逐项锚定正文段落**（`para`），
+ * 故点击目录即滚至其处。
+ */
+export interface ChapterItem {
+  /** 层级（1 为最上：序文／跋；2 为卷；3 为分；4 为品／章；5 为节／科判） */
+  level: number;
+  /** 章节之类目（序文／品／分／章／节／卷／跋／经／论／科判……） */
+  kind: string;
+  /** 题文 */
+  text: string;
+  /** 所锚之正文段落序号（-1 为锚定不着 —— 点击不移） */
+  para: number;
 }
 
 /**
@@ -74,6 +102,22 @@ export interface DocHead extends DocMeta {
   chunks: number;
   /** 标题目次（深度、文字） */
   toc: { level: number; text: string }[];
+  /**
+   * **章节目录**（依古制章节法；较 `toc` 更细，且逐项锚定段落）
+   *
+   * 缺则读者于下拉目录中只见卷／品两级 —— 故新语料包方有其。
+   */
+  chapters?: ChapterItem[];
+  /**
+   * 每档所含之块数 —— **归组格式**者有之，缺则每档一块
+   *
+   * 正文分块之档有二式：按块分档（每块一档 `<n>.json`）与
+   * 归组（每若干块并作一档 `g<k>.json`，内容为块数组）。
+   * 移动端为归组式（APK／HAP 为 zip 容器，条目上限 65535）；
+   * 桌面端本地为按块分档式。
+   * 两端之取文各依其档式而行（前端不预知此值，径由各端之数据层释之）。
+   */
+  chunksPerFile?: number;
 }
 
 /** 语料概况 */
@@ -186,7 +230,7 @@ export interface ExportResult {
  * 内容区路由
  *
  * 内容区可呈现任意内容：首页、集合列表页、正文页、检索结果、
- * 书架、批注与关于。左侧一级目录择定者，即为其路由。
+ * 书架、批注、关于与隐私声明。左侧一级目录择定者，即为其路由。
  *
  * `suggest`（建议提交页）为**顶栏所启**之页，非左侧目录之项。
  * 其生命周期随路由而定 —— 点「建议」则入此路由而开其页，
@@ -204,7 +248,8 @@ export type Route =
   | { kind: 'read' }
   | { kind: 'hot' }
   | { kind: 'suggest' }
-  | { kind: 'about' };
+  | { kind: 'about' }
+  | { kind: 'privacy' };
 
 /**
  * 两路由是否**同一页**（判据含其标识，非仅其种类）。

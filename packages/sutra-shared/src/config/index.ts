@@ -28,4 +28,9 @@ export {
   techStack,
   exportCopyright,
 } from './info.ts';
+export {
+  privacyMeta,
+  privacySections,
+  type PrivacySection,
+} from './privacy.ts';
 export { SUTRA_DOC_LANG } from './sutra.ts';

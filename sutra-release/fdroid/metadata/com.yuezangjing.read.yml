@@ -19,12 +19,12 @@ Categories:
 License: MIT
 AuthorName: Shijinkui
 AuthorEmail: yuezangjing@163.com
-AuthorWebSite: https://yuezangjing.com/
+AuthorWebSite: https://www.yuezangjing.com/
 
 Name: 阅藏 · 大藏经阅读
 Summary: 完全离线之中文简体佛学阅读软件，内置 CBETA 大藏经全量语料
 
-WebSite: https://yuezangjing.com/
+WebSite: https://www.yuezangjing.com/
 SourceCode: https://github.com/dazangjing/sutra-web
 IssueTracker: https://github.com/dazangjing/sutra-web/issues
 
@@ -68,7 +68,7 @@ MaintainerNotes: |
 
   本应用收录之全部经文（**无一例外**）皆适用 **CC BY-NC-SA 4.0**。
 
-  许可与授权之完整说明见 <https://yuezangjing.com/copyright.html>；
+  许可与授权之完整说明见 <https://www.yuezangjing.com/copyright.html>；
   语料目录内之 LICENSE 档逐项载明（简体版与繁体版各一）。
 
   ## 语料之取得（F-Droid 构建时）

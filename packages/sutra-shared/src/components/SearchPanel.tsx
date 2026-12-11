@@ -9,6 +9,13 @@ interface Props {
   total: number;
   elapsedMs: number;
   searching: boolean;
+  /**
+   * 检索之失败（读者所见）。
+   *
+   * **失败须明示** —— 昔者仅 `console.error`，读者只见一片空白，
+   * 遂以为「检索不出内容」（实则索引未成 —— 此坑已踩，勿复）。
+   */
+  error?: string | null;
   onOpenDoc: (id: string) => void;
   onFocusSearch: () => void;
   /**
@@ -35,6 +42,7 @@ export default function SearchPanel({
   total,
   elapsedMs,
   searching,
+  error,
   onOpenDoc,
   onFocusSearch,
   onRequestSnippet,
@@ -105,7 +113,7 @@ export default function SearchPanel({
             </span>
             {!searching && total > 0 && <span>· {elapsedMs} ms</span>}
             {hits.length < total && !searching && (
-              <span>· 显示前 {hits.length} 篇</span>
+              <span>{t('panel.search.showFirst', { n: hits.length })}</span>
             )}
           </div>
         )}
@@ -122,17 +130,27 @@ export default function SearchPanel({
                 : ''}
             </div>
             <div style={{ fontSize: 11.5, opacity: 0.75 }}>
-              支持篇名、繁体题名、译者、藏经编号、部类与正文全文
+              {t('panel.search.fields')}
             </div>
             <button type="button" className="chip" onClick={onFocusSearch}>
-              聚焦检索框（⌘K）
+              {t('panel.search.focus')}
             </button>
           </div>
         ) : hits.length === 0 && !searching ? (
-          <div className="empty">
-            <div className="empty-mark">{t('empty.mark.empty')}</div>
-            <div>{t('panel.search.empty')}</div>
-          </div>
+          error ? (
+            <div className="empty">
+              <div className="empty-mark">!</div>
+              <div>{t('panel.search.failed')}</div>
+              <div style={{ fontSize: 11.5, opacity: 0.75, wordBreak: 'break-all' }}>
+                {error}
+              </div>
+            </div>
+          ) : (
+            <div className="empty">
+              <div className="empty-mark">{t('empty.mark.empty')}</div>
+              <div>{t('panel.search.empty')}</div>
+            </div>
+          )
         ) : (
           <div className="doc-columns">
             {hits.map((h, i) => {

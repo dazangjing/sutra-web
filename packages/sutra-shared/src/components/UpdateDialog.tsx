@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useT } from '../i18n/index.ts';
 import {
-  checkForUpdate,
   CURRENT_VERSION,
   MANUAL_UPDATE_LINKS,
-  TAGS_URL,
+  RELEASES_URL,
   formatVersion,
-  type UpdateCheckResult,
 } from '../lib/version.ts';
 
 interface Props {
@@ -18,18 +16,20 @@ interface Props {
   onClose: () => void;
 }
 
-/** 检查更新之态 */
-type Phase =
-  | { kind: 'checking' }
-  | { kind: 'done'; result: UpdateCheckResult };
-
 /**
- * 检查更新弹窗
+ * 更新弹窗 —— **离线模式**（不请求网络）
  *
- * 开启即自动检查一次（取仓库最新 tag，与本地版本比较）；
- * 结果分为「已是最新」「有新版本」「检查失败」三者。
+ * **为何离线** —— 本应用之定位为「**完全离线**」之阅读器，
+ * 功能上并无须联网检查版本；且「检查更新」之网络请求在
+ * **无网络权限**之环境下（鸿蒙端未声明 `ohos.permission.INTERNET`）
+ * 恒失败，只会让读者见到「检查失败：网络不通」之无益提示
+ * （AGC 机器检测即据此报「功能异常」—— HarmonyOS 7.0.0.111／nova 14）。
+ * 故**改为不请求网络**：径列当前版本与手动更新方式，
+ * 由读者自行下载安装。
  *
- * **手动更新链接恒在** —— 检查失败（离线）时亦可由此自行下载。
+ * **手动更新链接恒在** —— GitHub Releases 与百度网盘二者。
+ *
+ * ⚠ **两端同变** —— 桌面端亦同此（皆不联网）。
  */
 export default function UpdateDialog({
   currentVersion = CURRENT_VERSION,
@@ -37,18 +37,6 @@ export default function UpdateDialog({
   onClose,
 }: Props) {
   const t = useT();
-  const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
-
-  const runCheck = useCallback(async () => {
-    setPhase({ kind: 'checking' });
-    const result = await checkForUpdate(currentVersion);
-    setPhase({ kind: 'done', result });
-  }, [currentVersion]);
-
-  // 开启即检查一次
-  useEffect(() => {
-    void runCheck();
-  }, [runCheck]);
 
   // Escape 关闭
   useEffect(() => {
@@ -62,6 +50,14 @@ export default function UpdateDialog({
   const open = (url: string) => {
     if (onOpenUrl) onOpenUrl(url);
     else window.open(url, '_blank', 'noopener');
+  };
+
+  /** 各手动更新方式之说明（依链接之标识取对应之文案键） */
+  const descOf = (label: string): string => {
+    if (label === 'Baidu Netdisk' || label === '百度网盘') {
+      return t('dialog.update.link.pan', { code: 'dywe' });
+    }
+    return t('dialog.update.link.releases');
   };
 
   return (
@@ -88,48 +84,15 @@ export default function UpdateDialog({
 
         <div className="modal-body">
           <div className="update-status">
-            <span className="update-status-label">{t('dialog.update.current')}</span>
+            <span className="update-status-label">{t('dialog.update.currentLabel')}</span>
             <span className="mono update-version">{formatVersion(currentVersion)}</span>
           </div>
 
-          {phase.kind === 'checking' && (
-            <p className="update-message">{t('dialog.update.checking')}</p>
-          )}
-
-          {phase.kind === 'done' && phase.result.kind === 'latest' && (
-            <div className="update-result is-latest">
-              <p className="update-result-mark">✓</p>
-              <p className="update-message">{t('dialog.update.latest')}</p>
-              <p className="update-hint">
-                远端最新为 <span className="mono">{formatVersion(phase.result.version)}</span>。
-              </p>
-            </div>
-          )}
-
-          {phase.kind === 'done' && phase.result.kind === 'outdated' && (
-            <div className="update-result is-outdated">
-              <p className="update-result-mark">!</p>
-              <p className="update-message">{t('dialog.update.found')}</p>
-              <p className="update-hint">
-                最新为 <span className="mono">{formatVersion(phase.result.latest)}</span>
-                （当前 <span className="mono">{formatVersion(phase.result.version)}</span>），
-                请于下方下载安装。
-              </p>
-            </div>
-          )}
-
-          {phase.kind === 'done' && phase.result.kind === 'error' && (
-            <div className="update-result is-error">
-              <p className="update-result-mark">✕</p>
-              <p className="update-message">检查失败：{phase.result.message}</p>
-              <p className="update-hint">
-                应用的其余功能皆可离线使用；升级请自行前往下方链接下载。
-              </p>
-            </div>
-          )}
+          <p className="update-hint">{t('dialog.update.offlineNote')}</p>
 
           <section className="update-section">
             <h3 className="update-section-title">{t('dialog.update.manual')}</h3>
+            <p className="update-hint">{t('dialog.update.manualDesc')}</p>
             <div className="update-links">
               {MANUAL_UPDATE_LINKS.map((l) => (
                 <button
@@ -139,27 +102,21 @@ export default function UpdateDialog({
                   onClick={() => open(l.url)}
                 >
                   <span className="update-link-label">{l.label}</span>
-                  <span className="update-link-desc">{l.desc}</span>
+                  <span className="update-link-desc">{descOf(l.label)}</span>
                   <span className="update-link-url mono">{l.url}</span>
                 </button>
               ))}
               <button
                 type="button"
                 className="update-link"
-                onClick={() => open(TAGS_URL)}
+                onClick={() => open(RELEASES_URL)}
               >
                 <span className="update-link-label">{t('dialog.update.tag')}</span>
                 <span className="update-link-desc">{t('dialog.update.allTags')}</span>
-                <span className="update-link-url mono">{TAGS_URL}</span>
+                <span className="update-link-url mono">{RELEASES_URL}</span>
               </button>
             </div>
           </section>
-
-          {phase.kind === 'done' && (
-            <button type="button" className="update-recheck" onClick={() => void runCheck()}>
-              重新检查
-            </button>
-          )}
         </div>
       </div>
     </div>

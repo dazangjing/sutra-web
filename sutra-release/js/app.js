@@ -18,6 +18,10 @@
     arm64: 'arm64',
     universal: 'universal（不限架构）',
   };
+  /* 变体包之标识（如 Windows「7 兼容包」） */
+  var VARIANT = {
+    win7: '7 兼容版',
+  };
   var ALL_PLATFORMS = ['macos', 'windows', 'android', 'ios', 'ohos'];
 
   /* ── 系统识别 ─────────────────────────────────────────── */
@@ -53,7 +57,10 @@
     }
     if (/windows/i.test(ua)) {
       var warch = /arm64|aarch64/i.test(ua) ? 'arm64' : 'x64';
-      return Promise.resolve({ os: 'windows', arch: warch });
+      /* Windows 7 / 8 / 8.1 之 UA 皆报「Windows NT 6.x」——
+       * 若日后发布「7 兼容包」（内置固定版 WebView2 运行时），据此择取之 */
+      var legacy = /Windows NT 6\.[01]/.test(ua);
+      return Promise.resolve({ os: 'windows', arch: warch, legacy: legacy });
     }
     if (/macintosh|mac os x/i.test(ua) || /^mac/.test(plat)) {
       return macArch().then(function (arch) {
@@ -80,14 +87,23 @@
   function pickPackages(packages, sys) {
     var same = packages.filter(function (p) { return p.platform === sys.os; });
     if (!same.length) return { state: 'none', same: same };
+    /* 旧版 Windows：择「7 兼容包」（内置固定版 WebView2 运行时） */
+    if (sys.legacy) {
+      var compat = same.filter(function (p) {
+        return p.variant === 'win7' && (!sys.arch || p.arch === sys.arch);
+      })[0];
+      if (compat) return { state: 'match', pick: compat, same: same };
+    }
     if (!sys.arch) {
       /* 架构未能判定：该平台仅有一款则予之（页面附提示），多款则列供择取 */
       if (same.length === 1) return { state: 'match', pick: same[0], same: same, archUnknown: true };
       return { state: 'arch-unknown', same: same };
     }
-    var exact = same.find(function (p) { return p.arch === sys.arch; });
+    /* 同架构者取标准包（无变体标识者）优先，变体包次之 */
+    var exact = same.filter(function (p) { return p.arch === sys.arch && !p.variant; })[0];
+    if (!exact) exact = same.filter(function (p) { return p.arch === sys.arch; })[0];
     if (exact) return { state: 'match', pick: exact, same: same };
-    var universal = same.find(function (p) { return p.arch === 'universal'; });
+    var universal = same.filter(function (p) { return p.arch === 'universal'; })[0];
     if (universal) return { state: 'match', pick: universal, same: same };
     return { state: 'arch-missing', same: same, want: sys.arch };
   }
@@ -139,11 +155,17 @@
     return a;
   }
 
+  function variantLabel(pkg) {
+    if (!pkg.variant) return '';
+    var v = VARIANT[pkg.variant];
+    return v ? ' · ' + v : ' · ' + pkg.variant;
+  }
+
   function pkgRowHtml(pkg) {
     var main = el('div', 'pkg-main');
     var file = el('p', 'pkg-file', pkg.name);
     main.appendChild(file);
-    var meta = el('p', 'pkg-meta', PLAT[pkg.platform] + ' · ' + ARCH[pkg.arch] + ' · v' + pkg.version + ' · ' + humanSize(pkg.size));
+    var meta = el('p', 'pkg-meta', PLAT[pkg.platform] + variantLabel(pkg) + ' · ' + ARCH[pkg.arch] + ' · v' + pkg.version + ' · ' + humanSize(pkg.size));
     main.appendChild(meta);
     var sha = el('p', 'pkg-sha', 'SHA-256  ' + pkg.sha256);
     main.appendChild(sha);
@@ -242,7 +264,7 @@
     var tbody = document.createElement('tbody');
     packages.forEach(function (p) {
       var tr = document.createElement('tr');
-      tr.appendChild(el('td', 'plat', PLAT[p.platform] || p.platform));
+      tr.appendChild(el('td', 'plat', (PLAT[p.platform] || p.platform) + variantLabel(p)));
 
       var tdFile = el('td', 'fname');
       var a = document.createElement('a');
@@ -297,8 +319,8 @@
   function init() {
     getManifest()
       .then(function (m) {
-        var badge = document.getElementById('ver-badge');
-        if (m.version) badge.textContent = 'v' + m.version;
+        var ver = document.getElementById('pkg-version');
+        if (ver && m.version) ver.textContent = 'v' + m.version;
         return detectSystem().then(function (sys) {
           renderInstall(sys, m.packages || []);
           renderPackages(m.packages || []);
@@ -310,11 +332,45 @@
       });
   }
 
+  /* ── 复制（提取码等）─────────────────────────────────────
+   * 按钮上书 data-copy="<文本>" 者，点击即复制之。
+   */
+  function initCopy() {
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      var btn = t && t.closest ? t.closest('[data-copy]') : null;
+      if (!btn) return;
+      var text = btn.getAttribute('data-copy') || '';
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = old; }, 1600);
+      };
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (err) { /* 忽略 */ }
+        document.body.removeChild(ta);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(fallback);
+      } else {
+        fallback();
+      }
+    });
+  }
+
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', init);
+      document.addEventListener('DOMContentLoaded', function () {
+        init();
+        initCopy();
+      });
     } else {
       init();
+      initCopy();
     }
   }
 

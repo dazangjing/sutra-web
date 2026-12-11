@@ -30,11 +30,11 @@ export const TAGS_URL = `https://github.com/${UPDATE_REPO}/tags`;
 /** GitHub releases 之网址（手动下载之一） */
 export const RELEASES_URL = `https://github.com/${UPDATE_REPO}/releases`;
 
-/** 百度网盘（手动下载之二；提取码 `bdsq`） */
-export const BAIDU_PAN_URL = 'https://pan.baidu.com/s/1EJqwxpdErqAB4PKvv0IKtA?pwd=bdsq';
+/** 百度网盘（手动下载之二；提取码 `dywe`） */
+export const BAIDU_PAN_URL = 'https://pan.baidu.com/s/1ojfNYdX7Zm1vaUSOplV_cQ?pwd=dywe';
 
 /** 百度网盘之提取码 */
-export const BAIDU_PAN_CODE = 'bdsq';
+export const BAIDU_PAN_CODE = 'dywe';
 
 /** 检查更新之超时（毫秒）—— 免网络不通时久候 */
 const FETCH_TIMEOUT_MS = 8000;

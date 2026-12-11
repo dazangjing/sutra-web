@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useT } from 'sutra-shared/i18n';
 import { collections } from 'sutra-shared/lib/collections';
 import { useSpacePaging } from 'sutra-shared/lib/space-paging';
-import { computeDivisionRows, computeGroupStats } from 'sutra-shared/lib/stats';
+import { computeDivisionRows, computeGroupStats, GROUP_I18N_KEY } from 'sutra-shared/lib/stats';
 import type { CorpusInfo, DocMeta, Route } from 'sutra-shared/lib/types';
 import ImageMark from 'sutra-shared/components/ImageMark';
 
@@ -60,6 +60,32 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
     () => docs.filter((d) => d.guide).slice(0, 8),
     [docs],
   );
+
+  /**
+   * 归类名之译文 —— 归类（经／律／论…）在 `DIVISION_GROUP` 中为中文，
+   * 界面须显示译文，故取 `GROUP_I18N_KEY` 之键译之。
+   * 未知之归类则**原样显示**（不致因缺译而空）。
+   */
+  const groupLabel = (group: string): string => {
+    const key = GROUP_I18N_KEY[group];
+    return key ? t(key) : group;
+  };
+
+  /**
+   * 专辑／分类之**介绍文字** —— 取 i18n 译文（`album.<slug>.desc`），
+   * 无译文者则**回落**原 `desc`（中文）。
+   *
+   * **为何须译** —— 介绍文字乃面向读者之说明，非专名
+   * （专辑名、宗派名、部类名方是专名，不译）；
+   * 英文界面下留中文整段，即成「同页中英混显」
+   * （AGC 机器检测即报此）。
+   */
+  const albumDesc = (slug: string, fallback: string): string => {
+    const key = `album.${slug}.desc`;
+    const v = t(key);
+    // `t()` 对未定义之键返回其键本身 —— 故须判断
+    return v === key ? fallback : v;
+  };
 
   const openDoc = (id: string) => onNavigate({ kind: 'doc', id });
 
@@ -168,8 +194,11 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
             <h2>{t('home.stats.title')}</h2>
             <span className="home-section-rule" />
             <span className="home-section-meta mono">
-              {totalWorks.toLocaleString('en-US')} 篇 · {totalJuan.toLocaleString('en-US')} 卷 ·{' '}
-              {totalChars.toLocaleString('en-US')} 字
+              {t('home.stats.meta', {
+                works: totalWorks.toLocaleString('en-US'),
+                juan: totalJuan.toLocaleString('en-US'),
+                chars: totalChars.toLocaleString('en-US'),
+              })}
             </span>
           </div>
 
@@ -178,12 +207,12 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
               <table className="home-table">
                 <thead>
                   <tr>
-                    <th>部类</th>
-                    <th>归类</th>
-                    <th className="ta-r">篇数</th>
-                    <th className="ta-r">卷数</th>
-                    <th className="ta-r">字数</th>
-                    <th className="home-table-bar-col">字数占比</th>
+                    <th>{t('home.statTable.division')}</th>
+                    <th>{t('home.statTable.group')}</th>
+                    <th className="ta-r">{t('home.statTable.works')}</th>
+                    <th className="ta-r">{t('home.statTable.juan')}</th>
+                    <th className="ta-r">{t('home.statTable.chars')}</th>
+                    <th className="home-table-bar-col">{t('home.statTable.charsPct')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -193,12 +222,13 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                         <strong className="serif">{row.name}</strong>
                       </td>
                       <td>
-                        <span className="mono home-table-group">{row.group}</span>
+                        <span className="mono home-table-group">{groupLabel(row.group)}</span>
                       </td>
                       <td className="ta-r mono">{row.works}</td>
                       <td className="ta-r mono home-dim">{row.juan || '—'}</td>
                       <td className="ta-r mono">
-                        {(row.chars / 1e4).toLocaleString('en-US', { maximumFractionDigits: 1 })} 万
+                        {(row.chars / 1e4).toLocaleString('en-US', { maximumFractionDigits: 1 })}{' '}
+                        {t('home.unit.wan')}
                       </td>
                       <td>
                         <span className="home-bar-cell">
@@ -220,15 +250,16 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                 <tfoot>
                   <tr>
                     <td>
-                      <strong className="serif home-total">合计</strong>
+                      <strong className="serif home-total">{t('home.statTable.total')}</strong>
                     </td>
                     <td>
-                      <span className="mono home-table-group">全部分类</span>
+                      <span className="mono home-table-group">{t('home.statTable.allGroups')}</span>
                     </td>
                     <td className="ta-r mono">{totalWorks.toLocaleString('en-US')}</td>
                     <td className="ta-r mono">{totalJuan.toLocaleString('en-US')}</td>
                     <td className="ta-r mono">
-                      {(totalChars / 1e4).toLocaleString('en-US', { maximumFractionDigits: 1 })} 万
+                      {(totalChars / 1e4).toLocaleString('en-US', { maximumFractionDigits: 1 })}{' '}
+                      {t('home.unit.wan')}
                     </td>
                     <td>
                       <span className="home-bar-cell">
@@ -246,9 +277,9 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
             <aside className="home-aside">
               {/* 归类环图 */}
               <div className="home-donut-card">
-                <p className="home-card-label mono">CATEGORIES · 归类</p>
+                <p className="home-card-label mono">{t('home.donut.label')}</p>
                 <div className="home-donut">
-                  <svg viewBox="0 0 120 120" width="100%" height="100%" role="img" aria-label="归类占比">
+                  <svg viewBox="0 0 120 120" width="100%" height="100%" role="img" aria-label={t('home.donut.aria')}>
                     <circle cx="60" cy="60" r="46" fill="none" stroke="var(--yzj-line-2)" strokeWidth="13" />
                     {groups.map((g, i) => {
                       const total = groups.reduce((s, x) => s + x.value, 0);
@@ -277,14 +308,14 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                       {totalWorks.toLocaleString('en-US')}
                     </text>
                     <text x="60" y="74" textAnchor="middle" className="home-donut-label">
-                      篇
+                      {t('home.unit.works')}
                     </text>
                   </svg>
                 </div>
                 <ul className="home-donut-legend">
                   {groups.map((g) => (
                     <li key={g.name}>
-                      <span>{g.name}</span>
+                      <span>{groupLabel(g.name)}</span>
                       <span className="mono">{g.value}</span>
                     </li>
                   ))}
@@ -297,7 +328,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                 <ul className="home-section-list">
                   {groups.map((g) => (
                     <li key={g.name}>
-                      <span className="home-section-tag">{g.name}</span>
+                      <span className="home-section-tag">{groupLabel(g.name)}</span>
                       <span className="home-section-desc">{g.desc}</span>
                       <span className="mono home-section-count">{g.value}</span>
                     </li>
@@ -308,22 +339,22 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
           </div>
 
           <p className="home-note">
-            ※ 统计依 CBETA 佛典数据库语料实算（单档体量上限 150 KB，另含经典导读必备之整部大藏）；各藏本编次略有出入，仅供浏览参考。
+            {t('home.stats.note')}
           </p>
         </section>
 
         {/* ══ 藏经来源脉络 ══ */}
         <section className="home-section">
           <div className="home-section-head">
-            <h2>藏经来源脉络</h2>
+            <h2>{t('home.lineage.title')}</h2>
             <span className="home-section-rule" />
-            <span className="home-section-meta mono">实线＝承袭／底本　虚线＝增补／汇入</span>
+            <span className="home-section-meta mono">{t('home.lineage.legend')}</span>
           </div>
 
           <figure className="home-lineage">
             <img
               src="images/sutra-lineage.webp"
-              alt="CBETA 藏经来源脉络图"
+              alt={t('home.lineage.alt')}
               loading="lazy"
               decoding="async"
               width={2560}
@@ -335,9 +366,9 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
         {/* ══ 一级分类 ══ */}
         <section className="home-section">
           <div className="home-section-head">
-            <h2>一级分类</h2>
+            <h2>{t('home.cats.title')}</h2>
             <span className="home-section-rule" />
-            <span className="home-section-meta mono">经 · 律 · 论 · 注疏史料 · 南传 · 近代</span>
+            <span className="home-section-meta mono">{t('home.cats.legend')}</span>
           </div>
 
           <div className="home-cat-grid">
@@ -359,11 +390,13 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                 >
                   <div className="home-cat-top">
                     <span className="home-cat-glyph serif">{col.glyph}</span>
-                    <span className="mono home-cat-count">{count.toLocaleString('en-US')} 篇</span>
+                    <span className="mono home-cat-count">
+                      {count.toLocaleString('en-US')} {t('home.unit.works')}
+                    </span>
                   </div>
                   <h3 className="home-cat-name serif">{col.name}</h3>
                   <p className="home-cat-en mono">{col.en}</p>
-                  <p className="home-cat-desc">{col.desc}</p>
+                  <p className="home-cat-desc">{albumDesc(col.slug, col.desc)}</p>
                   <ul className="home-cat-docs">
                     {first.slice(0, 3).map((d) => (
                       <li key={d.id}>
@@ -379,7 +412,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                     className="home-cat-enter"
                     onClick={() => onNavigate({ kind: 'collection', slug: col.slug })}
                   >
-                    进入分类
+                    {t('home.cat.enter')}
                     <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
                       <path
                         d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"
@@ -402,7 +435,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
               <h3>{t('home.albumsTitle')}</h3>
               <span className="home-section-rule" />
               <span className="home-section-meta mono">
-                {albums.length} 个 · 一级分类
+                {t('home.albums.meta', { n: albums.length })}
               </span>
             </div>
 
@@ -428,7 +461,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                         </span>
                       </span>
                       <span className="home-album-en mono">{a.en}</span>
-                      <span className="home-album-desc">{a.desc}</span>
+                      <span className="home-album-desc">{albumDesc(a.slug, a.desc)}</span>
                     </span>
                   </button>
                 );
@@ -447,9 +480,9 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
         {featured.length > 0 && (
           <section className="home-section">
             <div className="home-section-head">
-              <h2>精选导读</h2>
+              <h2>{t('home.featured.title')}</h2>
               <span className="home-section-rule" />
-              <span className="home-section-meta mono">附义理提要</span>
+              <span className="home-section-meta mono">{t('home.featured.legend')}</span>
             </div>
 
             <ol className="home-featured">
@@ -464,7 +497,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                       </span>
                       <span className="home-feature-meta mono">
                         {d.canon} · {d.division}
-                        {d.juanCount > 0 && ` · ${d.juanCount} 卷`}
+                        {d.juanCount > 0 && ` · ${t('home.featured.juan', { n: d.juanCount })}`}
                       </span>
                       {d.summary && <span className="home-feature-summary">{d.summary}</span>}
                     </span>

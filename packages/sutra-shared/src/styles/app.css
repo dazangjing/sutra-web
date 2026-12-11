@@ -39,13 +39,14 @@
   gap: 9px;
 }
 
-/* 圆相闭环：标题栏之徽 */
-.titlebar-seal {
+/* 标题栏之 LOGO —— 应用图标之形制（圆相闭环 + 阅字），
+   色值与环半径皆取自母本 `public/icon.png`（两端、宽窄屏皆显） */
+.titlebar-logo {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 26px;
   height: 26px;
-  color: var(--yzj-jade);
 }
 
 .titlebar-name {
@@ -131,6 +132,35 @@
   font-weight: 500;
 }
 
+/* ── 折叠式语言菜单（九档语种折叠为一项，展之方见）────────────
+   九档语种平铺则菜单过长（窄屏之下拉高度受限，易致溢出），
+   故折叠为「切换语言」一项；当前之语另于说明行标出，
+   读者无须翻检即知己身所处。 */
+.lang-switch-item {
+  position: relative;
+}
+
+.lang-switch-mark {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--yzj-ink-2);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* 展开之语种列表：略缩进，以示层级（属「切换语言」之下） */
+.titlebar-lang-menu .lang-list {
+  margin-left: 8px;
+  padding-left: 6px;
+  border-left: 1px solid var(--yzj-line-2);
+}
+
+.more-menu-group.lang-list {
+  margin-top: 0;
+  padding-top: 2px;
+  border-top: none;
+}
+
 .titlebar-settings-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -139,6 +169,11 @@
   right: 0;
   z-index: 100;
   min-width: 232px;
+  /* 菜单既长（「服务模式」组与「隐私声明」项加入后），
+     故限高而可滚 —— 否则小屏之上或溢出视口。 */
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 5px;
   border-radius: 10px;
   background: var(--yzj-surface);
@@ -178,6 +213,36 @@
   font-size: 11px;
   line-height: 1.5;
   color: var(--yzj-ink-2);
+}
+
+/* 设置菜单中之组（服务模式）与单选项 */
+.settings-menu-group {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--yzj-line-2);
+}
+
+.settings-menu-group-title {
+  padding: 5px 10px 3px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--yzj-ink-3);
+}
+
+.settings-menu-radio-mark {
+  display: inline-block;
+  width: 1.2em;
+  font-size: 11px;
+  color: var(--yzj-ink-3);
+}
+
+.settings-menu-item.is-active .settings-menu-label {
+  color: var(--yzj-jade);
+  font-weight: 500;
+}
+
+.settings-menu-item.is-active .settings-menu-radio-mark {
+  color: var(--yzj-jade);
 }
 
 /* ── 弹窗（遮罩 + 卡片）───────────────────────────────────────── */
@@ -661,20 +726,21 @@
   min-width: 0;
   /* 整体底色：较栏目略深 */
   background: var(--yzj-bg-soft);
-  padding: 10px;
+  /* **铺满**：上接顶栏、下接状态栏、左接侧栏、右抵窗缘 ——
+     上下无间隙，左右 margin 为 0（内容区 100% 宽）。
+     （旧为 `padding: 10px`，栏目前后左右各留一圈。） */
+  padding: 0;
   /* 兜底：内容区自身不外溢，滚动交予其内各栏 */
   overflow: hidden;
 }
 
-/* 内容栏目：铺满内容区（左右各留 10px），底色较整体略浅 */
+/* 内容栏目：铺满内容区（无圆角、无间隙），底色较整体略浅 */
 .app-main > .panel-head {
   background: var(--yzj-surface);
-  border-radius: 10px 10px 0 0;
 }
 
 .app-main > .panel-scroll {
   background: var(--yzj-surface);
-  border-radius: 0 0 10px 10px;
 }
 
 .panel-head {
@@ -973,8 +1039,8 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+  /* 铺满内容区：无圆角（否则四角露底而成隙） */
   background: var(--yzj-surface);
-  border-radius: 10px;
 }
 
 .reader-empty {
@@ -1025,6 +1091,19 @@
   gap: 4px;
   margin-left: auto;
   flex-shrink: 0;
+}
+
+/* 吸顶栏之字号钮（A−／A+）—— 视觉与桌面之度（28×28）相称，
+   然**命中区须足 44×44 pt**（移动端触控）；
+   故共享层定 28×28 之视觉，移动端平台层覆写为 44×44（见
+   `sutra-app/src/styles/platform.css`）。
+   （工具条内之 `.tool-btn` 基值仅 26×24，故此处另定。） */
+.reader-sticky-right .reader-size-btn {
+  min-width: 28px;
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
 }
 
 .reader-progress-num {
@@ -1355,6 +1434,75 @@
   color: var(--yzj-ink-3);
 }
 
+/* ── 章节目录（依古制章节法）────────────────────────────────────
+   目录项之「类目」（序文／品／分／章／节／卷／跋……）以小字
+   标于项首，层级则据 `level` 递进缩进 ——
+   俾读者一眼见「此卷之下有几分、几分之下有几品」。
+
+   ⚠ **锚定不着者禁点**（`disabled`）—— 点了不动，
+   读者以为其坏；故灰之，且不仿可点之态。 */
+.toc-item.toc-chapter {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-left: 9px;
+}
+
+.toc-item.toc-chapter.is-level2 {
+  padding-left: 9px;
+  font-size: 12.5px;
+  color: var(--yzj-ink);
+  font-weight: 600;
+}
+
+.toc-item.toc-chapter.is-level3 {
+  padding-left: 20px;
+  font-size: 12.5px;
+  color: var(--yzj-ink-2);
+}
+
+.toc-item.toc-chapter.is-level4 {
+  padding-left: 32px;
+  font-size: 12px;
+  color: var(--yzj-ink-2);
+}
+
+.toc-item.toc-chapter.is-level5 {
+  padding-left: 44px;
+  font-size: 11.5px;
+  color: var(--yzj-ink-3);
+}
+
+/* 类目之徽记（小字、淡色、不可选） */
+.toc-kind {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--yzj-panel-2);
+  color: var(--yzj-ink-3);
+  font-size: 10px;
+  line-height: 16px;
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* 题文：过长则截为两行 */
+.toc-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toc-item.toc-chapter:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.toc-item.toc-chapter:disabled:hover {
+  background: transparent;
+  color: inherit;
+}
+
 /* 正文区：唯一之滚动容器（标题吸顶，正文随之） */
 .reader-body-wrap {
   flex: 1;
@@ -1372,28 +1520,21 @@
   border-radius: 0;
   background: transparent;
   border: none;
-  /* 容器查询：字号依本栏宽度而定（宽度自动调节） */
-  container-type: inline-size;
 }
 
-/* 正文文字：左起铺满，右侧不留空白
-   —— 字号随栏宽自动伸缩，每行约四十字，窗口忽宽忽窄则字体随之；
-   --reader-ratio 为读者手动之倍率（A− / A+）。
-   不支持容器查询者退为固定字号。 */
+/* 正文文字：左起，纸面铺满 100%，**长段落限可读行宽**（58rem，
+   17px 时约 55 字一行）—— 超宽屏上若亦铺满，则一行八九十字，
+   目力往返易串行。篇首、篇末与工具条仍铺满内容区。
+   —— 字号恒由读者所定（`--reader-size`，A− / A+ 每次 ±1px，**不设上下限**）。
+   ⚠ 勿再引入「随栏宽自动伸缩 + clamp(14px, …, 30px)」之旧法 ——
+   窄屏（正文栏约 370px）算得之基准仅 9.25px，被 14px 下限锁死而
+   A− / A+ 皆无应；宽屏（栏宽约 1200px）算得 30px 已顶上限，A+ 亦无应
+   （此坑已踩，勿复）。 */
 .reader-paper > .prose-zen {
   width: 100%;
-  max-width: none;
+  max-width: 58rem;
   margin: 0;
   font-size: var(--reader-size, 17px);
-  font-size: clamp(
-    14px,
-    calc((100cqi / 40) * var(--reader-ratio, 1)),
-    30px
-  );
-}
-
-[data-theme='paper'] .reader {
-  box-shadow: 0 22px 50px -34px rgb(22 32 43 / 0.18);
 }
 
 .reader-para {
@@ -1481,8 +1622,6 @@
 .reader-col {
   flex: 1 1 50%;
   min-width: 0;
-  /* 各列自成一容器，字号依本列宽度伸缩（与单栏同法） */
-  container-type: inline-size;
 }
 
 .reader-col-zh {
@@ -1503,17 +1642,13 @@
   margin: 0 0 10px;
 }
 
-/* 列内正文：字号随列宽伸缩（--reader-ratio 为读者手动倍率） */
+/* 列内正文：字号恒由读者所定（与单栏同法，不设上下限）；
+   行宽之限与单栏同（58rem） */
 .reader-col > .prose-zen {
   width: 100%;
-  max-width: none;
+  max-width: 58rem;
   margin: 0;
   font-size: var(--reader-size, 17px);
-  font-size: clamp(
-    14px,
-    calc((100cqi / 40) * var(--reader-ratio, 1)),
-    30px
-  );
 }
 
 /* 繁体栏之载入提示 */
@@ -1852,6 +1987,12 @@
   letter-spacing: 0.14em;
   color: var(--yzj-ink-3);
   white-space: nowrap;
+  /* 题识长于窄屏之屏宽（英文界面尤甚，320px 下溢出 18px）——
+     故限其宽而以省略号收之，免其溢出视口
+     （横向溢出之误报；AGC 机器检测即以此判「布局异常」）。 */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── 启动态 ─────────────────────────────────────────────────── */
@@ -2095,9 +2236,12 @@
 }
 
 /* 窄屏：目录通览占满余宽 —— 故右侧二钮之 `margin-left: auto` 须去，
-   否则弹性空间归其，目录通览遂无地可陈。 */
+   否则弹性空间归其，目录通览遂无地可陈。
+   窄屏之右簇唯余「设置」一钮（检索框在「更多」之前，非在簇内），
+   故**不可收**（收则齿轮钮被裁去一像素）。 */
 .titlebar.is-compact .titlebar-right {
   margin-left: 0;
+  flex-shrink: 0;
 }
 
 .titlebar-nav-item {
@@ -2154,7 +2298,13 @@ button.titlebar-nav-item:hover,
 /* 量测容器：脱离文档流而量各目录项之真实宽度。
    须与 `.titlebar-nav` 同一样式（否则量得之宽与实陈者不符）。
    置于视口之内（`top:0;left:0`）而非视口外 —— 免被「无横向溢出」
-   之检视判为溢出之元素；然 `visibility: hidden` 且不纳于流，故无碍。 */
+   之检视判为溢出之元素；然 `visibility: hidden` 且不纳于流，故无碍。
+   ⚠ **须 `overflow: hidden` 且宽不过视口** —— 否则此容器自身之宽
+   （英文界面之六项约 430px）逾窄屏之视口（320–390px），
+   遂使文档之 scrollWidth 大于 clientWidth（横向溢出之误报；
+   AGC 机器检测即以此判「布局异常」）。
+   容器既裁之，其溢出便不外泄；而诸项 `flex-shrink: 0`，
+   故其 `offsetWidth` 仍为自然之宽，量测不失。 */
 .titlebar-nav-measure {
   position: absolute;
   top: 0;
@@ -2163,6 +2313,9 @@ button.titlebar-nav-item:hover,
   display: flex;
   align-items: center;
   gap: 1px;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
   white-space: nowrap;
@@ -2175,23 +2328,41 @@ button.titlebar-nav-item:hover,
   gap: 3px;
   margin-left: 12px;
   min-width: 0;
+  /* **整组不可压缩** —— 诸钮既 `flex-shrink: 0`，则组亦不可压，
+     否则组内之文字溢出组外而与「一级目录通览」重叠
+     （同「平板上元素重叠」之故）。空间不足时由 JS 折入「更多」。 */
+  flex-shrink: 0;
 }
 
 /* 顶栏右侧：检索（宽屏）、设置、切换 —— 恒居最右端 */
 /* 右侧簇：检索框＋语言＋设置＋主题。
    三个图标钮**紧相接**（gap 0）—— 顶部图标排列紧凑，
-   免语言钮加入后右端疏散。 */
+   免语言钮加入后右端疏散。
+   ⚠ **簇可收、唯检索框可收** —— 窗口窄时（英文界面之工具组尤宽）
+   须有可收之处，否则顶栏溢出而右端之钮被挤出视口；
+   检索框为输入框，其内容本可压缩（收窄者以省略号收其 placeholder）。
+   诸图标钮则**不可收**（收则其图变形）。 */
 .titlebar-right {
   display: flex;
   align-items: center;
   gap: 0;
   margin-left: auto;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.titlebar-right > .titlebar-btn,
+.titlebar-right > .titlebar-lang,
+.titlebar-right > .titlebar-settings {
   flex-shrink: 0;
 }
 
 /* 宽屏之检索框：置于「设置」下拉之前，稍留其间距（窄屏者不在此簇内） */
 .titlebar-right .titlebar-search {
   margin-right: 4px;
+  /* 可收（至 120px 止）—— 窄窗时让位于工具组，不令顶栏溢出 */
+  flex: 0 1 290px;
+  min-width: 120px;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -2439,6 +2610,11 @@ button.titlebar-nav-item:hover,
   letter-spacing: 0.5px;
   transition: all 0.2s;
   white-space: nowrap;
+  /* **不可压缩** —— 文字为 nowrap，若此钮被压窄于其文字之宽，
+     则文字溢出钮外而与相邻之钮**重叠**（AGC 机器检测即报平板上
+     「页面元素和内容重叠」，MatePad 11.5 S／API 26.0.1／英文界面）。
+     空间不足时宁使**整组**折入「更多」，亦不令其文字重叠。 */
+  flex-shrink: 0;
 }
 
 .titlebar-tool:hover {
@@ -2526,6 +2702,62 @@ button.titlebar-nav-item:hover,
   font-family: 'SF Mono', Menlo, monospace;
   font-size: 0.9em;
   color: var(--yzj-jade);
+}
+
+/* 隐私声明页：条目列表与注记块（正文页之通用排式） */
+.prose-list {
+  margin: 0 0 14px;
+  padding-left: 1.25em;
+  max-width: 46rem;
+  font-size: 13.5px;
+  line-height: 2.05;
+  color: var(--yzj-ink-2);
+}
+
+.prose-list li {
+  margin-bottom: 7px;
+  text-align: justify;
+}
+
+.prose-list li::marker {
+  color: var(--yzj-jade);
+}
+
+.prose-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 28px;
+  padding: 11px 15px;
+  max-width: 46rem;
+  border-left: 3px solid var(--yzj-jade);
+  border-radius: 0 8px 8px 0;
+  background: var(--yzj-panel-2);
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--yzj-ink-2);
+}
+
+.prose-note-sub {
+  font-size: 12px;
+  color: var(--yzj-ink-3);
+}
+
+/* 正文页内之文字钮（关于页之「隐私声明」入口） */
+.prose-link-btn {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--yzj-line-2);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--yzj-jade);
+  background: var(--yzj-panel-2);
+  transition: all 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.prose-link-btn:hover {
+  border-color: var(--yzj-jade);
 }
 
 /* 关于页之微信二维码（绿底横幅，故不衬底） */
@@ -2756,15 +2988,13 @@ button.titlebar-nav-item:hover,
   min-height: 0;
   overflow-y: auto;
   background: var(--yzj-surface);
-  border-radius: 10px;
 }
 
 .home {
   width: 100%;
-  /* 页面容器上限（版式约定 max-w-[1260px]）：超宽屏居中收窄，
-     其下诸板块皆流式，随容器宽窄自适 */
-  max-width: 1260px;
-  margin: 0 auto;
+  /* 页面容器**铺满**内容区（100%，左右 margin 为 0）：其下诸板块皆流式，
+     随容器宽窄自适；长段落另限行宽（见 `.home-lead` 等） */
+  margin: 0;
   padding: 0 28px 60px;
 }
 

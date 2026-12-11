@@ -76,13 +76,13 @@ def publish_site(root: str, dry_run: bool = False) -> ChannelResult:
     """重新部署发布站（GitHub Pages）。"""
     cmd = ["gh", "workflow", "run", "pages.yml"]
     if dry_run:
-        return ChannelResult("site", "发布站 yuezangjing.com", "auto", "skipped",
+        return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "skipped",
                              "将执行：" + " ".join(cmd))
     code, out = _run(cmd, root)
     if code != 0:
-        return ChannelResult("site", "发布站 yuezangjing.com", "auto", "failed",
+        return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "failed",
                              out.strip()[-500:] or f"退出码 {code}")
-    return ChannelResult("site", "发布站 yuezangjing.com", "auto", "done", "已触发部署")
+    return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "done", "已触发部署")
 
 
 def write_report(out_dir: str, version: str, results: list[ChannelResult],

@@ -30,7 +30,7 @@
 | 分类 | 图书 | `listing.*.json` 之 `category` |
 | 内容 | CBETA 中華電子佛典協會整理本；简 4,747 ＋ 繁 4,733 ＝ **9,480 篇**；完全离线；简繁一键切换 | 语料库（`md verify` 校验） |
 | 许可 | 代码 **MIT OR Apache-2.0**（择一）；语料 **CC BY-NC-SA 4.0**（全库无例外 —— 类别 B 已整体移除） | 根 `LICENSE`、两版语料 `LICENSE` |
-| 官网 | <https://yuezangjing.com/> | `CNAME`（GitHub Pages） |
+| 官网 | <https://www.yuezangjing.com/> | `CNAME`（GitHub Pages） |
 | 素材 | 图标与截图：`fastlane/metadata/android/`（en-US／zh-CN）；F-Droid 元数据：`sutra-release/fdroid/metadata/com.yuezangjing.read.yml`；上架文案：`dist/publish/<平台>/listing.{zh-CN,en}.md` | 管线 `bundle`／`listing` 阶段产出 |
 
 **版本字段六处**（管线 `preflight`「版本一致」所查，不符即阻断）：
@@ -50,7 +50,7 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 | 平台 | 渠道 | 产物 | 商店／入口 | 现状 |
 | --- | --- | --- | --- | --- |
 | `github` —— GitHub Releases | **自动**（管线实发） | dmg／apk／ipa／.app.zip／exe（Windows 由云端 CI 出 NSIS） | <https://github.com/dazangjing/sutra-web/releases> | `release.mjs` 全流程自动化；**v1.0.1 已发**（五件资产） |
-| `site` —— 发布站 yuezangjing.com | **自动**（管线实发） | — | <https://yuezangjing.com/> | 触发 `pages.yml` 部署；**v1.0.1 已部署** |
+| `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 触发 `pages.yml` 部署；**v1.0.1 已部署** |
 | `f-droid` —— F-Droid | 人工（材料已备） | apk（F-Droid 自源码构建） | <https://f-droid.org/> | 材料居 `sutra-release/fdroid/`；向 fdroiddata 提 PR 即收录 |
 | `apk-archive` —— 第三方 APK 站（APKPure／Uptodown／Aptoide） | 人工（材料已备） | apk | <https://apkpure.com/> 等 | 照 `dist/publish/apk-archive/UPLOAD.md` 提交 |
 | `google-play` —— Google Play | 人工（材料已备） | **aab**（`--aab` 出） | [Play Console](https://play.google.com/console) | 待开发者账号（$25）；**体积须先解**（apk 723 MB 逾 Play 单包 150 MB 上限 —— 须 Play Asset Delivery 或精简版，产品决策） |
@@ -79,7 +79,7 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 | 字段 | 值 |
 | --- | --- |
 | 开发者名称（商店所显） | 阅藏 |
-| 法定名称 | 传魁居士 / Jinkui |
+| 法定名称 | Shijinkui |
 | 主体类型 | **个人（individual）** —— 无邓白氏编码（`duns: null`） |
 | 法定地址 | 浙江省杭州市翠苑街道 |
 | 联系电话 | +8618806718330 |

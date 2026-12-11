@@ -1,0 +1,13 @@
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "fixedRuntime",
+        "path": "webview2-fixed"
+      },
+      "nsis": {
+        "installerHooks": "installer-hooks-win7.nsh"
+      }
+    }
+  }
+}

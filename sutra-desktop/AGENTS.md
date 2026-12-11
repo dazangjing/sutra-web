@@ -130,6 +130,14 @@
   母本之**逐字节副本**（同一 sha256），故改母本即两端同变。
 - **分类层级**：固定分类与专辑同为一级。两端皆自共享层
   `config/collections.ts` 引入，故一级目录恒同。
+- **章节目录（依古制章节法）** —— 篇首档（`head.json`）另含 `chapters`：
+  自 **CBETA XML** 直抽（工具链 `md chapters`），故含古制之章节名类
+  （序文／品／分／章／节／卷／跋），并**逐项锚定正文段落**（`para`）。
+  构建时须以 `--chapters <目录>` 传之（打包工具 `build-dist.mjs` 之
+  `ensureChapters` 自动生成并传）。Rust 侧 `DocHead.chapters`
+  （`Vec<ChapterItem>`，`para` 缺省为 -1）。
+  ⚠ **锚定不着者 `para` 为 -1，界上禁点** —— 点了不动，
+  读者以为其坏。
 - **语料管线**：`sutra-desktop/scripts/build-corpus.py` 是唯一入口，
   自语料库之阅读版（`sutra_md_zh/sutra_md/*.md`）生成桌面端语料包
   （段落化 JSON + 二进制倒排索引）。

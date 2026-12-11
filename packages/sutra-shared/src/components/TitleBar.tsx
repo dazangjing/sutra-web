@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { ACCENT_VAR } from '../lib/collections.ts';
-import { LOCALES, getLocale, setLocale, useT } from '../i18n/index.ts';
+import { LOCALES, setLocale, useLocale, useT } from '../i18n/index.ts';
 import type { Locale } from '../i18n/index.ts';
 import type { Route } from '../lib/types.ts';
+import { useIsNarrow } from '../lib/use-media-query.ts';
+import type { ServiceMode } from '../lib/service-mode.ts';
 
 /** 篇目之一节（卷／品） */
 export interface TocEntry {
@@ -45,6 +47,14 @@ interface Props {
   query: string;
   onQueryChange: (q: string) => void;
   onFocusSearch: () => void;
+  /**
+   * **回车即检索**（显式触发一次检索，不待输入之防抖）。
+   *
+   * 不传则回车无特别作用 —— 然此时「按回车检索不出内容」之疑起
+   * （读者按之，键盘收起而输入框失焦，状似无应）。
+   * 故两端皆传之（移动端尤须 —— 软键盘之「搜索」键即由此）。
+   */
+  onSubmitSearch?: (q: string) => void;
   onOpenShelf: () => void;
   /** 开启「已读」通览 */
   onOpenRead: () => void;
@@ -68,6 +78,17 @@ interface Props {
   onCheckUpdate: () => void;
   /** 「关于软件」（设置下拉菜单项） */
   onAboutSoftware: () => void;
+  /**
+   * 当前之服务模式（基本功能服务 / 全量功能服务）。
+   *
+   * **缺省为「全量功能服务」** —— 基本档之下不提供联网之附加功能
+   * （「检查更新」之项遂隐，见 `menuItems` 之构造）。
+   */
+  serviceMode?: ServiceMode;
+  /** 设定服务模式（择于「设置」下拉之「服务模式」组） */
+  onServiceModeChange?: (m: ServiceMode) => void;
+  /** 「隐私声明」（设置下拉菜单项；不传则不陈此项） */
+  onOpenPrivacy?: () => void;
   shelfCount: number;
   /** 已读之篇数 */
   readCount: number;
@@ -133,8 +154,12 @@ function menuNavKeys(e: React.KeyboardEvent<HTMLElement>): void {
     return;
   }
   const items = Array.from(
-    e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'),
-  );
+    e.currentTarget.querySelectorAll<HTMLElement>(
+      // 「服务模式」之两项为 `menuitemradio`（单选之语义），
+      // 故须一并纳入方向键之循环 —— 否则 ↑↓ 掠过之。
+      '[role="menuitem"],[role="menuitemradio"]',
+    ),
+  ).filter((el) => !el.hasAttribute('disabled'));
   if (!items.length) return;
   e.preventDefault();
   const cur = items.indexOf(document.activeElement as HTMLElement);
@@ -152,6 +177,7 @@ export default function TitleBar({
   query,
   onQueryChange,
   onFocusSearch,
+  onSubmitSearch,
   onOpenShelf,
   onOpenRead,
   onOpenHot,
@@ -162,6 +188,9 @@ export default function TitleBar({
   onExportMy,
   onCheckUpdate,
   onAboutSoftware,
+  serviceMode = 'full',
+  onServiceModeChange,
+  onOpenPrivacy,
   shelfCount,
   readCount,
   notesCount,
@@ -177,11 +206,53 @@ export default function TitleBar({
   openMoreSignal = 0,
 }: Props) {
   const t = useT();
-  const locale = getLocale();
+  // 须用响应式之 `useLocale()` —— `getLocale()` 为非响应式读取，
+  // 切语言时其值不随之变（现因 `useT()` 之订阅而侥幸正确，然乃巧合）。
+  const locale = useLocale();
+  /**
+   * 是否为**平板形态**（移动端而视口宽于 560px 者）。
+   *
+   * 移动端恒传 `compact`（一级目录入顶栏通览，故左栏不复存在），
+   * 然**平板横向空间充裕**，若仍同手机般将「书架」等工具深埋于
+   * 「更多」下拉之末（实测：该下拉内容 623px 超可视 458–520px，
+   * 「书架」项落在折叠线之下），读者遂「找不到收藏」
+   * （AGC 机器检测即报「平板上『收藏』按钮无法正常工作」——
+   *  HarmonyOS 7.0.0／MatePad 11.5 S／API 26.0.1）。
+   *
+   * 故平板之制：**一级目录仍通览顶栏**（`compact` 之义），
+   * 而**工具组平陈**于顶栏（「书架」直达），与桌面同形。
+   */
+  const isTablet = compact && !useIsNarrow();
+  /**
+   * 平板之**工具组**是否平陈于顶栏（「书架」直达）。
+   *
+   * **空间不足时折入「更多」** —— 顶栏之地有限，而工具组之钮
+   * **不可压缩**（压缩则钮内文字溢出钮外，与相邻之钮重叠；
+   * AGC 机器检测即报平板上「页面元素和内容重叠」——
+   * MatePad 11.5 S／API 26.0.1／英文界面）。
+   * 故不足时**整组**折入「更多」，而非令其挤作一团。
+   *
+   * ⚠ **平板上「工具组平陈」之制不可废** —— 否则「收藏」（书架）
+   * 深埋于「更多」下拉之末，读者「找不到收藏」
+   * （AGC 机器检测曾报「平板上『收藏』按钮无法正常工作」）。
+   * 故折叠之序为：**先折一级目录之通览**（其可全折入「更多」），
+   * **工具组则最后乃折**（且仅当顶栏实不容之）。
+   */
+  const [toolsFolded, setToolsFolded] = useState(false);
+  /** 工具组是否平陈于顶栏（平板且宽度足） */
+  const toolsInline = isTablet && !toolsFolded;
+  /** 顶栏本身（量其可用宽，判顶栏是否容得下工具组） */
+  const barRef = useRef<HTMLElement>(null);
+  /** 平板之工具组（量其自然宽） */
+  const toolsRef = useRef<HTMLDivElement>(null);
+  /** 工具组之自然宽（折叠后沿用末次所量，俾窗口变宽时得以复陈） */
+  const toolsWidthRef = useRef(0);
   // ── 设置（齿轮）下拉 ──────────────────────────────────────
   const [menuOpen, setMenuOpen] = useState(false);
   // ── 语言（地球）下拉 ──────────────────────────────────────
   const [langOpen, setLangOpen] = useState(false);
+  /** 语言**列表**之展开态（折叠式语言菜单） */
+  const [langListOpen, setLangListOpen] = useState(false);
   // ── 更多（三横）下拉 —— 窄屏时收纳一级目录与顶栏工具 ──────
   const [moreOpen, setMoreOpen] = useState(false);
   // ── 卷品目录（下拉） ──────────────────────────────────────
@@ -332,7 +403,16 @@ export default function TitleBar({
     }
   };
 
-  /** 设置菜单项（可扩展之列表） */
+  /**
+   * 设置菜单项（可扩展之列表）
+   *
+   * ⚠ **「版本与更新」于基本功能服务之下亦陈之** —— 该项**已改为离线**
+   * （径列当前版本与手动更新链接，不发出任何网络请求），故不违基本档
+   * 之约（不收集个人信息、不主动联网）；读者仍当随时得知当前版本与
+   * 升级之途。
+   * ⚠ **勿因其「含下载链接」而隐之** —— 链接须读者主动点击方离开
+   * 本应用，与「建议提交」之自动联网异。
+   */
   const menuItems: {
     key: string;
     label: string;
@@ -364,6 +444,25 @@ export default function TitleBar({
         setMenuOpen(false);
         onAboutSoftware();
       },
+    },
+  ];
+
+  /**
+   * 服务模式之两项（基本功能服务 / 全量功能服务）。
+   *
+   * 单选之语义（`menuitemradio`），故以 `aria-checked` 标其择。
+   * **恒陈之** —— 基本档之下亦须可复归全量档（否则用户无从复归）。
+   */
+  const serviceModeItems: { mode: ServiceMode; label: string; desc: string }[] = [
+    {
+      mode: 'basic',
+      label: t('titlebar.serviceMode.basic'),
+      desc: t('titlebar.serviceMode.basicDesc'),
+    },
+    {
+      mode: 'full',
+      label: t('titlebar.serviceMode.full'),
+      desc: t('titlebar.serviceMode.fullDesc'),
     },
   ];
 
@@ -430,26 +529,93 @@ export default function TitleBar({
   /**
    * 量测并定折叠之界。
    *
-   * 逐项累加其宽（`offsetWidth` 含内边距），逾顶栏可用之宽即止；
-   * 余者入「更多」。**至少陈一项**（盖全折则顶栏空然，无从知之）。
+   * **折叠之序（自先而后）**：
+   *
+   * ① **工具组**（仅平板）—— 顶栏之地不足时折入「更多」：
+   *    判据为「一级目录之通览**一项亦不容**」——
+   *    既不容，则宁舍工具组之平陈，使一级目录仍可通览
+   *    （否则顶栏只剩工具而导航全没，读者「找不到分类」）。
+   *    工具组既折，其诸工具（书架等）入「更多」之「功能」组
+   *    （该组置于菜单之首，故「书架」仍在一眼可及之处）。
+   * ② **一级目录之通览** —— 按实测之可用宽累加各项目之实宽，
+   *    逾其限者折入「更多」。
+   *    ⚠ **一项亦不容则全折**（旧法强陈一项，故其宽溢出通览条
+   *    而被裁切，读者见「首页」半截 —— 此亦「布局异常」之一）。
+   *
+   * **可用宽之算** —— 不据实测之通览条宽（其宽随状态而变，
+   * 推算另一状态时差一间隙即往复折叠 —— 此坑已踩），
+   * 而**自顶栏之构成算之**：内容宽 − 固定诸项之宽 − 间隙 − 工具组之宽。
+   * 如此，折叠与复陈之两判据互为反面，故无往复振荡。
    */
   const measureInline = useCallback(() => {
+    const bar = barRef.current;
     const strip = navStripRef.current;
     const measure = navMeasureRef.current;
-    if (!strip || !measure || nav.length === 0) return;
-    const avail = strip.clientWidth;
-    if (avail <= 0) return;
+    if (!bar || !strip || !measure || nav.length === 0) return;
+
+    // 量测容器内诸项之实宽（与实陈者同样式，故相符）
     const items = Array.from(measure.children) as HTMLElement[];
+    const widths = items.map((el) => el.offsetWidth);
+    const first = widths[0] ?? 0;
+
+    // ── 顶栏之构成（据此算可用宽） ──
+    const barCs = getComputedStyle(bar);
+    const gap = parseFloat(barCs.columnGap || barCs.gap || '0') || 0;
+    const barContent =
+      bar.clientWidth - parseFloat(barCs.paddingLeft || '0') - parseFloat(barCs.paddingRight || '0');
+    /** 固定诸项（品牌、检索、更多、设置）之宽之和（连其外边距） */
+    let fixedW = 0;
+    /** 顶栏之弹性项数（不含脱流之量测容器） */
+    let itemCount = 0;
+    for (const el of Array.from(bar.children) as HTMLElement[]) {
+      const cs = getComputedStyle(el);
+      if (cs.position === 'absolute') continue;
+      itemCount += 1;
+      if (el === strip || el === toolsRef.current) continue;
+      fixedW +=
+        el.offsetWidth + parseFloat(cs.marginLeft || '0') + parseFloat(cs.marginRight || '0');
+    }
+
+    // 工具组之自然宽（连其外边距；折叠时沿用末次所量）
+    const toolsEl = toolsRef.current;
+    if (toolsEl && toolsEl.offsetWidth > 0) {
+      const cs = getComputedStyle(toolsEl);
+      toolsWidthRef.current =
+        toolsEl.offsetWidth + parseFloat(cs.marginLeft || '0') + parseFloat(cs.marginRight || '0');
+    }
+    const toolsW = toolsWidthRef.current;
+
+    // 「工具组平陈」时，目录通览可得之宽（两种状态皆算此一值，
+    // 故两判据互为反面，无往复折叠之虞）
+    // 间隙之数随项数而变（工具组折叠则少一项、少一间隙）
+    const gapsInline = gap * (toolsInline ? itemCount - 1 : itemCount);
+    const gapsFolded = gap * (toolsInline ? itemCount - 2 : itemCount - 1);
+    const availInline = barContent - fixedW - toolsW - gapsInline;
+    const availFolded = barContent - fixedW - gapsFolded;
+
+    // ① 工具组平陈而目录一项亦不容者，折工具组入「更多」
+    if (toolsInline && availInline < first) {
+      setToolsFolded(true);
+      return;
+    }
+
+    // ② 工具组已折：若空间已足（容工具组 + 至少一项目录），则复陈之
+    if (!toolsInline && isTablet && availInline >= first) {
+      setToolsFolded(false);
+      return;
+    }
+
+    // ③ 一级目录之通览：按可用宽累加（**一项亦不容则全折**，免裁切）
+    const avail = Math.max(0, toolsInline ? availInline : availFolded);
     let used = 0;
     let count = 0;
-    for (const el of items) {
-      const w = el.offsetWidth;
+    for (const w of widths) {
       if (used + w > avail) break;
       used += w;
       count += 1;
     }
-    setInlineCount(Math.max(count, 1));
-  }, [nav.length]);
+    setInlineCount(count);
+  }, [nav.length, toolsInline, isTablet]);
 
   // 量测：目录项或顶栏宽度变化皆重算
   useLayoutEffect(() => {
@@ -545,17 +711,31 @@ export default function TitleBar({
       onMouseDown={(e) => e.stopPropagation()}
       onClick={compact ? () => inputRef.current?.focus() : undefined}
     >
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-        <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="10.5" cy="10.5" r="6.4" fill="none" />
-          <path d="M15.4 15.4 L20.4 20.4" />
-        </g>
+      <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M12.8 12.8 L17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
       <input
         ref={inputRef}
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         onFocus={onFocusSearch}
+        /**
+         * **回车即检索**（显式触发，不待防抖）。
+         *
+         * 平时「输入即出结果」（防抖 140 ms），然**回车须另有其事**：
+         * 移动端之软键盘「搜索/完成」键遂借此以 —— 读者按之即期结果立现，
+         * 且键盘收起（`blur`），免其遮住结果。
+         * 此前回车**全无作用**（读者以为「按了没用」）——
+         * 且于移动端，键盘之搜索键有时收起键盘而输入框失焦，
+         * 读者遂以为「检索不出内容」（此坑已踩，勿复）。
+         */
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          onSubmitSearch?.(query);
+          if (compact) inputRef.current?.blur();
+        }}
         placeholder={t('titlebar.search.placeholder')}
         aria-label={t('titlebar.search.aria')}
       />
@@ -576,159 +756,166 @@ export default function TitleBar({
     </div>
   );
 
+  /**
+   * 顶栏之工具组（大家热读／书架／已读／批注／纠错／建议）。
+   *
+   * **平板而顶栏之地不足者，折入「更多」** —— 此时本组移置于
+   * **量测容器**之内（脱流而裁剪，不碍版面），以量其自然宽：
+   * 俾窗口变宽时得以复陈；且**语言切换后其宽亦变**，
+   * 不复量则判据失准（此坑已踩：英文之宽 494px 沿用于中文，
+   * 致工具组折而不复）。
+   */
+  const toolsNode = (
+    <div className="titlebar-tools" ref={toolsRef}>
+      <button
+        type="button"
+        className="titlebar-tool"
+        onClick={onOpenHot}
+        title={t('titlebar.hot.title')}
+      >
+        <span className="serif">{t('titlebar.hot')}</span>
+      </button>
+      <button type="button" className="titlebar-tool" onClick={onOpenShelf} title={t('titlebar.shelf')}>
+        <span className="serif">{t('titlebar.shelf')}</span>
+        {shelfCount > 0 && <span className="titlebar-tool-count">({shelfCount})</span>}
+      </button>
+      <button
+        type="button"
+        className="titlebar-tool"
+        onClick={onOpenRead}
+        title={t('titlebar.read.title')}
+      >
+        <span className="serif">{t('titlebar.read')}</span>
+        {readCount > 0 && <span className="titlebar-tool-count">({readCount})</span>}
+      </button>
+      <button type="button" className="titlebar-tool" onClick={onOpenNotes} title={t('titlebar.notes')}>
+        <span className="serif">{t('titlebar.notes')}</span>
+        {notesCount > 0 && <span className="titlebar-tool-count">({notesCount})</span>}
+      </button>
+      <button type="button" className="titlebar-tool" onClick={onOpenErrata} title={t('titlebar.errata')}>
+        <span className="serif">{t('titlebar.errata')}</span>
+        {errataCount > 0 && <span className="titlebar-tool-count">({errataCount})</span>}
+      </button>
+      {showSuggest && (
+        <button
+          type="button"
+          className="titlebar-tool"
+          onClick={onOpenSuggest}
+          title={t('titlebar.suggest.title')}
+        >
+          <span className="serif">{t('titlebar.suggest')}</span>
+        </button>
+      )}
+
+      {/* 卷品层次目录：与诸工具同列（卷为组，品从之） */}
+      {toc.length > 0 && (
+        <div
+          ref={tocRef}
+          className="titlebar-toc"
+          data-tauri-drag-region="false"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className={`titlebar-toc-btn${tocOpen ? ' is-open' : ''}`}
+            onClick={() => setTocOpen((v) => !v)}
+            title={t('titlebar.toc.title')}
+            aria-expanded={tocOpen}
+          >
+            <span className="serif">{t('titlebar.toc')}</span>
+            <span className="mono titlebar-toc-count">{toc.length}</span>
+            <svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true">
+              <path
+                d="M1 1l4 4 4-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+
+          {tocOpen && (
+            <div className="titlebar-toc-panel">
+              {tocTree.map((group, gi) => (
+                <div key={gi} className="titlebar-toc-group">
+                  {group.volume && (
+                    <button
+                      type="button"
+                      className="titlebar-toc-item is-volume"
+                      onClick={() => {
+                        onTocSelect?.(group.volume!.i);
+                        setTocOpen(false);
+                      }}
+                      title={group.volume.text}
+                    >
+                      {group.volume.text}
+                    </button>
+                  )}
+                  {group.items.map((t) => (
+                    <button
+                      key={t.i}
+                      type="button"
+                      className="titlebar-toc-item is-section"
+                      onClick={() => {
+                        onTocSelect?.(t.i);
+                        setTocOpen(false);
+                      }}
+                      title={t.text}
+                    >
+                      {t.text}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <header
+      ref={barRef}
       className={`titlebar${compact ? ' is-compact' : ''}`}
       data-tauri-drag-region
     >
       <div className="titlebar-brand">
-        <span className="titlebar-seal" aria-hidden="true">
-          <svg viewBox="0 0 44 44" width="100%" height="100%">
-            <circle
-              className="enso-path"
-              cx="22"
-              cy="22"
-              r="18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-              pathLength="100"
-              strokeDasharray="100 0"
-            />
-            <circle
-              cx="22"
-              cy="22"
-              r="14.6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="0.9"
-              opacity="0.5"
-            />
+        {/* 品牌 LOGO —— 应用图标之形制（圆相闭环 + 阅字）。
+            色值与环半径皆实测自母本 `packages/sutra-shared/public/icon.png`
+            （与发布站之站点图标同一描摹），故与应用图标、启动图标同形。 */}
+        <span className="titlebar-logo" aria-hidden="true">
+          <svg viewBox="0 0 412 412" width="100%" height="100%">
+            <rect width="412" height="412" rx="74" fill="#2c3137" />
+            <circle cx="206" cy="206" r="153" fill="none" stroke="#68d8c0" strokeWidth="10" />
+            <circle cx="206" cy="206" r="121" fill="none" stroke="#3fa995" strokeWidth="3.5" />
+            <text
+              x="206"
+              y="206"
+              fontSize="100"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#68d8c0"
+              fontFamily="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif"
+            >
+              阅
+            </text>
           </svg>
         </span>
         <span className="titlebar-name">{t('app.name')}</span>
         <span className="titlebar-tag">{t('app.tagline')}</span>
       </div>
 
-      {/* 左：大家热读、书架、已读、批注、纠错、建议
-          —— 窄屏（移动端）则并入「更多」下拉，故此处不显。 */}
-      {!compact && (
-      <div className="titlebar-tools">
-        <button
-          type="button"
-          className="titlebar-tool"
-          onClick={onOpenHot}
-          title={t('titlebar.hot.title')}
-        >
-          <span className="serif">{t('titlebar.hot')}</span>
-        </button>
-        <button type="button" className="titlebar-tool" onClick={onOpenShelf} title={t('titlebar.shelf')}>
-          <span className="serif">{t('titlebar.shelf')}</span>
-          {shelfCount > 0 && <span className="titlebar-tool-count">({shelfCount})</span>}
-        </button>
-        <button
-          type="button"
-          className="titlebar-tool"
-          onClick={onOpenRead}
-          title={t('titlebar.read.title')}
-        >
-          <span className="serif">{t('titlebar.read')}</span>
-          {readCount > 0 && <span className="titlebar-tool-count">({readCount})</span>}
-        </button>
-        <button type="button" className="titlebar-tool" onClick={onOpenNotes} title={t('titlebar.notes')}>
-          <span className="serif">{t('titlebar.notes')}</span>
-          {notesCount > 0 && <span className="titlebar-tool-count">({notesCount})</span>}
-        </button>
-        <button type="button" className="titlebar-tool" onClick={onOpenErrata} title={t('titlebar.errata')}>
-          <span className="serif">{t('titlebar.errata')}</span>
-          {errataCount > 0 && <span className="titlebar-tool-count">({errataCount})</span>}
-        </button>
-        {showSuggest && (
-          <button
-            type="button"
-            className="titlebar-tool"
-            onClick={onOpenSuggest}
-            title={t('titlebar.suggest.title')}
-          >
-            <span className="serif">{t('titlebar.suggest')}</span>
-          </button>
-        )}
-
-        {/* 卷品层次目录：与诸工具同列（卷为组，品从之） */}
-        {toc.length > 0 && (
-          <div
-            ref={tocRef}
-            className="titlebar-toc"
-            data-tauri-drag-region="false"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className={`titlebar-toc-btn${tocOpen ? ' is-open' : ''}`}
-              onClick={() => setTocOpen((v) => !v)}
-              title={t('titlebar.toc.title')}
-              aria-expanded={tocOpen}
-            >
-              <span className="serif">{t('titlebar.toc')}</span>
-              <span className="mono titlebar-toc-count">{toc.length}</span>
-              <svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true">
-                <path
-                  d="M1 1l4 4 4-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-
-            {tocOpen && (
-              <div className="titlebar-toc-panel">
-                {tocTree.map((group, gi) => (
-                  <div key={gi} className="titlebar-toc-group">
-                    {group.volume && (
-                      <button
-                        type="button"
-                        className="titlebar-toc-item is-volume"
-                        onClick={() => {
-                          onTocSelect?.(group.volume!.i);
-                          setTocOpen(false);
-                        }}
-                        title={group.volume.text}
-                      >
-                        {group.volume.text}
-                      </button>
-                    )}
-                    {group.items.map((t) => (
-                      <button
-                        key={t.i}
-                        type="button"
-                        className="titlebar-toc-item is-section"
-                        onClick={() => {
-                          onTocSelect?.(t.i);
-                          setTocOpen(false);
-                        }}
-                        title={t.text}
-                      >
-                        {t.text}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-      )}
-
-      {/* 窄屏：「更多」下拉 —— 收纳一级目录与顶栏工具
-          （宽屏则此钮不显，各项仍平陈于顶栏与左栏）。 */}
       {/* 窄屏：顶栏「通览」—— 一级目录自左至右平陈
           （首页、大藏经、入门、禅宗、专辑、关于），
-          宽度不足者折入右侧之「更多」下拉。 */}
+          宽度不足者折入右侧之「更多」下拉。
+
+          ⚠ **须在品牌之后、工具组之前** —— 一级目录乃读者之主干，
+          当居顶栏之**左侧**（紧随品牌），工具组则退居其右。
+          曩者工具组在前（平板上工具组平陈，故一级目录被推至顶栏中段偏右，
+          读者「找不到分类」—— 此坑已踩，勿复）。 */}
       {compact && (
         <>
           {/* 量测容器：脱离文档流而量各项目之真实宽度 */}
@@ -738,6 +925,9 @@ export default function TitleBar({
                 <span className="serif">{item.label}</span>
               </span>
             ))}
+            {/* 折叠入「更多」之工具组 —— 移置于此，以量其自然宽
+                （脱流而裁剪，故不碍版面；见 `toolsNode` 之注）。 */}
+            {toolsFolded && toolsNode}
           </div>
 
           <nav ref={navStripRef} className="titlebar-nav" aria-label={t('titlebar.nav.aria')}>
@@ -819,6 +1009,14 @@ export default function TitleBar({
         </>
       )}
 
+      {/* 左：大家热读、书架、已读、批注、纠错、建议
+          —— 手机（窄屏）则并入「更多」下拉，故此处不显；
+             平板则平陈（「书架」直达，不深埋下拉）；
+             平板而顶栏实不容之者，折入「更多」（见 `toolsInline`）。
+          ⚠ **在窄屏之通览（一级目录）之后** —— 故平板上一级目录居左、
+             工具组居右（此坑已踩，勿复）。 */}
+      {(!compact || toolsInline) && toolsNode}
+
       {/* 窄屏：检索框置于「更多」下拉之前（宽屏则置于「设置」之前，见下） */}
       {compact && searchBox}
 
@@ -840,7 +1038,7 @@ export default function TitleBar({
             aria-expanded={moreOpen}
           >
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-              <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </g>
             </svg>
@@ -919,42 +1117,13 @@ export default function TitleBar({
                 </div>
               )}
 
-              {/* 外观与语言（窄屏时自顶栏移来 —— 顶栏之地不足以容
-                  三枚 44pt 之触控钮，故入「更多」） */}
-              <div className="more-menu-group">
-                <div className="more-menu-title">{t('titlebar.appearance.group')}</div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="more-menu-item"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    onToggleTheme();
-                  }}
-                >
-                  <span className="more-menu-label">
-                    {theme === 'ink' ? t('titlebar.theme.toPaper') : t('titlebar.theme.toInk')}
-                  </span>
-                </button>
-                {LOCALES.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    role="menuitem"
-                    className={`more-menu-item${l.id === locale ? ' is-active' : ''}`}
-                    aria-current={l.id === locale ? 'true' : undefined}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      setLocale(l.id as Locale);
-                    }}
-                  >
-                    <span className="more-menu-label">{l.label}</span>
-                    {l.id === locale && <span className="more-menu-count">✓</span>}
-                  </button>
-                ))}
-              </div>
-
-              {/* 功能（自顶栏工具组移来） */}
+              {/* 功能（自顶栏工具组移来）—— 平板上工具平陈于顶栏，故不复陈于此；
+                  唯平板而顶栏实不容之者（`toolsInline` 为假）方陈于此。
+                  ⚠ **此组置于「外观与语言」之上** —— 工具（书架／热读／已读）
+                  之用频于主题与语种，且下拉之高度有限（`max-height` 所限），
+                  置于其下则「书架」落于折叠线之下而不可达
+                  （AGC 机器检测曾报「平板上『收藏』按钮无法正常工作」）。 */}
+              {!toolsInline && (
               <div className="more-menu-group">
                 <div className="more-menu-title">{t('titlebar.nav.func')}</div>
                 {moreTools.map((it) => (
@@ -974,6 +1143,68 @@ export default function TitleBar({
                     )}
                   </button>
                 ))}
+              </div>
+              )}
+
+              {/* 外观与语言（窄屏时自顶栏移来 —— 顶栏之地不足以容
+                  三枚 44pt 之触控钮，故入「更多」） */}
+              <div className="more-menu-group">
+                <div className="more-menu-title">{t('titlebar.appearance.group')}</div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="more-menu-item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onToggleTheme();
+                  }}
+                >
+                  <span className="more-menu-label">
+                    {theme === 'ink' ? t('titlebar.theme.toPaper') : t('titlebar.theme.toInk')}
+                  </span>
+                </button>
+                {/* 折叠式语言菜单 —— 九档语种平铺则「更多」下拉过长
+                    （且窄屏之下拉高度受限），故折叠为「切换语言」一项，
+                    展之方见诸语种；当前之语另于项之说明行标出。 */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="more-menu-item lang-switch-item"
+                  aria-expanded={langListOpen}
+                  aria-controls="yzj-lang-list-more"
+                  onClick={() => setLangListOpen((v) => !v)}
+                >
+                  <span className="more-menu-label">{t('titlebar.lang.switch')}</span>
+                  <span className="more-menu-count">
+                    {LOCALES.find((l) => l.id === locale)?.label ?? ''}
+                  </span>
+                </button>
+                {langListOpen && (
+                  <div
+                    id="yzj-lang-list-more"
+                    className="more-menu-group lang-list"
+                    role="group"
+                    aria-label={t('titlebar.lang.list')}
+                  >
+                    {LOCALES.map((l) => (
+                      <button
+                        key={l.id}
+                        type="button"
+                        role="menuitem"
+                        className={`more-menu-item${l.id === locale ? ' is-active' : ''}`}
+                        aria-current={l.id === locale ? 'true' : undefined}
+                        onClick={() => {
+                          setMoreOpen(false);
+                          setLangListOpen(false);
+                          setLocale(l.id as Locale);
+                        }}
+                      >
+                        <span className="more-menu-label">{l.label}</span>
+                        {l.id === locale && <span className="more-menu-count">✓</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1004,7 +1235,7 @@ export default function TitleBar({
             aria-expanded={langOpen}
           >
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
-              <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="8.6" />
                 <path d="M3.4 12h17.2M12 3.4c2.4 2.5 3.6 5.4 3.6 8.6s-1.2 6.1-3.6 8.6c-2.4-2.5-3.6-5.4-3.6-8.6S9.6 5.9 12 3.4z" />
               </g>
@@ -1012,22 +1243,54 @@ export default function TitleBar({
           </button>
           {langOpen && (
             <div className="titlebar-lang-menu" role="menu" onKeyDown={menuNavKeys}>
-              {LOCALES.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  role="menuitem"
-                  className={`settings-menu-item${l.id === locale ? ' is-active' : ''}`}
-                  aria-current={l.id === locale ? 'true' : undefined}
-                  onClick={() => {
-                    setLocale(l.id as Locale);
-                    setLangOpen(false);
-                  }}
+              {/* 折叠式语言菜单 —— 九档语种既多，平铺则菜单过长
+                  （窄屏尤甚，下拉高度受限，易致溢出）。
+                  故折叠为「切换语言」一项，展之方见诸语种；
+                  当前之语另于项之说明行标出（不必翻检）。 */}
+              <button
+                type="button"
+                role="menuitem"
+                className="settings-menu-item lang-switch-item"
+                aria-expanded={langListOpen}
+                aria-controls="yzj-lang-list"
+                onClick={() => setLangListOpen((v) => !v)}
+              >
+                <span className="settings-menu-label">{t('titlebar.lang.switch')}</span>
+                <span className="settings-menu-desc">
+                  {t('titlebar.lang.current', {
+                    name: LOCALES.find((l) => l.id === locale)?.label ?? '',
+                  })}
+                </span>
+                <span className="lang-switch-mark" aria-hidden="true">
+                  {langListOpen ? '▾' : '▸'}
+                </span>
+              </button>
+              {langListOpen && (
+                <div
+                  id="yzj-lang-list"
+                  className="lang-list"
+                  role="group"
+                  aria-label={t('titlebar.lang.list')}
                 >
-                  <span className="settings-menu-label">{l.label}</span>
-                  {l.id === locale && <span className="settings-menu-desc">✓</span>}
-                </button>
-              ))}
+                  {LOCALES.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      role="menuitem"
+                      className={`settings-menu-item${l.id === locale ? ' is-active' : ''}`}
+                      aria-current={l.id === locale ? 'true' : undefined}
+                      onClick={() => {
+                        setLocale(l.id as Locale);
+                        setLangListOpen(false);
+                        setLangOpen(false);
+                      }}
+                    >
+                      <span className="settings-menu-label">{l.label}</span>
+                      {l.id === locale && <span className="settings-menu-desc">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1048,7 +1311,7 @@ export default function TitleBar({
             aria-label={t('titlebar.settings')}
             aria-expanded={menuOpen}
           >
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
               <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -1085,6 +1348,54 @@ export default function TitleBar({
                   {it.desc && <span className="settings-menu-desc">{it.desc}</span>}
                 </button>
               ))}
+
+              {/* 服务模式（基本功能服务 / 全量功能服务）—— 单选 */}
+              <div
+                className="settings-menu-group"
+                role="group"
+                aria-label={t('titlebar.serviceMode')}
+              >
+                <div className="settings-menu-group-title">{t('titlebar.serviceMode')}</div>
+                {serviceModeItems.map((it) => (
+                  <button
+                    key={it.mode}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={serviceMode === it.mode}
+                    className={`settings-menu-item${
+                      serviceMode === it.mode ? ' is-active' : ''
+                    }`}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onServiceModeChange?.(it.mode);
+                    }}
+                  >
+                    <span className="settings-menu-label">
+                      <span className="settings-menu-radio-mark" aria-hidden="true">
+                        {serviceMode === it.mode ? '●' : '○'}
+                      </span>
+                      {it.label}
+                    </span>
+                    <span className="settings-menu-desc">{it.desc}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* 隐私声明 */}
+              {onOpenPrivacy && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="settings-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenPrivacy();
+                  }}
+                >
+                  <span className="settings-menu-label">{t('titlebar.menu.privacy')}</span>
+                  <span className="settings-menu-desc">{t('titlebar.menu.privacy.desc')}</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1099,16 +1410,16 @@ export default function TitleBar({
           aria-label={t('titlebar.theme.aria')}
         >
           {theme === 'ink' ? (
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-              <circle cx="12" cy="12" r="4.8" fill="currentColor" />
-              <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-                <path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M19.4 4.6l-1.7 1.7M6.3 17.7l-1.7 1.7" />
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.2" fill="currentColor" />
+              <g stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+                <path d="M8 1v1.8M8 13.2V15M1 8h1.8M13.2 8H15M3.1 3.1l1.3 1.3M11.6 11.6l1.3 1.3M12.9 3.1l-1.3 1.3M4.4 11.6l-1.3 1.3" />
               </g>
             </svg>
           ) : (
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <path
-                d="M19.8 14.4A8.4 8.4 0 0 1 9.6 4.2 8.4 8.4 0 1 0 19.8 14.4Z"
+                d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8 5.6 5.6 0 1 0 13.2 9.6Z"
                 fill="currentColor"
               />
             </svg>

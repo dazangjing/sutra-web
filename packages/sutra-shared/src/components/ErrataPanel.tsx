@@ -85,7 +85,7 @@ export default function ErrataPanel({ local, onOpenDoc, onRemove }: Props) {
                 <div className="errata-quote">「{e.quote}」</div>
                 {e.note && <div className="errata-note">{e.note}</div>}
                 <div className="errata-meta mono">
-                  第 {e.paragraph + 1} 段 · {dateText(e.createdAt)}
+                  {t('reader.paragraphNo', { n: e.paragraph + 1 })} · {dateText(e.createdAt)}
                 </div>
               </div>
             ))}

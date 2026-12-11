@@ -78,6 +78,16 @@ export const VERSION_FILES = [
     read: (s) => s.match(/"version"\s*:\s*"([^"]+)"/)?.[1] ?? null,
     write: (s, v) => s.replace(/("version"\s*:\s*)"[^"]*"/, `$1"${v}"`),
   },
+  {
+    // 发布站首页之版本（首屏大字与页眉徽标同出此一处）
+    rel: 'sutra-release/index.html',
+    read: (s) => s.match(/data-current-version="([^"]+)"/)?.[1] ?? null,
+    write: (s, v) =>
+      s
+        .replace(/data-current-version="[^"]*"/, `data-current-version="${v}"`)
+        .replace(/(id="ver-badge"[^>]*>)[^<]*(<)/, `$1v${v}$2`)
+        .replace(/(id="hero-ver"[^>]*>)[^<]*(<)/, `$1v${v}$2`),
+  },
 ];
 
 const SEMVER = /^\d+\.\d+\.\d+$/;

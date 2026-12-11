@@ -590,30 +590,131 @@ fn write_pdf(path: String, data: Vec<u8>) -> Result<(), String> {
 
 /// 应用菜单：桌面端的基本仪式感。
 fn build_menu(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
-
-    let open = MenuItem::with_id(app, "open", "打开篇目", true, None::<&str>)?;
-    let export = MenuItem::with_id(app, "export", "导出书架…", true, Some("CmdOrCtrl+E"))?;
-    let search = MenuItem::with_id(app, "search", "检索…", true, Some("CmdOrCtrl+K"))?;
-    let fullscreen = MenuItem::with_id(app, "fullscreen", "全屏阅读", true, Some("CmdOrCtrl+Shift+F"))?;
-    let bigger = MenuItem::with_id(app, "bigger", "放大字号", true, Some("CmdOrCtrl+Plus"))?;
-    let smaller = MenuItem::with_id(app, "smaller", "缩小字号", true, Some("CmdOrCtrl+Minus"))?;
-    let sep = PredefinedMenuItem::separator(app)?;
-    let quit = PredefinedMenuItem::quit(app, Some("退出阅藏"))?;
-
-    // Tauri 2.12 的 with_items(app, text, enabled, items)。
-    // 各菜单项类型不同（MenuItem / PredefinedMenuItem），
-    // 故统一收为 &dyn IsMenuItem 方能同列。
-    let file_items: Vec<&dyn tauri::menu::IsMenuItem<_>> = vec![&open, &export, &sep, &quit];
-    let file_menu = Submenu::with_items(app, "文件", true, &file_items)?;
-
-    let view_items: Vec<&dyn tauri::menu::IsMenuItem<_>> =
-        vec![&search, &fullscreen, &sep, &bigger, &smaller];
-    let view_menu = Submenu::with_items(app, "阅读", true, &view_items)?;
-
-    let menu = Menu::with_items(app, &[&file_menu, &view_menu])?;
+    let menu = make_menu(app.handle())?;
     app.set_menu(menu)?;
     Ok(())
+}
+
+/// 菜单项之类别。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ItemKind {
+    /// 普通项：id、标题、加速键
+    Plain { id: &'static str, text: &'static str, accel: Option<&'static str> },
+    /// 分割线
+    Separator,
+    /// 系统标准编辑动作（剪切／复制／粘贴／全选）
+    Predefined(PredefinedAction),
+}
+
+/// 系统标准编辑动作。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PredefinedAction {
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    Quit,
+}
+
+/// 一栏菜单。
+struct SubmenuSpec {
+    title: &'static str,
+    items: &'static [ItemKind],
+}
+
+/// 菜单之规格 —— **与平台无关之纯数据**，故可于单元测试中直接断言。
+///
+/// 平台无关者，故不受 muda「平台菜单项只许主线程创建」之限；
+/// 且 `make_menu` 依此规格构造，二者不会相左。
+///
+/// ⚠ **「编辑」栏不可缺** —— macOS 之 ⌘X/⌘C/⌘V/⌘A 乃由**系统标准编辑菜单项**
+/// （`copy:`／`paste:` 等 responder 动作）承载者，非 WebView 自理。
+/// 一旦以自建菜单 `set_menu` 覆写系统菜单而无「编辑」栏，
+/// 则 ⌘C 无对应菜单项可派发，WebView 收不到 `copy:` 动作 ——
+/// **正文选中文字后按 ⌘C/Ctrl+C 便毫无反应**（此坑已踩，勿复）。
+const MENU_SPEC: &[SubmenuSpec] = &[
+    SubmenuSpec {
+        title: "文件",
+        items: &[
+            ItemKind::Plain { id: "open", text: "打开篇目", accel: None },
+            ItemKind::Plain { id: "export", text: "导出书架…", accel: Some("CmdOrCtrl+E") },
+            ItemKind::Separator,
+            ItemKind::Predefined(PredefinedAction::Quit),
+        ],
+    },
+    SubmenuSpec {
+        title: "编辑",
+        items: &[
+            ItemKind::Predefined(PredefinedAction::Cut),
+            ItemKind::Predefined(PredefinedAction::Copy),
+            ItemKind::Predefined(PredefinedAction::Paste),
+            ItemKind::Predefined(PredefinedAction::SelectAll),
+        ],
+    },
+    SubmenuSpec {
+        title: "阅读",
+        items: &[
+            ItemKind::Plain { id: "search", text: "检索…", accel: Some("CmdOrCtrl+K") },
+            ItemKind::Plain { id: "fullscreen", text: "全屏阅读", accel: Some("CmdOrCtrl+Shift+F") },
+            ItemKind::Separator,
+            ItemKind::Plain { id: "bigger", text: "放大字号", accel: Some("CmdOrCtrl+Plus") },
+            ItemKind::Plain { id: "smaller", text: "缩小字号", accel: Some("CmdOrCtrl+Minus") },
+        ],
+    },
+];
+
+/// 构造应用菜单（依 `MENU_SPEC`）。
+///
+/// 泛型化之故：单元测试须用 `tauri::test::MockRuntime`（无真实窗口），
+/// 故此处不写死 `Wry`。
+fn make_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+
+    /// 预定义项之标题（中文）—— 与规格一一对应。
+    fn predefined_text(action: PredefinedAction) -> Option<&'static str> {
+        match action {
+            PredefinedAction::Cut => Some("剪切"),
+            PredefinedAction::Copy => Some("复制"),
+            PredefinedAction::Paste => Some("粘贴"),
+            PredefinedAction::SelectAll => Some("全选"),
+            PredefinedAction::Quit => Some("退出阅藏"),
+        }
+    }
+
+    let mut submenus: Vec<Submenu<R>> = Vec::new();
+    for spec in MENU_SPEC {
+        // Tauri 2.12 的 with_items(app, text, enabled, items)。
+        // 各菜单项类型不同（MenuItem / PredefinedMenuItem），
+        // 故统一收为 &dyn IsMenuItem 方能同列。
+        let mut items: Vec<Box<dyn tauri::menu::IsMenuItem<R>>> = Vec::new();
+        for item in spec.items {
+            match item {
+                ItemKind::Plain { id, text, accel } => {
+                    items.push(Box::new(MenuItem::with_id(app, id, text, true, *accel)?));
+                }
+                ItemKind::Separator => {
+                    items.push(Box::new(PredefinedMenuItem::separator(app)?));
+                }
+                ItemKind::Predefined(action) => {
+                    let text = predefined_text(*action);
+                    let it = match action {
+                        PredefinedAction::Cut => PredefinedMenuItem::cut(app, text)?,
+                        PredefinedAction::Copy => PredefinedMenuItem::copy(app, text)?,
+                        PredefinedAction::Paste => PredefinedMenuItem::paste(app, text)?,
+                        PredefinedAction::SelectAll => PredefinedMenuItem::select_all(app, text)?,
+                        PredefinedAction::Quit => PredefinedMenuItem::quit(app, text)?,
+                    };
+                    items.push(Box::new(it));
+                }
+            }
+        }
+        let refs: Vec<&dyn tauri::menu::IsMenuItem<R>> =
+            items.iter().map(|b| b.as_ref()).collect();
+        submenus.push(Submenu::with_items(app, spec.title, true, &refs)?);
+    }
+
+    let refs: Vec<&dyn tauri::menu::IsMenuItem<R>> = submenus.iter().map(|s| s as _).collect();
+    Menu::with_items(app, &refs)
 }
 
 /// 前端与 Rust 之间的菜单事件桥接：
@@ -735,5 +836,78 @@ mod tests {
         assert_eq!(merge_progress(20, 0), 20);
         // 同值：不变
         assert_eq!(merge_progress(7, 7), 7);
+    }
+
+    /// 菜单须含「编辑」栏，且其中有复制项 —— 否则 ⌘C/Ctrl+C 无从派发。
+    ///
+    /// **此乃正文复制之根本**：macOS 之 ⌘C 由系统标准编辑菜单项
+    /// （`copy:` responder 动作）承载，非 WebView 自理；自建菜单若无
+    /// 「编辑」栏，则选中文本后按 ⌘C 毫无反应（此坑已踩，勿复）。
+    ///
+    /// 故此断言锁之：菜单结构一改而删去「编辑」栏，测试即红。
+    ///
+    /// 断言于**规格**（`MENU_SPEC`，纯数据）而非实际构建之菜单 ——
+    /// 后者须于主线程创建平台菜单项（muda 之限），而测试运行于子线程。
+    /// 规格与实建同源（`make_menu` 依规格构造），故断言规格即等效。
+    #[test]
+    fn test_menu_spec_has_edit_submenu_with_copy() {
+        let edit = MENU_SPEC
+            .iter()
+            .find(|s| s.title == "编辑")
+            .expect("菜单规格缺「编辑」栏 —— ⌘C/Ctrl+C 将无从派发");
+
+        assert!(
+            edit.items
+                .iter()
+                .any(|it| matches!(it, ItemKind::Predefined(PredefinedAction::Copy))),
+            "「编辑」栏缺「复制」项 —— ⌘C/Ctrl+C 将无从派发：{:?}",
+            edit.items
+        );
+
+        // 剪切／复制／粘贴／全选四者俱全（macOS 标准编辑菜单）
+        for action in [
+            PredefinedAction::Cut,
+            PredefinedAction::Copy,
+            PredefinedAction::Paste,
+            PredefinedAction::SelectAll,
+        ] {
+            assert!(
+                edit.items
+                    .iter()
+                    .any(|it| matches!(it, ItemKind::Predefined(a) if *a == action)),
+                "「编辑」栏缺 {action:?} 项"
+            );
+        }
+    }
+
+    /// 菜单规格之顶层三栏：文件／编辑／阅读。
+    #[test]
+    fn test_menu_spec_top_level_submenus() {
+        let titles: Vec<&str> = MENU_SPEC.iter().map(|s| s.title).collect();
+        assert_eq!(titles, vec!["文件", "编辑", "阅读"]);
+    }
+
+    /// 菜单项之 id 皆唯一 —— 否则 Rust 侧事件桥接将歧义。
+    #[test]
+    fn test_menu_spec_ids_are_unique() {
+        let mut ids: Vec<&str> = Vec::new();
+        for spec in MENU_SPEC {
+            for item in spec.items {
+                if let ItemKind::Plain { id, .. } = item {
+                    ids.push(id);
+                }
+            }
+        }
+        let mut sorted = ids.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), ids.len(), "菜单项 id 有重复：{ids:?}");
+        // 皆为前端所监听者
+        for id in &ids {
+            assert!(
+                ["open", "export", "search", "fullscreen", "bigger", "smaller"].contains(id),
+                "未知菜单项 id：{id}"
+            );
+        }
     }
 }

@@ -9,7 +9,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '../i18n/index.ts';
+// `tText` 者，组件之外（模块级之函数）取文案之静态函数 —— 彼处无钩子可呼
+import { t as tText, useT } from '../i18n/index.ts';
 // 注：`html2canvas` 与 `jsPDF` **不静态引入** —— 二者（含 DOMPurify）
 // 占主包 672 KB / 905 KB（74%），而 PDF 导出乃鲜用之操作。改为
 // `handleExport` 内 `await import(...)`，俾启动不解析此 672 KB。
@@ -649,6 +650,57 @@ export default function Reader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc?.id, restored, anchor]);
 
+  /**
+   * **待定位之章节**（目录点击而其段落尚未装载者）
+   *
+   * 正文分块装载 —— 远之段落随下滚方至。故读者点目录中一
+   * 尚未载之章节时，无元素可滚。
+   *
+   * **解法** —— 暂记其段号，**径直续取其块**（`onLoadMore`），
+   * 待其载毕（该段已现）再滚至其处。
+   *
+   * ⚠ **不可只滚至文末以触发续取** —— 续取之判准在 `scroll` 事件，
+   * 而文末未至时 `scrollTo` 或不触发（或滚不动，因内容未足一屏），
+   * 遂永待而不至（实测：点远端章节，scrollTop 不变 —— 此坑已踩）。
+   */
+  const pendingChapter = useRef<number | null>(null);
+  const pendingLoadTimer = useRef<number | undefined>(undefined);
+
+  const scrollToPendingChapter = useCallback(
+    (para: number) => {
+      pendingChapter.current = para;
+      // 续取至其段已现（每次续取后重试；至多 60 次，逾则罢）
+      let tries = 0;
+      const step = () => {
+        const target = pendingChapter.current;
+        if (target === null) return;
+        tries += 1;
+        if (tries > 60) {
+          pendingChapter.current = null;
+          return;
+        }
+        if (parasOf()[target]) {
+          pendingChapter.current = null;
+          parasOf()[target]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          return;
+        }
+        onLoadMore?.();
+        pendingLoadTimer.current = window.setTimeout(step, 120);
+      };
+      window.clearTimeout(pendingLoadTimer.current);
+      step();
+    },
+    [onLoadMore],
+  );
+
+  // 换篇则罢待定位（免旧篇之记遗留）
+  useEffect(() => {
+    return () => {
+      pendingChapter.current = null;
+      window.clearTimeout(pendingLoadTimer.current);
+    };
+  }, [doc?.id]);
+
   // 记录阅读进度（滚动时取当前视口顶部段落）
   useEffect(() => {
     if (!doc || !bodyRef.current || !restored) return;
@@ -796,10 +848,17 @@ export default function Reader({
    * 剪贴板 API 于非安全源（如鸿蒙 `resource://`）不可用，
    * 故回落 `execCommand('copy')` —— 以临时文本域承载所选。
    * 复制既成，浮层暂显「已复制」而自收。
+   *
+   * ⚠ **取文须用 `||` 而非 `??`** —— 点浮层之「复制」钮时，
+   * 按钮之 `mousedown` 已使正文选区折叠，`getSelection().toString()`
+   * 返回**空串**（非 null／undefined），故 `??` 之回落不触发，
+   * 而浮层所记之 `selection.quote`（选区建立时之备份）遂被忽略 ——
+   * 复制遂为空，无所复制（此坑已踩，勿复）。
+   * 故此处以 `||` 令空串亦回落至备份之引文。
    */
   const commitCopy = useCallback(async () => {
     const sel = window.getSelection();
-    const text = (sel?.toString() ?? selection?.quote ?? '').trim();
+    const text = (sel?.toString() || selection?.quote || '').trim();
     if (!text) return;
     let ok = false;
     try {
@@ -907,6 +966,26 @@ export default function Reader({
       .map((p, i) => ({ i, level: p.level, text: stripTags(p.t) }))
       .filter((t) => t.level >= 2 && t.level <= 3 && t.text.length > 0);
   }, [paras]);
+
+  /**
+   * **章节目录**（依古制章节法）
+   *
+   * 自 CBETA XML 直抽（工具链 `md chapters`），经篇首档（`head.json`）
+   * 而来，故含古制之章节名类：序文／品／分（流通分、序分……）／章／
+   * 节／卷／跋。
+   *
+   * **与卷品目录（`toc`）之别** —— 后者自阅读版之标题（h2/h3）派生，
+   * 只分两级；本者层级更细，且**逐项锚定正文段落**（`para`），
+   * 故点击即滚至其处。
+   *
+   * ⚠ **繁体模式不另取** —— 繁体篇目（`tw`）无其章节目录，
+   * 故繁体／对照模式下仍用卷品目录（勿显空面板）。
+   */
+  const chapters = useMemo(() => {
+    if (mode !== 'zh') return [];
+    const list = doc?.chapters ?? [];
+    return list.filter((c) => c.text.length > 0);
+  }, [doc?.chapters, mode]);
 
   // 发布目录（父组件置之于标题栏之目录框）
   //
@@ -1133,7 +1212,7 @@ export default function Reader({
                 {t('reader.emptyLoading')} {t('reader.emptyMotto')}
               </div>
               <div style={{ fontSize: 12, opacity: 0.7 }}>
-                自左侧目录择一篇，或于顶栏检索
+                {t('reader.emptyHint')}
               </div>
             </>
           )}
@@ -1154,6 +1233,29 @@ export default function Reader({
           </h1>
 
           <div className="reader-sticky-right">
+            {/* 字号钮（A−／A+）—— **置于吸顶栏**，俾长文滚动时
+                仍随时可调（此前置于篇首工具条，滚动即随文移出视口，
+                读者遂以为「按钮无功能」—— AGC 机器检测即报此：
+                「向下滚动 > 下一页 > 检查 A- 和 A+ 部分，A-和A+按钮
+                无功能」，HarmonyOS 7.0.0.111／nova 14／API 26）。 */}
+            <button
+              type="button"
+              className="tool-btn reader-size-btn"
+              onClick={() => onReaderSize(readerSize - 1)}
+              title={t('reader.fontSmaller')}
+              aria-label={t('reader.fontSmaller')}
+            >
+              A−
+            </button>
+            <button
+              type="button"
+              className="tool-btn reader-size-btn"
+              onClick={() => onReaderSize(readerSize + 1)}
+              title={t('reader.fontLarger')}
+              aria-label={t('reader.fontLarger')}
+            >
+              A+
+            </button>
             {progressPercent !== null && (
               <span
                 className="reader-progress-num mono"
@@ -1192,7 +1294,7 @@ export default function Reader({
           <div className="reader-info">
             <div className="reader-crumbs">
               <button type="button" className="reader-back" onClick={onBack}>
-                ← 返回{sourceLabel ? ` ${sourceLabel}` : '目录'}
+                ← {sourceLabel ? t('reader.backToSource', { label: sourceLabel }) : t('reader.backToToc')}
               </button>
               {collections.length > 0 && (
                 <span>
@@ -1219,52 +1321,34 @@ export default function Reader({
             <div className="reader-meta">
               {doc.canon && (
                 <span>
-                  藏经 <b>{doc.canon}</b>
+                  {t('reader.meta.canon')} <b>{doc.canon}</b>
                 </span>
               )}
               {doc.canonName && (
                 <span>
-                  藏名 <b>{doc.canonName}</b>
+                  {t('reader.meta.canonName')} <b>{doc.canonName}</b>
                 </span>
               )}
               {doc.division && (
                 <span>
-                  部类 <b>{doc.division}</b>
+                  {t('reader.meta.division')} <b>{doc.division}</b>
                 </span>
               )}
               {doc.juanCount > 0 && (
                 <span>
-                  卷数 <b>{doc.juanCount}</b>
+                  {t('reader.meta.juan')} <b>{doc.juanCount}</b>
                 </span>
               )}
               {doc.textLength > 0 && (
                 <span>
-                  字数 <b>{doc.textLength.toLocaleString('en-US')}</b>
+                  {t('reader.meta.chars')} <b>{doc.textLength.toLocaleString('en-US')}</b>
                 </span>
               )}
             </div>
 
-            {/* 工具条 */}
+            {/* 工具条 —— 字号钮（A−／A+）已移至**吸顶栏**
+                （长文滚动时仍随时可调），故此处不重复。 */}
             <div className="reader-toolbar">
-              <button
-                type="button"
-                className="tool-btn"
-                onClick={() => onReaderSize(Math.max(10, readerSize - 1))}
-                title={t('reader.fontSmaller')}
-                aria-label={t('reader.fontSmaller')}
-              >
-                A−
-              </button>
-              <button
-                type="button"
-                className="tool-btn"
-                onClick={() => onReaderSize(Math.min(26, readerSize + 1))}
-                title={t('reader.fontLarger')}
-                aria-label={t('reader.fontLarger')}
-              >
-                A+
-              </button>
-              <span className="tool-sep" />
               <span className="tool-seg" role="group" aria-label={t('reader.textLang')}>
                 <button
                   type="button"
@@ -1490,10 +1574,50 @@ export default function Reader({
 
               <span className="tool-spacer" />
 
-              {toc.length > 0 && (
+              {chapters.length > 0 && (
                 <details className="toc-menu">
                   <summary className="toc-summary">
-                    篇目
+                    {t('reader.tocItems')}
+                    <span className="mono" style={{ fontSize: 10, opacity: 0.7 }}>
+                      {chapters.length}
+                    </span>
+                  </summary>
+                  <div className="toc-panel">
+                    {chapters.map((c, k) => (
+                      <button
+                        key={`${c.para}-${k}`}
+                        type="button"
+                        className={`toc-item toc-chapter is-level${Math.min(c.level, 5)}${
+                          c.kind ? ` is-kind-${c.kind}` : ''
+                        }`}
+                        disabled={c.para < 0}
+                        title={c.kind ? `${c.kind}　${c.text}` : c.text}
+                        onClick={() => {
+                          if (c.para < 0) return;
+                          const el = parasOf()[c.para];
+                          if (el) {
+                            el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                            return;
+                          }
+                          // **目标段落尚未装载** —— 正文分块装载，
+                          // 远之段落随下滚方至。今无元素可滚，
+                          // 故先滚至**文末附近**以触发续取，
+                          // 待其载毕再滚至其处。
+                          scrollToPendingChapter(c.para);
+                        }}
+                      >
+                        {c.kind && <span className="toc-kind">{c.kind}</span>}
+                        <span className="toc-text">{c.text}</span>
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              )}
+
+              {chapters.length === 0 && toc.length > 0 && (
+                <details className="toc-menu">
+                  <summary className="toc-summary">
+                    {t('reader.tocItems')}
                     <span className="mono" style={{ fontSize: 10, opacity: 0.7 }}>
                       {toc.length}
                     </span>
@@ -1560,11 +1684,11 @@ export default function Reader({
         {showNotes && (
           <div className="reader-foot">
             <div className="sidebar-group-title" style={{ padding: '0 0 8px' }}>
-              批注（{annotations.length}）
+              {t('reader.notesHeading', { n: annotations.length })}
             </div>
             {annotations.length === 0 ? (
               <div style={{ fontSize: 12, color: 'var(--yzj-ink-3)', padding: '6px 2px' }}>
-                选中正文任意文字即可添加批注
+                {t('reader.notesHint')}
               </div>
             ) : (
               <div className="annotation-list">
@@ -1579,7 +1703,7 @@ export default function Reader({
                       )}
                       {a.note && <div className="annotation-note">{a.note}</div>}
                       <div style={{ marginTop: 5, fontSize: 10.5, opacity: 0.6 }} className="mono">
-                        第 {a.paragraph + 1} 段
+                        {t('reader.paragraphNo', { n: a.paragraph + 1 })}
                       </div>
                     </div>
                     <button
@@ -1682,7 +1806,7 @@ export default function Reader({
                   strokeLinejoin="round"
                 />
               </svg>
-              划线
+              {t('reader.underline')}
             </button>
             <button
               type="button"
@@ -1700,7 +1824,7 @@ export default function Reader({
                   strokeLinejoin="round"
                 />
               </svg>
-              纠错
+              {t('panel.errata.title')}
             </button>
             <button
               type="button"
@@ -1717,7 +1841,7 @@ export default function Reader({
                   strokeLinejoin="round"
                 />
               </svg>
-              批注
+              {t('panel.notes.title')}
             </button>
           </div>
 
@@ -1738,7 +1862,7 @@ export default function Reader({
                 onClick={commitAnnotation}
                 className="sel-pop-save"
               >
-                保存
+                {t('reader.save')}
               </button>
             </>
           )}
@@ -1757,7 +1881,7 @@ export default function Reader({
                 onClick={commitErrata}
                 className="sel-pop-save"
               >
-                提交纠错
+                {t('reader.submitErrata')}
               </button>
             </>
           )}
@@ -1768,7 +1892,7 @@ export default function Reader({
               onClick={commitUnderline}
               className="sel-pop-save"
             >
-              加横线
+              {t('reader.addUnderline')}
             </button>
           )}
         </div>
@@ -2224,7 +2348,7 @@ function sliceToA4Pages(canvas: HTMLCanvasElement, cutPoints: number[] = []): st
     page.width = canvas.width;
     page.height = pageH;
     const ctx = page.getContext('2d');
-    if (!ctx) throw new Error('无法创建分页画布');
+    if (!ctx) throw new Error(tText('reader.pdfCanvasFailed'));
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, page.width, pageH);
     ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, marginH, canvas.width, sliceH);

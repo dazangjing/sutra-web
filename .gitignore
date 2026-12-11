@@ -45,6 +45,12 @@ keys/
 *.jks
 *.keystore
 
+# ── WebView2 固定版运行时（Windows 7 兼容包用）────────────
+# 微软支持 Windows 7 之最后一条 WebView2 运行时（109 线，末版 109.0.1518.140），
+# 体量大（约 180MB）且可随时重取，故不入库；
+# 备置之法见 sutra-desktop/scripts/prepare-webview2-fixed.sh。
+sutra-desktop/src-tauri/webview2-fixed/
+
 # ── 发布站生成物（node sutra-release/build.mjs 再生）──────
 # packages/ 为指向 dist/ 之符号链接（dist 不入库，链接随机器而变）
 sutra-release/packages/

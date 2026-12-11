@@ -4,36 +4,40 @@
 **两端一体**，内置 CBETA 大藏经全量语料，**完全离线可用** —— 不联网、不上传、不追踪、不收费。
 
 本目录为版本发布站源码（静态站点、无框架、无构建依赖），部署于
-<https://yuezangjing.com>；站点依浏览器信息自动识别本机系统，直呈相应安装包。
+<https://www.yuezangjing.com>；站点依浏览器信息自动识别本机系统，直呈相应安装包。
 本 README 内容与站点「全部安装包」「大藏经概要」各节保持一致 —— 改其一须改其二。
 
-## 一、下载地址（当前版本 v1.0.0）
+## 一、下载地址（当前版本 v1.0.2）
 
-下表链接指向最新已发布之 [GitHub Release](https://github.com/dazangjing/sutra-web/releases/tag/v1.0.0)；
-站点清单由 `pages.yml` 自同一来源动态生成，线上以站点为准。发布新版本时同步更新本节。
+**首选：百度网盘** —— 全量安装包（文件名 `yuezang_dist`，提取码 `dywe`）：
 
-| 平台 | 安装包 | 架构 | 体积 | 下载 |
-| --- | --- | --- | --- | --- |
-| macOS | `sutra-macos-arm64-jk-v1.0.0.dmg` | arm64（Apple Silicon） | 770.9 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-macos-arm64-jk-v1.0.0.dmg) |
-| Windows | `sutra-windows-x64-jk-v1.0.0.exe` | x64（Intel） | 536.7 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-windows-x64-jk-v1.0.0.exe) |
-| Android | `sutra-android-universal-jk-v1.0.0.apk` | universal（不限架构） | 770.7 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-android-universal-jk-v1.0.0.apk) |
-| iOS | `sutra-ios-arm64-jk-v1.0.0.ipa` | arm64 | 771.8 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-ios-arm64-jk-v1.0.0.ipa) |
-| 鸿蒙 | `sutra-ohos-universal-jk-v1.0.0.app.zip` | universal（不限架构） | 834.6 MB | [下载](https://github.com/dazangjing/sutra-web/releases/download/v1.0.0/sutra-ohos-universal-jk-v1.0.0.app.zip) |
+<https://pan.baidu.com/s/1ojfNYdX7Zm1vaUSOplV_cQ?pwd=dywe>
 
-鸿蒙包下载后须先解压，再安装其中的 `.app`。iOS IPA 当前未签名，不能直接安装。
+亦可自 [GitHub Release](https://github.com/dazangjing/sutra-web/releases) 取各平台直链；
+站点清单由 `pages.yml` 自该源动态生成，线上以站点为准。发布新版本时同步更新本节。
 
-SHA-256 校验（与站点清单所载一致）：
+| 平台 | 安装包 | 架构 | 体积 |
+| --- | --- | --- | --- |
+| macOS | `sutra-macos-arm64-jk-v1.0.2.dmg` | arm64（Apple Silicon） | 723.9 MB |
+| Windows | `sutra-windows-x64-jk-v1.0.2.exe` | x64（Intel） | （云端 CI 出包） |
+| Android | `sutra-android-universal-jk-v1.0.2.apk` | universal（不限架构） | 723.9 MB |
+| iOS | `sutra-ios-arm64-jk-v1.0.2.ipa` | arm64 | 724.1 MB |
+| 鸿蒙 | `sutra-ohos-universal-jk-v1.0.2.app` | universal（不限架构） | 782.1 MB |
 
-- `sutra-macos-arm64-jk-v1.0.0.dmg`
-  `5712459ad92c80909105233c3369fc0052afd98aa1c4c2803fbec5a4f2c5447a`
-- `sutra-windows-x64-jk-v1.0.0.exe`
-  `d7e0e065f9c1458ec8e3c2941d2623dc4fad3c50ac2e90706d66d7dda82bc340`
-- `sutra-android-universal-jk-v1.0.0.apk`
-  `285da12ad1245302c3a108d3a044e9cb2e40674df6a32c197e25008bfd894643`
-- `sutra-ios-arm64-jk-v1.0.0.ipa`
-  `419199212a277e859fbc7aabd8be67b64a3a7d90ca591d519672d86d71469946`
-- `sutra-ohos-universal-jk-v1.0.0.app.zip`
-  `d741136ca7cdfa0d2c97df32f7ab0c59113bdd9ffe79eb44e0818a1b95029a30`
+鸿蒙包若下载为 zip 须先解压，再安装其中的 `.app`。iOS IPA 当前未签名，不能直接安装。
+
+SHA-256 校验（实测本地产物；与站点清单所载一致）：
+
+- `sutra-macos-arm64-jk-v1.0.2.dmg`
+  `928012c9cbc857cc0fbcc87cf31ef5f4173b724833f1d991a1a8176ce8080d33`
+- Windows 之 `sutra-windows-x64-jk-v1.0.2.exe` 由云端 CI 出包，
+  其 SHA-256 以 GitHub Release 资产之 `digest` 为准。
+- `sutra-android-universal-jk-v1.0.2.apk`
+  `dcb86f6af9ba9a90433b7006a9297db063afe45f0e3789f5f1614f584b1c1d8a`
+- `sutra-ios-arm64-jk-v1.0.2.ipa`
+  `2ba91d0d0e651cd974bfdab56e4a4e94693092a73b240f7045c4ff229bb29715`
+- `sutra-ohos-universal-jk-v1.0.2.app`
+  `a46f014f0db377d2002f0019375538a845f5309348ea4e8b8e5f571821ea5ef0`
 
 ## 二、内容与统计
 

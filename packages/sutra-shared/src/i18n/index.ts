@@ -181,6 +181,20 @@ export function useT(): (key: string, vars?: Record<string, string | number>) =>
   );
 }
 
+/**
+ * 取当前界面语言之**响应式**钩子。
+ *
+ * **为何须此** —— `getLocale()` 乃**非响应式**之读取（读模块级 `current`）。
+ * 组件内若直接调之，则其值于切语言时**不随之变**（除非该组件因别因
+ * 而重渲）。今组件多因 `useT()` 之订阅而「侥幸正确」，然此乃**巧合** ——
+ * 一旦该组件被 `React.memo` 包裹，或其 `useT()` 被别处取代，
+ * 则语言菜单之 ✓ 标记与「当前：某语」之说明行即失步。
+ * 故凡须读语言**值**之处（而非仅文案者），皆用此钩子。
+ */
+export function useLocale(): Locale {
+  return useSyncExternalStore(subscribe, getLocale, getLocale);
+}
+
 /** 初始化：读用户显择，并令 `<html lang>` 与之相合。 */
 export function initI18n(): void {
   const stored = readStored();
