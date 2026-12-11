@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 env:
-  CORPUS_RELEASE_TAG: corpus-v1.0.1
+  CORPUS_RELEASE_TAG: corpus-v1.0.3
 
 concurrency:
   group: app-release-${{ github.ref }}
