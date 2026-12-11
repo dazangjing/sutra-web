@@ -91,8 +91,16 @@ NODE
 # 解包 —— 于 POSIX 目录内为之（盘符路径之 glob 不可靠）。
 # ⚠ 须用 `-d`（解出至指定目录）—— Info-ZIP 之 unzip **无 `-C` 选项**
 #   （Windows CI 实测：`-C` 被当文件名模式，报「filename not matched」而 exit 11）。
+# Windows runner 未必预装 unzip，故以 Python 标准库作跨平台后备。
 cd "$archive_dir_posix"
-unzip -oq "$asset" -d "$workspace_posix"
+if command -v unzip >/dev/null 2>&1; then
+  unzip -oq "$asset" -d "$workspace_posix"
+elif command -v python >/dev/null 2>&1; then
+  python -m zipfile -e "$asset" "$workspace_win"
+else
+  echo "::error::Cannot extract corpus snapshot: neither unzip nor Python is available"
+  exit 127
+fi
 
 # ③ 解包后校 manifest：移动端语料包为硬校验（快照必含）；
 #    桌面端语料包为软校验 —— 本快照仅含移动端（F-Droid 只构建
