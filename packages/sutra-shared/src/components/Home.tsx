@@ -1,10 +1,10 @@
 import { useMemo, useRef } from 'react';
-import { useT } from 'sutra-shared/i18n';
-import { collections } from 'sutra-shared/lib/collections';
-import { useSpacePaging } from 'sutra-shared/lib/space-paging';
-import { computeDivisionRows, computeGroupStats, GROUP_I18N_KEY } from 'sutra-shared/lib/stats';
-import type { CorpusInfo, DocMeta, Route } from 'sutra-shared/lib/types';
-import ImageMark from 'sutra-shared/components/ImageMark';
+import { useT } from '../i18n/index.ts';
+import { collections } from '../lib/collections.ts';
+import { useSpacePaging } from '../lib/space-paging.ts';
+import { computeDivisionRows, computeGroupStats, GROUP_I18N_KEY } from '../lib/stats.ts';
+import type { CorpusInfo, DocMeta, Route } from '../lib/types.ts';
+import ImageMark from './ImageMark';
 
 interface Props {
   corpus: CorpusInfo | null;
@@ -16,9 +16,16 @@ interface Props {
 }
 
 /**
- * Web 站首页之各板块，桌面端依同一结构与文案。
+ * 首页之各板块，**两端共用**（桌面／移动）。
  *
- * 文案皆取自共享层之 i18n（`sutra-shared/i18n`），故随界面语言而变；
+ * ⚠ **曩者两端各存一份**（桌面 `src/components/Home.tsx` 与移动端同名者
+ * 逐行几乎相同 —— 实测 529 行中 528 行相同，仅差一句注释），
+ * 故改一处须改两处。今上提共享层，两端各留一薄壳。
+ *
+ * 平台之差异（桌面展侧栏之专辑组／移动开「更多」下拉）**经 prop 注入**
+ * （`onExpandAlbums`），故组件本身无平台之分。
+ *
+ * 文案皆取自共享层之 i18n，故随界面语言而变；
  * 「引文」（VERSE）则为**经文引用**，不作国际化（保留原文）。
  */
 const HERO_ACTIONS: { labelKey: string; kind: 'primary' | 'ghost'; route?: Route }[] = [

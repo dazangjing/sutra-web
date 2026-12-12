@@ -1989,7 +1989,7 @@ def main() -> int:
         # 「简体每篇于繁体须有对应档（只报告不阻断 —— 现存简体 4,745 篇、
         # 繁体缺 12 篇为预期，皆 G 系）」。故此十二篇列于白名单，
         # 不阻断；**白名单之外**有缺配者，方是真正之缺陷，阻断之。
-        unexpected = [m for m in missing_tw if m not in KNOWN_MISSING_TW]
+        unexpected = missing_tw_unexpected
         if unexpected:
             print(
                 f"错误：{len(unexpected)} 篇简体无繁体对应：{', '.join(unexpected)}"

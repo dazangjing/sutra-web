@@ -795,7 +795,18 @@ const main = async () => {
   }
   // `--hap` 则改产 `.hap`（侧载调试用）；默认产 `.app`（上架格式）
   const kind = process.argv.includes('--hap') ? 'hap' : 'app';
-  await syncWeb();
+  // `--no-sync`：跳过 syncWeb（磁盘紧张时，rawfile 已同步为最新者用之；
+  // 仍执行 writeManifest —— 唯写 manifest.json 一档）。
+  if (process.argv.includes('--no-sync')) {
+    if (!existsSync(join(RAWFILE, 'index.html'))) {
+      console.error('❌ --no-sync 而 rawfile/web 无内容 —— 请先完整同步一次（去掉 --no-sync）。');
+      process.exitCode = 1;
+      return;
+    }
+    console.log('已指定 --no-sync —— 跳过 Web 产物同步（rawfile 现状为准）。');
+  } else {
+    await syncWeb();
+  }
   await writeManifest();
   if (process.argv.includes('--build')) {
     const signingConfig = pickSigningConfig(process.argv.includes('--debug-sign'));

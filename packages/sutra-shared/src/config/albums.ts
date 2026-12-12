@@ -335,7 +335,3 @@ export const albums: Album[] = [
     keywords: ["图像特多之本", "密教与瑜伽仪轨", "寺志与山川图志", "图赞、像绘与造像量度", "史传与感应", "经疏论注中之图表"],
   },
 ];
-
-export const albumMap = Object.fromEntries(
-  albums.map((a) => [a.slug, a])
-) as Record<string, Album>;

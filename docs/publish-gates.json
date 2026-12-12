@@ -10,18 +10,21 @@
   },
   "_闸门 key 一览": {
     "app-filing": "APP 备案（工信部）",
-    "religious-filing": "宗教主管部门审核同意文件（APP 备案之附呈文件）",
-    "internet-religion-permit": "《互联网宗教信息服务许可证》",
-    "nppa-publish": "《网络出版服务许可证》",
-    "icp-filing": "ICP 备案号",
-    "software-copyright": "软件著作权登记证书",
+    "apple-religion-1-1-5": "Apple 指南 1.1.5：不得有煽动性宗教评论或误引经文",
     "content-rating": "内容分级问卷",
-    "data-safety": "数据安全表与隐私政策",
+    "data-safety": "数据安全表（Data safety）与隐私政策 URL",
+    "fdroid-binary": "F-Droid 收录方式（源码构建 or 二进制）",
+    "fdroid-corpus-license": "语料之授权举证（CC BY-NC-SA 4.0）",
+    "fdroid-floss": "依赖与构建工具皆为 FLOSS（不得含 GMS／Firebase）",
+    "fdroid-metadata": "F-Droid 元数据与上游 metadata",
+    "icp-filing": "ICP 备案号",
+    "internet-religion-permit": "《互联网宗教信息服务许可证》",
     "ip-proof": "语料授权举证（知识产权审核）",
-    "apple-religion-1-1-5": "Apple 指南 1.1.5（宗教评论与经文准确性）",
-    "play-no-religion-ban": "Play 无宗教内容禁令（须知即可）",
-    "fdroid-binary": "F-Droid 收录方式（源码构建）",
-    "play-china-icp": "Google Play 中国开发者之 ICP 备案证明"
+    "nppa-publish": "《网络出版服务许可证》（NPPA）",
+    "play-china-icp": "中国开发者之备案证明（ICP 备案号）",
+    "play-no-religion-ban": "Google Play 无宗教内容禁令（须知即可）",
+    "religious-filing": "宗教主管部门审核同意文件（APP 备案之附呈文件）",
+    "software-copyright": "软件著作权登记证书"
   },
   "app-filing": {
     "number": "",
@@ -29,23 +32,47 @@
     "issuer": "省级通信管理局（经接入服务商提交）",
     "note": "与包名 com.yuezangjing.read、签名证书指纹一一对应"
   },
-  "religious-filing": {
-    "number": "",
+  "apple-religion-1-1-5": {
+    "number": "（管线内材料，无外部编号）",
     "issuedAt": "",
-    "issuer": "省级宗教事务部门（民宗委）",
-    "note": "工信部 105 号文第二条第(四)项所要求之附呈文件；各省口径不一"
+    "issuer": "Apple Inc.",
+    "note": "App Store 审核指南 1.1.5（不得有煽动性宗教评论或误引经文）—— 属管线内材料（非外部资质）"
   },
-  "internet-religion-permit": {
-    "number": "",
+  "content-rating": {
+    "number": "（管线内材料，无外部编号）",
     "issuedAt": "",
-    "issuer": "省级宗教事务部门",
-    "note": "申请人须为境内依法设立之法人／非法人组织；个人不得申请"
+    "issuer": "各商店",
+    "note": "分级问卷 —— 属管线内材料（非外部资质）"
   },
-  "nppa-publish": {
-    "number": "",
+  "data-safety": {
+    "number": "（管线内材料，无外部编号）",
     "issuedAt": "",
-    "issuer": "国家新闻出版署（省局）",
-    "note": "含图书杂志内容者须具备"
+    "issuer": "Google Play",
+    "note": "数据安全表与隐私政策 URL —— 属管线内材料（非外部资质）"
+  },
+  "fdroid-binary": {
+    "number": "（管线内材料，无外部编号）",
+    "issuedAt": "",
+    "issuer": "F-Droid",
+    "note": "收录方式（自源码构建）—— 属管线内材料（非外部资质）"
+  },
+  "fdroid-corpus-license": {
+    "number": "（管线内材料，无外部编号）",
+    "issuedAt": "",
+    "issuer": "CBETA 電子佛典基金會",
+    "note": "语料授权举证 —— 属管线内材料（非外部资质）"
+  },
+  "fdroid-floss": {
+    "number": "（管线内材料，无外部编号）",
+    "issuedAt": "",
+    "issuer": "F-Droid",
+    "note": "依赖皆为 FLOSS（不得含 GMS／Firebase）—— 属管线内材料（非外部资质）"
+  },
+  "fdroid-metadata": {
+    "number": "（管线内材料，无外部编号）",
+    "issuedAt": "",
+    "issuer": "F-Droid",
+    "note": "metadata 与上游 metadata —— 属管线内材料（非外部资质）"
   },
   "icp-filing": {
     "number": "",
@@ -53,11 +80,11 @@
     "issuer": "省级通信管理局",
     "note": "与工信部备案信息须一致"
   },
-  "software-copyright": {
+  "internet-religion-permit": {
     "number": "",
     "issuedAt": "",
-    "issuer": "中国版权保护中心",
-    "note": "以「应用软件」名义申办"
+    "issuer": "省级宗教事务部门",
+    "note": "申请人须为境内依法设立之法人／非法人组织；个人不得申请"
   },
   "ip-proof": {
     "number": "CBETA XML P5 ／ CC BY-NC-SA 4.0（全库适用，无一例外）",
@@ -65,7 +92,37 @@
     "issuer": "CBETA 電子佛典基金會",
     "note": "完整声明见 https://www.yuezangjing.com/copyright.html"
   },
-  "entity-eligibility": {
+  "nppa-publish": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "国家新闻出版署（省局）",
+    "note": "含图书杂志内容者须具备"
+  },
+  "play-china-icp": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "省级通信管理局",
+    "note": "中国开发者之 ICP 备案证明（Play 中国区）—— 未填即视为不投中国区"
+  },
+  "play-no-religion-ban": {
+    "number": "（管线内材料，无外部编号）",
+    "issuedAt": "",
+    "issuer": "Google Play",
+    "note": "无宗教内容禁令（须知即可）—— 属管线内材料（非外部资质）"
+  },
+  "religious-filing": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "省级宗教事务部门（民宗委）",
+    "note": "工信部 105 号文第二条第(四)项所要求之附呈文件；各省口径不一"
+  },
+  "software-copyright": {
+    "number": "",
+    "issuedAt": "",
+    "issuer": "中国版权保护中心",
+    "note": "以「应用软件」名义申办"
+  },
+  "_主体资格（说明，非闸门）": {
     "number": "个人主体（非企业）",
     "issuedAt": "",
     "issuer": "——",

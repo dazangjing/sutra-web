@@ -166,7 +166,7 @@ dist/               打包产物，按平台分目录
   语料源（`sutra_md_zh`／`sutra_md_tw`／`sutra_assets`）。
 - 安装包目标（macos／windows／android／ios／ohos）构建成功后默认自动
   `clean`（`--no-clean` 可关）—— clean 后首个安装包构建会连带重建语料
-  （两端各约 16–20 分钟，自动）。
+  （两端各约 2 分钟，自动）。
 
 ## 签名材料
 
@@ -260,8 +260,9 @@ dist/               打包产物，按平台分目录
   （AGC 机器检测即报「检查更新功能异常」—— HarmonyOS 7.0.0.111／nova 14／API 26）。
   版本号之比较规则、链接定义皆居共享层
   `packages/sutra-shared/src/lib/version.ts`（两端共用之唯一真源，细则见共享层 `AGENTS.md`）。
-  （`checkForUpdate()` 之实现仍在 `version.ts` 内未删，为**备用**工具，
-  **当前无调用者**。）
+  （联网之 `checkForUpdate()` 已移于共享层 `lib/version.remote.ts`，
+  标「**备用，禁引用**」—— 阅藏完全离线，该功能已废；
+  `version.ts` 只余「比较／显示」之纯函数，为跨端金标准测试之对象。）
 - `keys/github-release-token.txt` —— **发布语料快照专用**之令牌
   （细粒度 PAT；权限为**仓库权限 → Contents: Read and write** ——
   GitHub 官方文档明定「Create a release」「Upload a release asset」
@@ -346,8 +347,21 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
 
 ## 数据与脚本
 
+- ⚠ **仓库体积**：`.git` 现为 **2.0 GiB**（85,634 对象，10 个 pack）——
+  其因乃提交 `10357b665`（增加桌面端和移动端）曾将 **30,637 个语料包
+  文件**（含 96.9 MB 之 `index.bin` 与数千个分块 JSON）入库，
+  致 `.git` 膨胀。**语料包系生成物**，今 `.gitignore` 已列其三处路径
+  （桌面 `resources/corpus/`、移动 `public/corpus/`、鸿蒙
+  `rawfile/web/corpus/`），**勿再入库**。
+  ⚠ **清除历史须重写历史**（`git filter-repo` 或 `bfg`）——
+  **此为不可逆操作**（改写所有 commit 之 hash、需 force-push、
+  他人克隆皆须重取），**故须人工决定，勿擅自执行**。
+  在此之前，`.git` 之 2.0 GiB 只是占位，不影响构建与发布。
 - **语料处理工具为子工程 `sutra_lib_tool/`**（已迁入本仓库）：
   CBETA xml-p5 → 统一 JSON → 结构化 Markdown。
+  ⚠ **其 `_analysis/`（分析脚本与中间 JSON）与 `outputs/`（目次档）
+  皆为中间产物，不入库**（`.gitignore` 已列）—— 可由 CBETA 源重新生成，
+  体积数 MB，入库无益。
   产出物位于**本项目根目录**：简体阅读版 `sutra_md_zh/`、
   繁体阅读版 `sutra_md_tw/`、专题 `sutra_subject/`、资源 `sutra_assets/`。
   **所有佛经处理一律用此工具链**（全局规则），勿另写平行实现。
@@ -367,15 +381,22 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
 - **语料包之新鲜度以「内容指纹」判之，勿改回 mtime**：
   打包前校语料包是否需重建，旧以 mtime（最新 md 之时间戳）判之，
   然 mtime 非内容之真相 —— 重新 checkout／复制／解压皆改之而内容不变，
-  遂误判为「已变更」，白白重跑语料构建（两端各约 16–20 分钟）。
-  今以**内容指纹**（MD5，取自语料根下 `sutra_md/` 之全部 md 之
-  相对路径＋内容；实测算 1.5 GB 约 5 秒）判之：
+  遂误判为「已变更」，白白重跑语料构建。
+  今以**内容指纹**（**SHA-256**，取自语料根下 `sutra_md/` 之全部 md 之
+  相对路径＋内容）判之：
+  - ⚠ **算法为 SHA-256 而非 MD5** —— 本机（Apple Silicon，有 SHA-NI
+    硬件加速）实测吞吐：MD5 625 MB/s、SHA-256 **2889 MB/s**（快 4.6 倍），
+    故旧注「MD5 快约 2–3 倍」不实（彼乃无 SHA-NI 之机之况）。
+    manifest 另记 `sourceFingerprintAlgo` 以示区别。
   - 指纹算法为**单一真源**：`packages/sutra-shared/scripts/corpus_fingerprint.py`
     —— `build-corpus.py`（写指纹入 `manifest.json` 之 `sourceFingerprint`）
     与 `build-dist.mjs`（校验指纹）皆取之，**勿于 JS 另写一份**（两处实现易相左）。
   - 指纹之对象须为**语料根下之 `sutra_md/` 子目录**（非语料根本身）——
     与 `build-corpus.py` 之 `--sutra` 默认值一致，否则指纹永不相符，
     遂每次皆重建。
+  - **须纳入 `sutra_md/index.json`** —— 繁体题名之唯一来源即此档
+    （`build-corpus.py` 之 `load_sutra_index` 读之）；旧法只哈希 `*.md`，
+    故索引一改而语料包不重建 —— 繁体题名遂滞留于旧值。
   - 判之仍须并校**解析逻辑**（`build-corpus.py`、`gaiji.json`、
     手写导读 `content/guide/`）之 mtime：脚本一改，语料包虽内容相符
     亦须重建（产出方式已变）。
@@ -409,8 +430,11 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
 - 素白主题为**纯白底**（`#ffffff`）+ 青蓝强调（`#0e7490`），非米黄纸色
 - 正文墨色 `#16202b`，纸面 `#f7f9fb`，正文/纸面对比 15.6:1（WCAG AAA）
 - 新增颜色须同时给出双主题值，并核验对比度（正文 ≥ 4.5:1，大字 ≥ 3:1）
-- 平台特有之变量（桌面端 `--yzj-surface` / `--yzj-titlebar`）由各端自行增补，
-  不入共享层
+- **平台变量**（`--yzj-surface` / `--yzj-titlebar` 等）——
+  **两端同值者**（墨夜提亮、素白栏目底色）已入共享层 `tokens.css`
+  之「平台主题块」（曩者两端各写一份于其 `platform.css`，逐字相同而
+  各改各的，迟早漂移）；**两端不同者**（安全区、原生滚动条、三栏栅格）
+  仍留各端之 `platform.css`
 
 ## 版式约定
 
@@ -454,7 +478,7 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
   两端各一份实现（`sutra-desktop/src/App.tsx`、`sutra-app/src/App.tsx`
   之 `LS_THEME`）—— 改一处须两端同改。
 - **导航菜单与 meta 信息之字号皆 14px**（统一之阅读字号）。
-- **含图标识**：正文含配图之篇目（`image_count > 0`，全库 462 篇、4,137 幅），
+- **含图标识**：正文含配图之篇目（`image_count > 0`，全库 460 篇、4,135 幅），
   凡标题出现处（列表卡片、阅读页大标题与上下篇、分类页各部类首篇、目录检索结果）
   皆以 `ImageMark.tsx` 标注图标。多图者图标后附幅数。
 
@@ -469,14 +493,25 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
 
 - **安装器目标之语料预置**：凡产安装包者（macos / windows / android / ios / ohos），
   打包前自动校语料包之新鲜度 —— 以**内容指纹**判之（简繁两式阅读版
-  `sutra_md_zh/sutra_md` 与 `sutra_md_tw/sutra_md` 之全部 md 之 MD5；
+  `sutra_md_zh/sutra_md` 与 `sutra_md_tw/sutra_md` 之全部 md 之 SHA-256；
   定位之序：`SUTRA_MD_ROOT` / `SUTRA_MD_ROOT_TW` → 工具链 `config.json`
   → 仓库根），指纹相符且构建脚本未改者复用，否则重建（两端各一次，
-  约 16–20 分钟）。指纹算法见上「语料包之新鲜度以「内容指纹」判之」。
+  **约 2 分钟** —— 见下「语料构建之提速」）。指纹算法见上
+  「语料包之新鲜度以「内容指纹」判之」。
   **简繁缺一即构建失败** —— `build-corpus.py`
   于繁体目录缺失时报错退出（`--no-tw` 仅调试）；缺语料之包不能读，
   缺一式之包不能繁简切换，皆勿放出。
-  **CI 语料源**：桌面与移动端发布工作流（`release-app.yml`／`release-mobile.yml`）
+- **语料构建之提速**（2026-12-12 改）—— **全库 510 秒 → 130 秒**：
+  - **锚定（anchor）由「逐段 `in` 判定」改为「一次拼接 ＋ `str.find()`」**
+    —— 曩者对每章之标题逐段搜索，O(章数 × 段数)，占端到端 74.2% 之时间；
+    今改为一次拼接全文、单次 `find()`，**53.9 秒 → 7.7 秒（7 倍）**。
+  - **按篇并行**（`multiprocessing` 之 `imap`）—— 解析与写盘并行，
+    然**索引构建与写盘保持串行**（顺序须稳定，产物须可复现）。
+  - **锚不着者一律 `para = -1`** —— 曩者「回落前章」，故目录定位常错；
+    今于篇首档记 `anchorStats`（总数／锚着者／未锚者）以便复核。
+  - **繁简缺配之闸**：白名单外有缺配者即**构建失败**（缺一式之包不能读）。
+    已知之十二篇 G 系缺配为**预期**（`md verify` 明载），列白名单不阻断。
+- **CI 语料源**：桌面与移动端发布工作流（`release-app.yml`／`release-mobile.yml`）
   从语料快照 release 下载**单个 zip** `sutra-md.zip`（仅含移动端语料包），
   按 GitHub 资产之 `digest` 与随附 `.sha256` 双重校验（`download-corpus-snapshot.sh`）。
   **桌面工作流复用移动端语料包** —— 快照仅含移动端，
@@ -577,7 +612,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     若日后改为组织主体，须补 `duns` 并重办大陆诸资质。
   - 详见 `sutra_lib_tool/AGENTS.md` 与 `docs/发布规划.md`。
 - **界面国际化（i18n）** —— 文案之**唯一真源**居
-  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，338 键；
+  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，341 键；
   余八档 `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo`
   须键集与占位符全同，由 `scripts/check-i18n.py` 校验，
   另由 `src/i18n/i18n.test.ts` 金标准测试把关）。
@@ -592,10 +627,13 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   **正文不作国际化** —— 简繁二式由阅读器三钮切换，与界面语言互不相干；
   篇名、部类、专辑名皆专名，不译。
   ⚠ 改文案后须复跑 `python3 packages/sutra-shared/scripts/check-i18n.py`。
-  ⚠ **新增语种须三处同改** —— `locales/<id>.ts`（文案档）、
+  ⚠ **新增语种须五处同改** —— `locales/<id>.ts`（文案档）、
   `detect.ts`（`Locale` 类型与 `localeFromTag`／时区推定）、
-  `index.ts`（`LOCALES` 之选项与 `DICTS` 之登记）；
-  漏一则该语种不可选或回落。语种既多，**语言菜单限高而可滚**
+  `index.ts` 之 `LOCALES`（选项与 `htmlLang`）、`LOADERS`（动态载入器）
+  与 `DICTS`（已载入者）；漏一则该语种不可选或回落。
+  ⚠ **余八档皆动态载入**（`import()`）—— 曩者九档静态 import，
+  一次不用的八档译文亦在首包内（实测 437,918 B raw／114,201 B gzip，
+  占首包 53.3%）；今各档按需载入，首包减半。语种既多，**语言菜单限高而可滚**
   （`.titlebar-lang-menu` 之 `max-height`），勿令其溢出屏外。
 - **许可档（版权声明）须齐备且合规** ——
   `LICENSE`（**双许可：MIT 或 Apache-2.0，择一即可**；阅藏编委会；
@@ -623,7 +661,12 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   （`scripts/publish.py --stage preflight` 之「语料授权范围」：发现类别 B
   残留即 BLOCK）。删除工具与流程见 `sutra_lib_tool/AGENTS.md`。
 - Rust 测试：`cd sutra-desktop/src-tauri && cargo test --release`
-  （语料未构建时自动跳过）。
+  ⚠ **语料类测试（`corpus_read_test`／`search_test`）在语料包缺失时
+  **硬失败**（不静默跳过）** —— 曩者「跳过」而「全绿」，遂成假绿；
+  故须先建语料包（`node sutra_lib_tool/scripts/build-dist.mjs corpus`）。
+  CI 之发布工作流于铺好语料包之后跑之（见下「CI 语料源」）。
+- **测试入口**：`node sutra_lib_tool/scripts/run-tests.mjs`
+  （五件金标准夹具 + i18n 键集校验；CI 之 `ci.yml` 亦跑之）。
 - 本机若无 pnpm，可用 `sutra_lib_tool/scripts/pnpm.sh`（内含 DSH 运行时之 pnpm）。
 - **构建源国内化**（优先国内大厂，皆实测可达）：
   npm/pnpm → npmmirror 阿里（根 `.npmrc`）；

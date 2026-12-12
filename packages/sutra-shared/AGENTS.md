@@ -21,15 +21,21 @@
 - `src/types/` —— 共享类型（篇目元数据、段落、检索结果、批注、纠错等）。
   Rust 侧以 serde 序列化，字段名皆 camelCase。
 - `src/i18n/` —— **界面国际化**（两端共用之唯一真源）：
-  - `locales/zh-CN.ts` 为**键之基准**（338 键）；余八档
+  - `locales/zh-CN.ts` 为**键之基准**（341 键）；余八档
     `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo` 须与之
     键集完全相同、占位符完全相同（`scripts/check-i18n.py` 校验之）；
   - `index.ts` —— `t(key, vars)` 取文案、`useT()` 钩子（**语言变更即重渲**）、
     `setLocale()` 择定并持久化（`localStorage` 之 `yuezangjing.uiLocale`）、
     `initI18n()` 于首渲前初始化并令 `<html lang>` 与之相合；
     `LOCALES` 为**语种之清单**（菜单之选项与顺序、`htmlLang` 之值），
-    `DICTS` 为**文案档之登记** —— 二者与 `detect.ts` 之 `Locale` 类型、
-    `locales/<id>.ts` 之档，**四处同增方成一语种**（漏一则不可选或回落）；
+    `DICTS` 为**已载入之文案档**、`LOADERS` 为**动态载入器**（`import()`）——
+    二者与 `detect.ts` 之 `Locale` 类型、`locales/<id>.ts` 之档，
+    **五处同增方成一语种**（漏一则不可选或回落）；
+    ⚠ **余八档皆动态载入**（曩者静态 import，一次不用的八档译文亦在
+    首包内 —— 实测 437,918 B raw／114,201 B gzip，占首包 53.3%；
+    今按需载入，首包 821,667 B → 411,180 B，gzip 233,638 → 130,585 B），
+    故 `initI18n()` **返回 `Promise<void>`**，两端须于其既绪而后渲染
+    （`main.tsx`：`initI18n().then(() => createRoot(...).render(...))`）；
   - `detect.ts` —— 语言侦测：**用户显择 ＞ 系统/浏览器语言（`navigator.languages`）
     ＞ 设备时区（`Intl` 之 `timeZone`，据以推定中文、越南、泰、缅、日、韩、藏）
     ＞ 默认 `zh-CN`**；
@@ -50,11 +56,15 @@
     漏之则切语言而一级目录不变（此坑已踩）。
   - ⚠ **两端之 `main.tsx` 须调 `initI18n()`**（首渲之前），
     否则 `<html lang>` 与所择语言不符（读屏与浏览器页面翻译依之）。
-- `src/components/` —— **两端共用之 React 组件**（17 只）：标题栏、侧栏、
+- `src/components/` —— **两端共用之 React 组件**（18 只）：标题栏、侧栏、
   篇目列表、检索／书架／批注／纠错／导读／已读诸面板、关于页、
   **隐私声明页**（`PrivacyStatement.tsx`）、状态栏、
-  含图标识、`ReaderCore`（阅读器之共享主体）。
+  含图标识、`Home`（**首页**）、`ReaderCore`（阅读器之共享主体）。
   两端之同名组件曾**逐字节相同**（1,599 行），今皆在此，改一处两端同变。
+  ⚠ **`Home.tsx` 亦两端同存**（曩者桌面与移动各一份，实测 529 行中
+  528 行相同，仅差一句注释）—— 今本体上提共享层，两端各留一薄壳
+  （`export { default } from 'sutra-shared/components/Home'`）；
+  平台之差异经 prop 注入（`onExpandAlbums`）。
   - **章节目录（依古制章节法）** —— 阅读器下拉目录有二：
     - **`toc`（卷／品两级）** —— 自阅读版之标题（h2/h3）派生，
       即 `md build` 所生成之「## 目录」一节；
@@ -207,8 +217,21 @@
     「书架」项落在折叠线之下），读者遂「找不到收藏」。
     故平板之制：**一级目录仍通览顶栏**（`compact` 之义），
     而**工具组平陈**（「书架」直达），与桌面同形。
+  - **题署标签（`bylineLabel`）之界面与导出异途** —— 语料之
+    `bylineLabel` 为**数据字段**（全库 4,745 篇皆作「著者·译者」），
+    故**界面**取 i18n 之译文（`reader.bylineLabel`，英文档作
+    "Author · Translator"；`ReaderCore` 之 `bylineLabelOf()`）——
+    否则英文界面亦显汉字，即「同页中英混显」（AGC 机器检测即据此报错）；
+    而**导出**仍取语料之值（导出格式为共享层与 Rust 侧**共同之规范**，
+    金标准测试锁定其逐字同，而 Rust 侧不识界面语言）。
   - `export.ts` —— **导出格式之规范与实现**（Markdown／纯文本／批注／纠错／
     「导出我的」）。两端格式必同（Rust 与 JS 虽语言不同，以**金标准测试**为准绳）。
+    - `stripTags()` —— **剥 HTML 记号之唯一实现**（供 `ReaderCore` 与本档共用）；
+      Rust 侧 `export::strip_tags` 与之**逐字同**（改一处两端同改）。
+    - `renderErrata()` —— 纠错之导出格式；**两端皆有出口**
+      （契约之 `exportErrata()`、Rust 之 `export_errata` 命令、
+      `ErrataPanel` 之「导出纠错」钮）—— 曩者有格式而无消费者，
+      读者所指出之讹误遂无从带走。
   - `search-index.ts` —— 倒排索引之格式解析（JS 侧），与 Rust 侧同法校验
     魔数、版本、词典区长度、词条数。
   - `search-spec.ts` —— **检索之规范**：停用词表与打分权重表（共享数据，
@@ -289,13 +312,29 @@
       —— `role="menu"` 备而不用，等于未备。
   - `tokens.css` —— 设计令牌（墨夜 ↔ 素白），两端同一套；
     令牌取值与对比度规则见根 `AGENTS.md` 之「设计令牌」。
+    ⚠ **末有「平台主题块」** —— `--yzj-surface`／`--yzj-titlebar` 等
+    **两端同值**者置于此（曩者两端各写一份于其 `platform.css`，
+    逐字相同而各改各的，迟早漂移）。
   - `base.css` —— 基底（重置、排印、通用元件、动效、圆相）。
   - `app.css` —— 版式主体（标题栏、侧栏、内容区、阅读区、首页诸板块、
     导出之屏外纸面）。
   - 平台特有之差异（桌面：原生标题栏与滚动条；移动：安全区与系统栏）
     居各端之 `src/styles/platform.css`，**于共享版式之后引入**，故可覆写。
+    ⚠ **两端同值之主题变量已上提 `tokens.css`**（见上），故
+    `platform.css` 只留两端**不同**者。
     移动端之安全区适配（`env(safe-area-inset-*)`）此前**缺失** ——
     其 `app.css` 为桌面之逐字拷贝（此坑已踩）。
+- **商店截图（fastlane）** —— `fastlane/metadata/android/{zh-CN,en-US}/images/phoneScreenshots/`
+  各三张（**1080×2160**）。⚠ **两档内容必异** —— 曩者两档**逐字节相同**
+  （英文商店页配的实为中文界面截图），今英文档已重出为**真英文界面**
+  （`localStorage` 之 `yuezangjing.uiLocale='en'`，**须于首渲之前**置之，
+  否则 `initI18n()` 已按默认语言初始化）。
+  - **三图场景各别** —— 首页／阅读页／检索页（勿三图同景）。
+  - **正文字号须设 26px** —— 桌面之默认 17px 与商店图之观感不合
+    （中文参考图正文字高 25px、行距 ≈70.5px）；旧版按栏宽自适应式
+    （`100cqi/40`）恰得 26.25px，故置 26 后中英两档逐行 y 坐标吻合。
+  - ⚠ **以移动端取图**（顶栏平陈一级目录、无左栏、底栏仅题识）——
+    桌面端必带左栏与宽屏顶栏，构图与商店图无法互替。
 - **首页图片资源**（两端各一份 `public/images/`，**须逐字节相同**）：
   「藏经来源脉络图」为 `sutra-lineage.webp`（2560×1277，117 KB）。
   **原图 5782×2884 / 1.15 MB 之 PNG 已废** —— 显示宽至多 1260px CSS
@@ -312,10 +351,15 @@
   - `copy_assets.py` —— 资源复制之**共享实现与护栏**（缺档即构建失败）。
     两端语料构建器皆用之（移动端曾「缺档静默跳过」，致可能整体裂图
     而构建仍绿 —— 此坑已踩）。
-  - `corpus_fingerprint.py` —— 语料库之**内容指纹**（MD5，取自语料根下
-    `sutra_md/` 之全部 md 之相对路径＋内容）。语料包之新鲜度据此判之，
-    勿改回 mtime（重新 checkout／复制即改 mtime 而内容不变，
-    遂误重建 —— 两端各约 16–20 分钟之浪费）。
+  - `corpus_fingerprint.py` —— 语料库之**内容指纹**（**SHA-256**，
+    取自语料根下 `sutra_md/` 之全部 md 之相对路径＋内容，**并含
+    `sutra_md/index.json`** —— 繁体题名之唯一来源即此档，漏之则索引
+    一改而语料包不重建、繁体题名滞留于旧值）。
+    语料包之新鲜度据此判之，勿改回 mtime（重新 checkout／复制即改
+    mtime 而内容不变，遂误重建 —— 两端各约 2 分钟之浪费）。
+    ⚠ **算法为 SHA-256 而非 MD5** —— 本机（Apple Silicon，有 SHA-NI
+    硬件加速）实测：MD5 625 MB/s、SHA-256 **2889 MB/s**（快 4.6 倍），
+    故旧注「MD5 快约 2–3 倍」不实；manifest 另记 `sourceFingerprintAlgo`。
     **单一真源**：两端 `build-corpus.py`（写指纹入 `manifest.json` 之
     `sourceFingerprint`）与打包工具 `build-dist.mjs`（校验指纹）皆取之，
     勿于 JS 另写一份（两处实现易相左 —— 此坑已踩）。

@@ -10,8 +10,12 @@
 > 分级语义：**必选（required）＝现阶段可发表**之平台；**可选（optional）＝
 > 不满足发表条件**（资质／工程／账号所限）者 —— 管线为之备齐材料，本轮不上架。
 >
-> **现况**：v1.0.1 已于 2026-12-06 正式发布 —— GitHub Releases（五件资产：
-> apk／ipa／dmg／.app.zip／exe）与发布站实发；人工渠道材料备齐于 `dist/publish/`。
+> **现况**：**v1.0.3**（当前版本，取仓库根之 `version` 文件）——
+> GitHub Releases（apk／ipa／dmg／.app.zip／exe）与发布站实发；
+> 人工渠道材料备齐于 `dist/publish/`。
+> ⚠ **版本号一处定** —— 本文所记之版本随 `version` 文件而变，
+> 改版后须复跑 `node sutra_lib_tool/scripts/version.mjs --set <版本>`
+> （各同步之处一并改写），勿手改本文之版本号。
 
 ---
 
@@ -21,22 +25,25 @@
 | --- | --- | --- |
 | 应用名 | **阅藏**（zh-CN）／ **Yuezang**（en） | `listing.zh-CN.json`／`listing.en.json` 之 `app_name` |
 | 副标题 | 遍阅大藏 · 云水禅心 · 永久免费 | `listing.*.json` 之 `subtitle` |
-| 版本 | **1.0.1** | `tauri.conf.json` 之 `version`（**单一真源**；安卓 `versionName`、iOS `MARKETING_VERSION`、鸿蒙 `versionName` 皆与之同步，`release.mjs` 自动改写） |
+| 版本 | **1.0.3** | `tauri.conf.json` 之 `version`（**单一真源**；安卓 `versionName`、iOS `MARKETING_VERSION`、鸿蒙 `versionName` 皆与之同步，`release.mjs` 自动改写） |
 | 构建计数 | Android `versionCode` = **3**；iOS `CURRENT_PROJECT_VERSION` = **3**；鸿蒙 `versionCode` = **3** | `build.gradle`／`project.pbxproj`／`app.json5` —— **只增不减**（商店据其判新旧；`release.mjs` 每次发版自动 +1），与 semver 无关 |
 | 桌面端包名 | `com.yuezangjing.desktop` | `tauri.conf.json` 之 `identifier` |
 | 安卓包名 | `com.yuezangjing.read` | `build.gradle` 之 `applicationId` |
 | iOS 包名 | `com.yuezangjing.read` | `project.pbxproj` 之 `PRODUCT_BUNDLE_IDENTIFIER` |
 | 鸿蒙包名 | `com.yuezangjing.read` | `sutra-app/ohos/AppScope/app.json5` 之 `bundleName` |
 | 分类 | 图书 | `listing.*.json` 之 `category` |
-| 内容 | CBETA 中華電子佛典協會整理本；简 4,747 ＋ 繁 4,733 ＝ **9,480 篇**；完全离线；简繁一键切换 | 语料库（`md verify` 校验） |
+| 内容 | CBETA 中華電子佛典協會整理本；简 4,745 ＋ 繁 4,733 ＝ **9,478 篇**；18,161 卷；27 部类；完全离线；简繁一键切换 | 语料库（`md verify` 校验） |
 | 许可 | 代码 **MIT OR Apache-2.0**（择一）；语料 **CC BY-NC-SA 4.0**（全库无例外 —— 类别 B 已整体移除） | 根 `LICENSE`、两版语料 `LICENSE` |
 | 官网 | <https://www.yuezangjing.com/> | `CNAME`（GitHub Pages） |
 | 素材 | 图标与截图：`fastlane/metadata/android/`（en-US／zh-CN）；F-Droid 元数据：`sutra-release/fdroid/metadata/com.yuezangjing.read.yml`；上架文案：`dist/publish/<平台>/listing.{zh-CN,en}.md` | 管线 `bundle`／`listing` 阶段产出 |
 
-**版本字段六处**（管线 `preflight`「版本一致」所查，不符即阻断）：
+**版本字段九处**（管线 `preflight`「版本一致」所查，不符即阻断）：
 `tauri.conf.json`、`sutra-desktop/package.json`、`sutra-app/package.json`、
-安卓 `build.gradle`、鸿蒙 `app.json5`、iOS `project.pbxproj`。
-单一真源为 `tauri.conf.json` 之 `version`；`release.mjs` 版本同步自动改写
+安卓 `build.gradle`、鸿蒙 `app.json5`、iOS `project.pbxproj`、
+根 `package.json`、共享层 `packages/sutra-shared/package.json`、
+**发布站首页 `sutra-release/index.html`**。
+单一真源为**仓库根之 `version` 文件**（`tauri.conf.json` 之 `version` 亦为
+同步之处）；`release.mjs` 版本同步自动改写
 安卓 `build.gradle`、鸿蒙 `app.json5`、iOS `project.pbxproj` 与移动端
 `package.json`，并自动 +1 构建计数（安卓 `versionCode`／鸿蒙 `versionCode`／
 iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
@@ -49,8 +56,8 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 
 | 平台 | 渠道 | 产物 | 商店／入口 | 现状 |
 | --- | --- | --- | --- | --- |
-| `github` —— GitHub Releases | **自动**（管线实发） | dmg／apk／ipa／.app.zip／exe（Windows 由云端 CI 出 NSIS） | <https://github.com/dazangjing/sutra-web/releases> | `release.mjs` 全流程自动化；**v1.0.1 已发**（五件资产） |
-| `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 触发 `pages.yml` 部署；**v1.0.1 已部署** |
+| `github` —— GitHub Releases | **自动**（管线实发） | dmg／apk／ipa／.app.zip／exe（Windows 由云端 CI 出 NSIS） | <https://github.com/dazangjing/sutra-web/releases> | `release.mjs` 全流程自动化；**v1.0.3 已发**（五件资产） |
+| `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 触发 `pages.yml` 部署；**v1.0.3 已部署** |
 | `f-droid` —— F-Droid | 人工（材料已备） | apk（F-Droid 自源码构建） | <https://f-droid.org/> | 材料居 `sutra-release/fdroid/`；向 fdroiddata 提 PR 即收录 |
 | `apk-archive` —— 第三方 APK 站（APKPure／Uptodown／Aptoide） | 人工（材料已备） | apk | <https://apkpure.com/> 等 | 照 `dist/publish/apk-archive/UPLOAD.md` 提交 |
 | `google-play` —— Google Play | 人工（材料已备） | **aab**（`--aab` 出） | [Play Console](https://play.google.com/console) | 待开发者账号（$25）；**体积须先解**（apk 723 MB 逾 Play 单包 150 MB 上限 —— 须 Play Asset Delivery 或精简版，产品决策） |
@@ -138,19 +145,19 @@ python3 sutra_lib_tool/scripts/publish.py <版本> [选项]
 
 ```bash
 # 当前版本可发表之平台全流程（自动渠道实发，人工渠道备料）
-python3 sutra_lib_tool/scripts/publish.py 1.0.1 --no-build
+python3 sutra_lib_tool/scripts/publish.py 1.0.3 --no-build
 
 # 必选＋可选全平台备料（可选平台只备材料，闸门未齐者自动标记不上架）
-python3 sutra_lib_tool/scripts/publish.py 1.0.1 --no-build --tier all
+python3 sutra_lib_tool/scripts/publish.py 1.0.3 --no-build --tier all
 
 # 只跑校验（阻断项不过即不予发布）
-python3 sutra_lib_tool/scripts/publish.py 1.0.1 --stage preflight
+python3 sutra_lib_tool/scripts/publish.py 1.0.3 --stage preflight
 
 # 点名平台试演（不受 --tier 过滤，不实发）
-python3 sutra_lib_tool/scripts/publish.py 1.0.1 --platforms google-play,app-store --dry-run
+python3 sutra_lib_tool/scripts/publish.py 1.0.3 --platforms google-play,app-store --dry-run
 
 # 出 AAB（Google Play 用），不发 GitHub
-python3 sutra_lib_tool/scripts/publish.py 1.0.1 --aab --no-github
+python3 sutra_lib_tool/scripts/publish.py 1.0.3 --aab --no-github
 ```
 
 ### 4.3 GitHub Release 编排（`release.mjs`）
@@ -171,7 +178,7 @@ python3 sutra_lib_tool/main.py release <版本> [选项]   # 或 node sutra_lib_
 ```bash
 # 语料快照（F-Droid 等自建渠道所取；tag 须为 corpus-v<版本>）
 SUTRA_FDROID_TOKEN=$(cat keys/github-release-token.txt) \
-  bash sutra-release/fdroid/publish-snapshot.sh --version 1.0.1
+  bash sutra-release/fdroid/publish-snapshot.sh --version 1.0.3
 
 # 云端构建（均已自动化）
 #   .github/workflows/release-app.yml             —— 桌面端（Windows 云端构建）

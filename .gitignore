@@ -23,6 +23,24 @@ sutra-app/ohos/.preview/
 # 构建脚本临时改写之签名配置备份（异常时留此以供人工复原）
 sutra-app/ohos/build-profile.json5.bak
 
+# ── 语料包（**构建产物**，不入库）────────────────────────────
+# 两端之语料包（`build-corpus.py` 之产出）体积甚巨
+# （桌面端 1.78 GB／移动端 1.78 GB），且系**生成物**——
+# 可由语料源重新构建（`node sutra_lib_tool/scripts/build-dist.mjs corpus`，
+# 约 2 分钟），故不入库。
+#
+# ⚠ **鸿蒙之同步副本** —— `build-ohos.mjs` 会把移动端语料包**复制**入
+# 鸿蒙原生工程之 Web 资源目录（`rawfile/web/corpus/`），
+# 故该路径亦为生成物。
+# ⚠ **历史之误**：提交 `10357b665`（增加桌面端和移动端）曾将
+# **30,637 个语料包文件**（含 96.9 MB 之 `index.bin`）入库，
+# 致 `.git` 膨胀至 2.0 GiB（85,634 对象）—— 故此处列出，
+# 免其复犯。**清除历史须重写历史**（`git filter-repo`），非本可径为，
+# 详见根 `AGENTS.md`「仓库体积」。
+sutra-app/ohos/entry/src/main/resources/rawfile/web/corpus/
+sutra-desktop/src-tauri/resources/corpus/
+sutra-app/public/corpus/
+
 # ── 语料产物（由 sutra_lib_tool 生成，体积大，不入库）────
 # sutra_md_zh/  sutra_md_tw/  sutra_assets/
 #   —— 简体/繁体阅读版与资源
@@ -71,3 +89,10 @@ __pycache__/
 *.p12
 *.jks
 github-token.txt
+
+# ── 工具链之分析与输出目录（生成物，不入库）────────────────
+# `_analysis/` 之产物（`analysis.json`／`attrs.json` 等）
+# 与 `outputs/` 之目次档（`taisho_toc.json` 等）皆为**中间产物**：
+# 可由 CBETA 源重新生成，体积数 MB，入库无益。
+sutra_lib_tool/outputs/
+sutra_lib_tool/_analysis/*.json

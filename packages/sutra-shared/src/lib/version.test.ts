@@ -129,3 +129,20 @@ export function checkAntisymmetry(): string[] {
 export function checkAll(): string[] {
   return [...checkParse(), ...checkCompare(), ...checkFormat(), ...checkAntisymmetry()];
 }
+
+// ── 直跑（node --experimental-strip-types 本档）──────────────────
+const g = globalThis as unknown as {
+  process?: { exit(code: number): void };
+  console: Console;
+};
+const failures = checkAll();
+if (failures.length) {
+  g.console.error(`✗ 版本比较与显示金标准测试失败（${failures.length} 项）：\n`);
+  for (const f of failures) g.console.error(`  · ${f}`);
+  g.process?.exit(1);
+} else {
+  g.console.log(
+    `✓ 版本比较与显示金标准测试通过（解析 ${parseCases.length} 例／` +
+      `比较 ${compareCases.length} 例／显示 ${formatCases.length} 例）`,
+  );
+}

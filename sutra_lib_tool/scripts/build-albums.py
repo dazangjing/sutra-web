@@ -306,10 +306,6 @@ def main(argv=None) -> int:
         out.append('  },')
     out.append('];')
     out.append('')
-    out.append('export const albumMap = Object.fromEntries(')
-    out.append('  albums.map((a) => [a.slug, a])')
-    out.append(') as Record<string, Album>;')
-    out.append('')
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text('\n'.join(out), encoding='utf-8')
