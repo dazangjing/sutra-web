@@ -525,10 +525,17 @@ def main() -> int:
 
     # ── 繁简配对护栏（与桌面端同法）────────────────────────────
     # 简体有而繁体无者，即读者于繁体／对照模式将见此篇无繁体正文 ——
-    # 故**报错退出**（非警告），差集记于 manifest 之 `missingTw`。
+    # 故于构建末尾校之：
+    #   * **预期之缺**（`md verify` 明载之十二篇 G 系，见
+    #     `bc.KNOWN_MISSING_TW`）—— 记于 manifest 之 `missingTw`，
+    #     **不阻断**；
+    #   * **其余缺配**（真缺档）—— **报错退出**（缺一式之包不能繁简
+    #     切换，勿放出）。
     zh_ids = {p.stem.upper() for p in md_files}
     tw_ids = {p.stem.upper() for p in tw_files}
     missing_tw = sorted(zh_ids - tw_ids)
+    missing_tw_unexpected = [m for m in missing_tw if m not in bc.KNOWN_MISSING_TW]
+    missing_zh = sorted(tw_ids - zh_ids)
 
     # ── 倒排索引（JSON）────────────────────────────────────────
     print("建倒排索引（二进制 YZJI）…")
@@ -570,8 +577,11 @@ def main() -> int:
         "assetCount": copied,
         "totalChars": sum(e["textLength"] for e in entries),
         "totalJuan": sum(e["juanCount"] for e in entries),
-        # 简体有而繁体无者（构建至此已报错退出，此处留档以便复核）
+        # 简体有而繁体无者（预期之缺与真缺档皆记之，便于复核）
         "missingTw": missing_tw,
+        "missingTwUnexpected": missing_tw_unexpected,
+        # 繁体有而简体无者（只记录，不阻断）
+        "missingZh": missing_zh,
         # 归组式之自述（每档含几块）
         "chunksPerFile": CHUNKS_PER_FILE,
         "docs": entries,
@@ -581,14 +591,21 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    if missing_tw:
+    # 繁简缺配之闸 —— 真缺档者构建失败；预期之缺（十二篇 G 系）不阻断
+    if missing_tw_unexpected:
         print(
-            f"错误：{len(missing_tw)} 篇简体无繁体对应：{', '.join(missing_tw)}"
+            f"错误：{len(missing_tw_unexpected)} 篇简体无繁体对应："
+            f"{', '.join(missing_tw_unexpected)}"
             "（差集已记于 manifest 之 missingTw）—— "
             "构建失败：缺一式之包不能繁简切换。",
             file=sys.stderr,
         )
         return 1
+    if missing_tw:
+        print(
+            f"繁简配对：已知之缺配 {len(missing_tw)} 篇（皆 G 系，预期）"
+            f"—— {', '.join(missing_tw)}"
+        )
 
     size = sum(f.stat().st_size for f in out_dir.rglob("*") if f.is_file())
     print(f"完成：{len(entries):,} 篇 / {size / 1024 / 1024:.1f} MB / 用时 {time.time() - started:.1f}s")

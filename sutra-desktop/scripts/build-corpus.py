@@ -247,11 +247,16 @@ def append_guides(body: str, canon_id: str) -> tuple[str, str]:
     return merged, "、".join(titles)
 
 
-def load_gaiji(path: Path) -> None:
-    """载入生僻字对照表。"""
+def load_gaiji(path: Path, quiet: bool = False) -> None:
+    """载入生僻字对照表。
+
+    `quiet` 者不打印提示 —— 子进程并行载入时用之（免十余份提示
+    交错于构建日志）。
+    """
     global GAIJI, GAIJI_RE, GAIJI_TRANS, GAIJI_REV, GAIJI_PRIV_RE
     if not path.is_file():
-        print(f"提示：未找到生僻字对照表 {path}（生僻字将显示为豆腐块）")
+        if not quiet:
+            print(f"提示：未找到生僻字对照表 {path}（生僻字将显示为豆腐块）")
         GAIJI_RE = re.compile(r"(?!x)x")
         GAIJI_TRANS, GAIJI_REV = {}, {}
         GAIJI_PRIV_RE = re.compile(r"(?!x)x")
@@ -259,7 +264,8 @@ def load_gaiji(path: Path) -> None:
     try:
         GAIJI = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
-        print(f"提示：生僻字对照表解析失败（{e}），跳过")
+        if not quiet:
+            print(f"提示：生僻字对照表解析失败（{e}），跳过")
         GAIJI = {}
         GAIJI_RE = re.compile(r"(?!x)x")
         GAIJI_TRANS, GAIJI_REV = {}, {}
@@ -268,7 +274,8 @@ def load_gaiji(path: Path) -> None:
     GAIJI_RE = build_gaiji_regex()
     GAIJI_TRANS, GAIJI_REV = build_gaiji_translate()
     GAIJI_PRIV_RE = build_gaiji_priv_re()
-    print(f"生僻字对照表：{len(GAIJI):,} 字")
+    if not quiet:
+        print(f"生僻字对照表：{len(GAIJI):,} 字")
 
 
 def is_cjk(ch: str) -> bool:
@@ -1565,7 +1572,7 @@ def _worker_init(state: dict) -> None:
     ⚠ 生僻字表须于子进程内重建（macOS 之 spawn 不继承父进程之全局态）。
     """
     _WORKER_STATE.update(state)
-    load_gaiji(Path(state["gaiji_path"]))
+    load_gaiji(Path(state["gaiji_path"]), quiet=True)
 
 
 def _process_doc(task: tuple) -> dict:

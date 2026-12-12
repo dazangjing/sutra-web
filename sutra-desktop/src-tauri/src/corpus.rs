@@ -1748,7 +1748,7 @@ mod tests {
         write_skeleton(&root);
         // 造 CHUNK_CACHE_MAX + 20 块
         let n = CHUNK_CACHE_MAX + 20;
-        let chunks: Vec<Vec<&str>> = (0..n).map(|i| vec!["第段"]).collect();
+        let chunks: Vec<Vec<&str>> = (0..n).map(|_| vec!["第段"]).collect();
         build_per_chunk_layout(&root, &chunks);
         let corpus = Corpus::load(root.clone()).unwrap();
 
