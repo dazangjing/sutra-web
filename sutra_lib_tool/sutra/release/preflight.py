@@ -261,9 +261,27 @@ def check_android_signature(root: str, version: str) -> Check:
     apks = [f for f in os.listdir(d) if f.endswith(".apk")]
     if not apks:
         return Check("apk-sign", "安卓签名", BLOCK, SKIP, "无 APK")
-    sdk = os.environ.get("ANDROID_HOME") or os.path.join(
-        os.path.expanduser("~"), "Library", "Android", "sdk"
-    )
+    # ⚠ **SDK 之查找须涵盖各平台** —— 曩者只认 `ANDROID_HOME` 与
+    # macOS 之 `~/Library/Android/sdk`；故于 Linux（CI 之 ubuntu runner、
+    # 或他人之机器）未设 `ANDROID_HOME` 时**误判为「无 SDK」而阻断**
+    # （然 SDK 实存）。今依次尝试：
+    #   ① `ANDROID_HOME` ② `ANDROID_SDK_ROOT`（GitHub runner 两者皆设）
+    #   ③ Linux 之 `/usr/local/lib/android/sdk`（ubuntu runner 之默认）
+    #   ④ macOS 之 `~/Library/Android/sdk` ⑤ Windows 之 `~/Android/Sdk`
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if not sdk:
+        sdk = next(
+            (
+                p
+                for p in (
+                    "/usr/local/lib/android/sdk",
+                    os.path.join(os.path.expanduser("~"), "Library", "Android", "sdk"),
+                    os.path.join(os.path.expanduser("~"), "Android", "Sdk"),
+                )
+                if os.path.isdir(p)
+            ),
+            "",
+        )
     signer = None
     bt = os.path.join(sdk, "build-tools")
     if os.path.isdir(bt):
@@ -398,10 +416,12 @@ def check_license_statements(root: str) -> Check:
     故「佛经：MIT／ApacheV2」之说既不属实，亦不能作为授权证明。
     """
     bad = []
+    # ⚠ **勿列 `sutra-release/release.json`** —— 该档为 CI 之产物
+    # （`pages.yml` 于部署前生成），**不入库**，故此处扫之恒为空。
+    # 其内容亦仅为资产元数据（平台／架构／体积／哈希），本无授权之陈述。
     targets = (
         "packages/sutra-shared/src/config/info.ts",
         "sutra-release/index.html",
-        "sutra-release/release.json",
         "README.md",
         "CHANGELOG.md",
     )
