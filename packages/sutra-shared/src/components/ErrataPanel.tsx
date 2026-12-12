@@ -8,6 +8,14 @@ interface Props {
   onOpenDoc: (id: string, paragraph?: number) => void;
   /** 删除纠错（篇目 id、纠错唯一标识） */
   onRemove: (docId: string, errataId: string) => void;
+  /**
+   * 导出纠错（Markdown）。
+   *
+   * ⚠ **曩者无此入口** —— 纠错乃读者反馈之正式通道，
+   * 而共享层 `export.ts` 之 `renderErrata` 有格式而无消费者，
+   * 读者遂无从带走其所指出之讹误。今接线。
+   */
+  onExport: () => void;
 }
 
 /** 日期之简写（年-月-日） */
@@ -24,7 +32,7 @@ function dateText(ts: number): string {
  * 故此处平铺列出（不按篇目分组），一望即知所纠何事、何人之言。
  * 每条纠错带唯一随机标识，便于引用与后续修订时对勘。
  */
-export default function ErrataPanel({ local, onOpenDoc, onRemove }: Props) {
+export default function ErrataPanel({ local, onOpenDoc, onRemove, onExport }: Props) {
   const items = useMemo(() => {
     const all: Errata[] = [];
     for (const list of Object.values(local.errata ?? {})) {
@@ -45,6 +53,13 @@ export default function ErrataPanel({ local, onOpenDoc, onRemove }: Props) {
         <div className="panel-sub">
           {t('panel.errata.count', { n: items.length, m: docCount })}
         </div>
+        {items.length > 0 && (
+          <div style={{ marginTop: 11 }}>
+            <button type="button" className="chip is-active" onClick={onExport}>
+              {t('panel.errata.export')}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="panel-scroll">

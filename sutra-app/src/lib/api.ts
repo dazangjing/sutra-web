@@ -33,8 +33,10 @@ import type {
 } from 'sutra-shared/types';
 import { SUTRA_DOC_LANG, type SutraLang } from 'sutra-shared/config/sutra';
 import type { SutraApi } from 'sutra-shared/lib/api-contract';
-import { renderAnnotations, renderMarkdown, renderText } from 'sutra-shared/lib/export';
+import { renderAnnotations, renderErrata, renderMarkdown, renderText } from 'sutra-shared/lib/export';
 import { buildSnippet } from 'sutra-shared/lib/snippet';
+import { stripTags } from 'sutra-shared/lib/export';
+import { tokenize } from 'sutra-shared/lib/search-spec';
 import { LruCache } from 'sutra-shared/lib/lru';
 import { searchIndex } from './search.ts';
 import { readCorpusJson } from './corpus-io.ts';
@@ -332,11 +334,33 @@ export async function search(query: string, limit = 50): Promise<SearchResult> {
   };
 }
 
-/** 取某篇之摘录（命中词高亮；经共享层 `snippet.ts`，与桌面端同法） */
+/**
+ * 取某篇之摘录（命中词高亮；经共享层 `snippet.ts`，与桌面端同法）。
+ *
+ * ⚠ **逐块渐进扫描，勿取全文** —— 曩者此处 `getDoc(id)` 取**全篇**
+ * （长篇至二十三万余段者，动辄数 MB），仅为求一段四十字之摘录；
+ * 且每次按键皆重取（缓存虽在，然被淘汰即再取）。
+ * 今改为**逐块取、见命中即止**（与桌面端 Rust 之 `snippet()` 同法）——
+ * 命中多在首数块，故代价由「全篇」降为「数块」。
+ */
 async function buildDocSnippet(id: string, query: string): Promise<string> {
   try {
-    const doc = await getDoc(id);
-    return buildSnippet(doc.paragraphs, query, 40);
+    const head = await getDocHead(id);
+    // 无词：取首块之首段（与桌面端同）
+    const tokens = tokenize(query.toLowerCase());
+    if (tokens.length === 0) {
+      const first = await getDocChunk(id, 0);
+      return first.length > 0 ? stripTags(first[0].t) : '';
+    }
+    // 渐进扫块：见命中即止
+    const collected: { t: string }[] = [];
+    for (let i = 0; i < head.chunks; i += 1) {
+      const chunk = await getDocChunk(id, i);
+      collected.push(...chunk);
+      const hit = buildSnippet(collected, query, 40);
+      if (hit) return hit;
+    }
+    return buildSnippet(collected, query, 40);
   } catch {
     return '';
   }
@@ -585,6 +609,30 @@ export async function exportText(ids: string[], _path: string): Promise<ExportRe
   return { path, bytes: out.length, docs: count };
 }
 
+/**
+ * 导出纠错（Markdown）—— 格式经共享层 `export.ts` 之 `renderErrata`。
+ *
+ * ⚠ **曩者无此通路** —— 共享层有 `renderErrata` 而无人调用，
+ * 读者所指出之讹误遂无从带走（纠错乃读者反馈之正式通道）。
+ * 今接线，与 `exportAnnotations` 同法：生成文本 → 落应用缓存目录。
+ */
+export async function exportErrata(_path: string): Promise<ExportResult> {
+  const local = await getLocal();
+  const metas = await allDocs();
+  const byId = new Map(metas.map((m) => [m.id, m]));
+  const docs = Object.entries(local.errata ?? {})
+    .map(([id, list]) => {
+      const meta = byId.get(id);
+      return meta ? { meta, list } : null;
+    })
+    .filter((d): d is { meta: DocMeta; list: Errata[] } => d !== null && d.list.length > 0);
+  const out = renderErrata(docs);
+  const count = docs.reduce((n, d) => n + d.list.length, 0);
+  const name = `阅藏-纠错-${new Date().toISOString().slice(0, 10)}.md`;
+  const path = await writeFile(name, out);
+  return { path, bytes: out.length, docs: count };
+}
+
 export async function exportAnnotations(_path: string): Promise<ExportResult> {
   const local = await getLocal();
   const metas = await allDocs();
@@ -698,6 +746,7 @@ export const api: SutraApi & {
   exportMarkdown,
   exportText,
   exportAnnotations,
+  exportErrata,
   exportMy,
   /** PDF 导出落盘（base64 二进制写应用缓存目录，回其路径） */
   writePdf,

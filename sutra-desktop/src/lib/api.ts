@@ -55,6 +55,8 @@ export const api: SutraApi & {
     invoke<ExportResult>('export_text', { ids, path }),
   exportAnnotations: (path: string) =>
     invoke<ExportResult>('export_annotations', { path }),
+  /** 导出纠错（Markdown）—— 读者反馈之正式通道，曩者无出口 */
+  exportErrata: (path: string) => invoke<ExportResult>('export_errata', { path }),
   /** 「导出我的」：五类本地记录（书架 / 进度 / 热度 / 批注 / 纠错）写为单一 JSON */
   exportMy: (path: string) => invoke<ExportResult>('export_my', { path }),
   /** 将 PDF 字节写入指定路径（前端经 html2canvas + jsPDF 生成，主进程落盘） */

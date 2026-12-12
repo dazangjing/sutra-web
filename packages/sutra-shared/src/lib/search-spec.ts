@@ -9,7 +9,7 @@
  *   * **停用词表**与**打分权重表**居此（共享数据表，两端读取，
  *     杜绝「改一漏二」）；
  *   * **分词与打分之算法**以**金标准测试**为准绳
- *     （共享层 `search.test.ts` ／ 桌面端 `tests/search_test.rs`）。
+ *     （共享层 `search.test.ts` ／ 桌面端 `tests/export_test.rs`）。
  *
  * **检索三则**（改此须两端同改，且改金标准）：
  *
@@ -17,6 +17,44 @@
  * 2. 标识类词（字母+数字，如 `T0235`）天生只命中一篇，索引构建时网开一面；
  * 3. 长词主导、字段加权（题名 > 繁体题名 > 编号 > 提要 > 正文）、
  *    题名长度归一（短题优先）。
+ */
+
+/**
+ * ## 分词之规范（三端唯一真源）
+ *
+ * 「何为西文字符」与「CJK 区间」二者**定于此** ——
+ * Python（写索引）、Rust（桌面检索）、JS（移动检索）三端皆从此读，
+ * 勿于别处另立一份（三份实现相左之弊，见下）。
+ *
+ * ### 一、西文（单词）之字符
+ *
+ * **Unicode 字母类（general category `L*`）或数字类（`N*`）**。
+ *
+ * | 端 | 判法 |
+ * | --- | --- |
+ * | JS | `/[\p{L}\p{N}]/u.test(ch)` |
+ * | Python | `ch.isalnum()`（其语义恰为 L ∪ N） |
+ * | Rust | `ch.is_alphabetic() \|\| ch.is_numeric()` |
+ *
+ * ⚠ **Rust 之 `is_alphabetic()` 为 Unicode 之 `Alphabetic` 属性**
+ * （L ∪ Nl ∪ Other_Alphabetic），较 JS 之 `\p{L}` 多 Other_Alphabetic
+ * 之组合记号（如 U+0345、U+200C ZWNJ）—— 于本语料不出现，
+ * 故三端一致。Rust 无原生 regex（无 `\p{L}` 之支持），故以
+ * `char` 属性判定之。
+ *
+ * ⚠ **旧版之缺陷（已实测复现）** —— JS 侧用 `/[a-zA-Z0-9]/`
+ * （**纯 ASCII**），而 Python 与 Rust 用 `isalnum()`／`is_alphanumeric()`
+ * （含变音字母）：故三端分词相左 ——
+ * `tokenize('āḥ')` 得 `['āḥ']`（Python／Rust）对 `[]`（JS）；
+ * `tokenize('nāmo')` 得 `['nāmo']` 对 `['mo']`；
+ * `tokenize('12𫄨')` 得 `['12𫄨']` 对 `['12']`。
+ * 语料前 1,500 篇含 8,832 个不同的变音拉丁词
+ * （`oṃ` 786 次、`hūṃ` 412 次、`svāhā` 379 次、
+ * `namaḥsamantabuddhānāṃ` 140 次），故此非小事。
+ *
+ * ### 二、CJK（汉字及扩展区）之码位区间
+ *
+ * 见 `CJK_RANGES`（下）。
  */
 
 /** 停用字表（单字） */
@@ -41,14 +79,49 @@ export function isStopChar(ch: string): boolean {
   return STOP_CHAR_SET.has(ch);
 }
 
+/**
+ * CJK（汉字及扩展区）之码位区间 —— **三端唯一真源**。
+ *
+ * | 区间 | 内容 |
+ * | --- | --- |
+ * | U+3400–U+4DBF | 扩展 A |
+ * | U+4E00–U+9FFF | 基本区 |
+ * | U+F900–U+FAFF | 兼容汉字 |
+ * | U+20000–U+2FA1F | 扩展 B–F ＋ 兼容补充 |
+ * | U+30000–U+323AF | 扩展 G、H |
+ *
+ * ⚠ **旧版止于扩展 B（U+2A6DF）** —— 故扩展 C+ 之生僻字
+ * （如 U+2B128「𫄨」，语料中 2,124 次；U+2F835，303 次）
+ * 不入 CJK 区，反被当作「西文字符」—— 与 JS 侧之 ASCII 限定相左，
+ * 三端分词遂不一致。今扩至扩展 G、H。
+ *
+ * Python 侧之 `CJK_RANGES`（`build-corpus.py`）与 Rust 侧之 `is_cjk`
+ * （`corpus.rs`）皆须与此**逐区间相同**。
+ */
+export const CJK_RANGES: readonly (readonly [number, number])[] = [
+  [0x3400, 0x4dbf], // 扩展 A
+  [0x4e00, 0x9fff], // 基本区
+  [0xf900, 0xfaff], // 兼容汉字
+  [0x20000, 0x2fa1f], // 扩展 B–F ＋ 兼容补充
+  [0x30000, 0x323af], // 扩展 G、H
+];
+
 /** 该码位是否为 CJK（汉字及扩展区） */
 export function isCjk(cp: number): boolean {
-  return (
-    (cp >= 0x3400 && cp <= 0x4dbf) ||
-    (cp >= 0x4e00 && cp <= 0x9fff) ||
-    (cp >= 0xf900 && cp <= 0xfaff) ||
-    (cp >= 0x20000 && cp <= 0x2a6df)
-  );
+  for (const [lo, hi] of CJK_RANGES) {
+    if (cp >= lo && cp <= hi) return true;
+  }
+  return false;
+}
+
+/**
+ * 该字符是否为「西文（字母或数字）」—— 见本文件头部之规范。
+ *
+ * 即 Unicode 字母类（`L*`）或数字类（`N*`）——
+ * 含变音拉丁字母（`ā`、`ḥ`、`ṃ` 等），故咒音与梵文音译可被检索。
+ */
+export function isWordChar(ch: string): boolean {
+  return /[\p{L}\p{N}]/u.test(ch);
 }
 
 /**
@@ -88,7 +161,7 @@ export function tokenize(text: string): string[] {
     if (isCjk(cp)) {
       flushLatin();
       cjk += ch;
-    } else if (/[a-zA-Z0-9]/.test(ch)) {
+    } else if (isWordChar(ch)) {
       flushCjk();
       latin += ch;
     } else {

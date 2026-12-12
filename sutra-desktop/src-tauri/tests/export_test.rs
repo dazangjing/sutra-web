@@ -135,6 +135,9 @@ fn test_render_text_matches_golden() {
 #[test]
 fn test_tokenize_golden_cases() {
     // 与共享层 `tokenizeCases` 同
+    //
+    // ⚠ 改分词之规范（共享层 `search-spec.ts`）则改此处，
+    // 且两端测试须俱过。
     let cases: &[(&str, &[&str])] = &[
         // 二元组整体判定停用词 ——「般若」须存（不可逐字判）
         ("般若", &["般", "般若"]),
@@ -146,6 +149,20 @@ fn test_tokenize_golden_cases() {
         ("a bc", &["bc"]),
         // 混合
         ("心经T0235", &["心", "心经", "经", "t0235"]),
+        // 变音拉丁字母（梵文音译与咒音）—— **Unicode 字母类皆为西文字符**
+        // （旧版 JS 侧限 ASCII，故 'āḥ' 于 JS 无词而于 Python／Rust 有词；
+        //  语料前 1,500 篇含 8,832 个不同的变音拉丁词，故此非小事）
+        ("āḥ", &["āḥ"]),
+        ("nāmo", &["nāmo"]),
+        ("oṃ hūṃ svāhā", &["oṃ", "hūṃ", "svāhā"]),
+        ("oṃmaṇi padme hūṃ", &["oṃmaṇi", "padme", "hūṃ"]),
+        // 数字亦为西文字符
+        ("12 345", &["12", "345"]),
+        // 扩展区汉字（U+2B128 扩展 C、U+30000 扩展 G、U+32350 扩展 H）
+        // —— **属 CJK**，故取单字（不入「西文词」）
+        ("12𫄨", &["12", "𫄨"]),
+        ("𰀀", &["𰀀"]),
+        ("𲍐", &["𲍐"]),
     ];
     for (input, expect) in cases {
         let got = tokenize(input);

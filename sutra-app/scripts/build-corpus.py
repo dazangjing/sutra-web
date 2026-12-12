@@ -89,20 +89,11 @@ def _read_chunks_per_file() -> int:
 
     此前此常数于本脚本与 `sutra-app/src/lib/api.ts` 各存一份，
     「改一处必改另一处」—— 故今自共享层之 TS 常量读之。
+
+    ⚠ **桌面端脚本亦自同一处读之**（`bc.CHUNKS_PER_FILE`）——
+    故两端之归组粒度恒同，勿于此另存一份魔数。
     """
-    src = (
-        _REPO_ROOT
-        / "packages"
-        / "sutra-shared"
-        / "src"
-        / "lib"
-        / "corpus-constants.ts"
-    )
-    text = src.read_text(encoding="utf-8")
-    m = re.search(r"CHUNKS_PER_FILE\s*=\s*(\d+)", text)
-    if not m:
-        raise RuntimeError(f"共享层之 CHUNKS_PER_FILE 未见于 {src}")
-    return int(m.group(1))
+    return bc.CHUNKS_PER_FILE
 
 
 CHUNKS_PER_FILE = _read_chunks_per_file()
@@ -131,40 +122,56 @@ def _resolve(root: Path, path: str) -> Path:
     return p if p.is_absolute() else (root / p)
 
 
-def regroup_chunks(lang_dir: Path) -> int:
+def group_chunks(lang_dir: Path) -> int:
     """
-    将各篇按块分档之 `<n>.json` 归组为每 `CHUNKS_PER_FILE` 块一档
+    将各篇按块分档之 `<n>.json` **归组**为每 `CHUNKS_PER_FILE` 块一档
     之 `g<k>.json`（块数组），并删去原分块档、于 head.json 补记
     `chunksPerFile`。
 
     仅移动端所需（APK／HAP 之 zip 条目上限，见 CHUNKS_PER_FILE 注）。
     返回归组之篇数。
+
+    ⚠ **不解析、不重序列化** —— 旧法逐块 `json.loads` 再 `json.dumps`
+    （实测 24.9 秒；语料既大，解析与序列化皆无用功）。今径以
+    **字节拼接**成之：各块档本为 JSON 数组（`[{…},{…}]`），
+    去其首尾之方括号、以逗号相接、外加方括号，即得块数组 ——
+    其字节与 `json.dumps` 所出者**全同**（键序亦同，因未重新序列化）。
+
+    已经归组者（篇首档载 `chunksPerFile`）则略过 —— 桌面端语料包
+    若以 `--chunks-per-file` 产出，则此处无须再归组，只须复制。
     """
     count = 0
     for doc_dir in sorted(p for p in lang_dir.iterdir() if p.is_dir()):
+        head_p = doc_dir / "head.json"
+        if not head_p.is_file():
+            continue
+        head = json.loads(head_p.read_text(encoding="utf-8"))
+        if head.get("chunksPerFile"):
+            # 已归组（桌面端包若以 `--chunks-per-file` 产出）—— 毋庸再归
+            count += 1
+            continue
         nums = sorted(int(f.stem) for f in doc_dir.glob("*.json") if f.stem.isdigit())
         if not nums:
             continue
         for k, start in enumerate(range(0, len(nums), CHUNKS_PER_FILE)):
             part = nums[start : start + CHUNKS_PER_FILE]
-            group = [
-                json.loads((doc_dir / f"{n}.json").read_text(encoding="utf-8"))
-                for n in part
-            ]
+            # 字节拼接：各块档本为 JSON 数组（`[{…},{…}]`），
+            # 以逗号相接、外加方括号，即得**块数组**（`[[…],[…]]`）——
+            # 其字节与 `json.dumps` 所出者全同（键序亦同，因未重新序列化）
+            inner: list[str] = []
+            for n in part:
+                raw = (doc_dir / f"{n}.json").read_text(encoding="utf-8").strip()
+                inner.append(raw)
             (doc_dir / f"g{k}.json").write_text(
-                json.dumps(group, ensure_ascii=False, separators=(",", ":")),
-                encoding="utf-8",
+                "[" + ",".join(inner) + "]", encoding="utf-8"
             )
             for n in part:
                 (doc_dir / f"{n}.json").unlink()
-        head_p = doc_dir / "head.json"
-        if head_p.is_file():
-            head = json.loads(head_p.read_text(encoding="utf-8"))
-            head["chunksPerFile"] = CHUNKS_PER_FILE
-            head_p.write_text(
-                json.dumps(head, ensure_ascii=False, separators=(",", ":")),
-                encoding="utf-8",
-            )
+        head["chunksPerFile"] = CHUNKS_PER_FILE
+        head_p.write_text(
+            json.dumps(head, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
         count += 1
     return count
 
@@ -271,7 +278,12 @@ def build_from_desktop(
         print(f"错误：桌面端语料包缺正文目录 {src_sutra}", file=sys.stderr)
         return 1
     print("复制正文（简繁两式）…")
-    shutil.copytree(src_sutra, out_dir / "sutra")
+    # ⚠ **不用硬链接**（`os.link`）：跨设备不可用，且产物与源互相牵连
+    # （后改其一即改其二）—— 故仍为实复制。
+    # 然不用 `copy2`（其每档另作一次 `copystat`）—— 语料档之 mtime
+    # **不参与**新鲜度之判（判者唯 manifest 之指纹与解析脚本之 mtime），
+    # 故舍之可省一次 stat＋utime（语料档逾 24 万个）。
+    shutil.copytree(src_sutra, out_dir / "sutra", copy_function=shutil.copyfile)
 
     # 索引：两端字节完全一致（同一格式、同一算法），直接复制
     print("复制倒排索引（index.bin，两端字节一致）…")
@@ -290,8 +302,8 @@ def build_from_desktop(
     print(f"归组分块文件（g<k>.json，每档 {CHUNKS_PER_FILE} 块）…")
     zh_dir = out_dir / "sutra" / "zh"
     tw_dir = out_dir / "sutra" / "tw"
-    n_zh = regroup_chunks(zh_dir)
-    n_tw = regroup_chunks(tw_dir)
+    n_zh = group_chunks(zh_dir)
+    n_tw = group_chunks(tw_dir)
     print(f"归组完成：简体 {n_zh:,} 篇 / 繁体 {n_tw:,} 篇")
 
     # ── docs-index.json 已废 ───────────────────────────────────
@@ -365,6 +377,12 @@ def main() -> int:
             "故此路径省去约 39 分钟之重复构建。"
         ),
     )
+    ap.add_argument(
+        "--jobs",
+        type=int,
+        default=0,
+        help="并行解析之进程数（0 = 取核数；1 = 串行）",
+    )
     args = ap.parse_args()
 
     root = _REPO_ROOT
@@ -406,7 +424,7 @@ def main() -> int:
         shutil.rmtree(out_dir)
     zh_dir.mkdir(parents=True, exist_ok=True)
 
-    md_files = sorted(p for p in sutra_dir.rglob("*.md") if p.is_file())
+    md_files = bc.iter_corpus_md(sutra_dir)
     print(f"扫描简体语料：{len(md_files):,} 档")
 
     sutra_index = bc.load_sutra_index(sutra_dir)
@@ -423,14 +441,37 @@ def main() -> int:
     tw_files: list[Path] = []
     tw_index: dict = {}
     if not args.no_tw:
-        tw_files = sorted(p for p in tw_sutra_dir.rglob("*.md") if p.is_file())
+        tw_files = bc.iter_corpus_md(tw_sutra_dir)
         tw_index = bc.load_sutra_index(tw_sutra_dir)
         print(f"扫描繁体语料：{len(tw_files):,} 档")
     else:
         print("跳过繁体正文（--no-tw）")
 
-    for i, path in enumerate(md_files):
-        doc, plain, n_paras, n_chunks = bc.build_doc(path, sutra_index, zh_dir, used_assets, i)
+    # ── 解析（按篇并行；**归组式直接写出**）────────────────────
+    #
+    # ⚠ **移动端之档式为归组式**（每 `CHUNKS_PER_FILE` 块并作一档
+    # `g<k>.json`）—— 因 APK／HAP 为 zip 容器，单档条目上限 65,535。
+    # 今于解析之处**直接写出归组格式**（`bc.chunk_payloads` 之归组支），
+    # 不再「先写按块分档、再逐块 `json.loads` → `json.dumps` 归组」
+    # （旧法实测 24.9 秒）—— 一遍而成。
+    #
+    # 桌面端则仍为**按块分档式**（每块一档 `<n>.json`）—— 桌面端为
+    # 裸目录，无 zip 条目上限；故两端之档式各自不变。
+    state = {
+        "gaiji_path": str(gaiji_path),
+        "sutra_index": sutra_index,
+        "chunks_per_file": CHUNKS_PER_FILE,
+        "need_tokens": True,
+    }
+    zh_tasks = [(str(p), "zh", None, i) for i, p in enumerate(md_files)]
+    for i, res in enumerate(bc.process_docs(zh_tasks, state, args.jobs)):
+        doc = res["doc"]
+        doc_dir = zh_dir / doc["id"]
+        doc_dir.mkdir(parents=True, exist_ok=True)
+        for name, text in res["chunk_files"]:
+            (doc_dir / name).write_text(text, encoding="utf-8")
+        (doc_dir / "head.json").write_text(res["head"], encoding="utf-8")
+        used_assets.update(res["assets"])
         entries.append(
             {
                 "id": doc["id"],
@@ -449,17 +490,13 @@ def main() -> int:
                 "tags": doc["tags"],
                 "order": doc["order"],
                 "guide": doc["guide"],
-                "paragraphCount": n_paras,
-                "chunkCount": n_chunks,
+                "paragraphCount": res["paragraph_count"],
+                "chunkCount": res["chunk_count"],
             }
         )
 
         # 索引取题名 + 提要 + 正文（正文权重低但需可搜）
-        hay = (
-            f"{doc['title']} {doc['titleTrad']} {doc['byline']} "
-            f"{doc['canon']} {doc['division']} {doc['summary']} {plain}"
-        )
-        for tok in set(bc.tokenize(hay)):  # 篇内去重：一词一篇仅记一次
+        for tok in res["tokens"]:  # 篇内去重：一词一篇仅记一次
             arr = inverted.get(tok)
             if arr is None:
                 inverted[tok] = array.array("H", (i,))
@@ -470,16 +507,28 @@ def main() -> int:
             print(f"  … {i + 1}/{len(md_files)}")
 
     # ── 繁体正文（与简体并置；不入索引、不入 manifest）──────────
-    for i, path in enumerate(tw_files):
-        bc.build_doc(path, tw_index, tw_dir, used_assets, i)
+    tw_tasks = [(str(p), "tw", None, i) for i, p in enumerate(tw_files)]
+    for i, res in enumerate(
+        bc.process_docs(
+            tw_tasks, dict(state, need_tokens=False, sutra_index=tw_index), args.jobs
+        )
+    ):
+        doc = res["doc"]
+        doc_dir = tw_dir / doc["id"]
+        doc_dir.mkdir(parents=True, exist_ok=True)
+        for name, text in res["chunk_files"]:
+            (doc_dir / name).write_text(text, encoding="utf-8")
+        (doc_dir / "head.json").write_text(res["head"], encoding="utf-8")
+        used_assets.update(res["assets"])
         if (i + 1) % 500 == 0:
             print(f"  繁体 … {i + 1}/{len(tw_files)}")
 
-    # ── 归组（zip 条目上限之故，仅移动端）──────────────────────
-    print("归组分块文件（g<k>.json，每档 20 块）…")
-    n_zh = regroup_chunks(zh_dir)
-    n_tw = regroup_chunks(tw_dir)
-    print(f"归组完成：简体 {n_zh:,} 篇 / 繁体 {n_tw:,} 篇")
+    # ── 繁简配对护栏（与桌面端同法）────────────────────────────
+    # 简体有而繁体无者，即读者于繁体／对照模式将见此篇无繁体正文 ——
+    # 故**报错退出**（非警告），差集记于 manifest 之 `missingTw`。
+    zh_ids = {p.stem.upper() for p in md_files}
+    tw_ids = {p.stem.upper() for p in tw_files}
+    missing_tw = sorted(zh_ids - tw_ids)
 
     # ── 倒排索引（JSON）────────────────────────────────────────
     print("建倒排索引（二进制 YZJI）…")
@@ -516,16 +565,30 @@ def main() -> int:
         "version": 1,
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "sourceFingerprint": source_fingerprint,
+        "sourceFingerprintAlgo": bc.FINGERPRINT_ALGO,
         "docCount": len(entries),
         "assetCount": copied,
         "totalChars": sum(e["textLength"] for e in entries),
         "totalJuan": sum(e["juanCount"] for e in entries),
+        # 简体有而繁体无者（构建至此已报错退出，此处留档以便复核）
+        "missingTw": missing_tw,
+        # 归组式之自述（每档含几块）
+        "chunksPerFile": CHUNKS_PER_FILE,
         "docs": entries,
     }
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
+
+    if missing_tw:
+        print(
+            f"错误：{len(missing_tw)} 篇简体无繁体对应：{', '.join(missing_tw)}"
+            "（差集已记于 manifest 之 missingTw）—— "
+            "构建失败：缺一式之包不能繁简切换。",
+            file=sys.stderr,
+        )
+        return 1
 
     size = sum(f.stat().st_size for f in out_dir.rglob("*") if f.is_file())
     print(f"完成：{len(entries):,} 篇 / {size / 1024 / 1024:.1f} MB / 用时 {time.time() - started:.1f}s")

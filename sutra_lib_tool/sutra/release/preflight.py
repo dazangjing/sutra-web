@@ -71,6 +71,10 @@ CATEGORY_B = {
 
 #: 版本字段所在（相对仓库根）—— **皆为「同步之处」**，
 #: 真源乃**仓库根之 `version` 文件**（见 `sutra_lib_tool/scripts/version.mjs`）
+#: ⚠ **此清单须与 `sutra_lib_tool/scripts/version.mjs` 之清单相同**
+#: （9 处）—— 曩者此处仅 8 处，缺 `sutra-release/index.html`
+#: （发布站首页之版本徽标，由 `data-current-version` 驱动），
+#: 故徽标若漂移则本校验不报，读者于发布站见旧版本而安装包是新版本。
 VERSION_FILES = (
     "sutra-desktop/src-tauri/tauri.conf.json",
     "sutra-desktop/package.json",
@@ -80,6 +84,7 @@ VERSION_FILES = (
     "sutra-app/ios/App/App.xcodeproj/project.pbxproj",
     "package.json",
     "packages/sutra-shared/package.json",
+    "sutra-release/index.html",
 )
 
 #: 版本真源文件（相对仓库根）
@@ -178,6 +183,10 @@ def check_version(root: str, version: str) -> Check:
             found = re.search(r'"versionName"\s*:\s*"([^"]+)"', text)
         elif rel.endswith("project.pbxproj"):
             found = re.search(r"MARKETING_VERSION\s*=\s*([^;]+);", text)
+        elif rel.endswith("index.html"):
+            # 发布站首页之版本（首屏大字与页眉徽标同出 `data-current-version`）
+            # —— 与 `version.mjs` 之读取式**逐字同**（故两处必同）。
+            found = re.search(r'data-current-version="([^"]+)"', text)
         if not found:
             bad.append(f"{rel}（未识别版本字段）")
         elif found.group(1).strip() != target:
@@ -264,8 +273,15 @@ def check_android_signature(root: str, version: str) -> Check:
                 signer = cand
                 break
     if not signer:
-        return Check("apk-sign", "安卓签名", WARN, SKIP,
-                     "未找到 apksigner（ANDROID_HOME 未设？）—— 签名未验")
+        # ⚠ **阻断而非降为警示** —— 曩者此处为 WARN/SKIP，故 CI 未设
+        # `ANDROID_HOME` 时，「安卓验签」这道阻断项**恒不执行**，
+        # 遂「看似通过」。然未签名之 APK 上架即被拒（且换钥须另建条目）。
+        # 故改为阻断，并明言如何补救。
+        return Check(
+            "apk-sign", "安卓签名", BLOCK, FAIL,
+            "未找到 apksigner（ANDROID_HOME 未设？）—— 无法验签，故阻断。"
+            "请设 ANDROID_HOME 指向 Android SDK，或装其 build-tools。",
+        )
     for name in apks:
         code, out = _run([signer, "verify", "--verbose", os.path.join(d, name)])
         if code != 0:
@@ -284,7 +300,10 @@ def check_ohos_signature(root: str, version: str) -> Check:
     d = os.path.join(root, "dist", "sutra-ohos")
     if not os.path.isdir(d):
         return Check("ohos-sign", "鸿蒙签名", BLOCK, SKIP, "未构建鸿蒙产物")
-    apps = [f for f in os.listdir(d) if f.endswith(".app")]
+    # `.app` 与 `.app.zip` 皆收 —— GitHub 拒收 `.app` 扩展名，
+    # 故上传时改名 `.app.zip`（其内即 `.app` 之 zip 容器；
+    # 见 `scripts/release.mjs` 之改名段）。
+    apps = [f for f in os.listdir(d) if f.endswith(".app") or f.endswith(".app.zip")]
     if not apps:
         return Check("ohos-sign", "鸿蒙签名", BLOCK, SKIP, "无 .app 产物")
     magic = bytes.fromhex("cdfc8953c6c846e0")
@@ -743,6 +762,54 @@ def check_fdroid_materials(root: str) -> Check:
     return Check("fdroid-materials", "F-Droid 收录材料", BLOCK, PASS, detail)
 
 
+def check_secret_permissions(root: str) -> Check:
+    """**私钥类材料不得为世界可读**（`keys/` 之下）。
+
+    ⚠ **为何须此** —— `keys/` 虽在 `.gitignore` 之内（不入库），
+    然**同机之任何账号皆可读其文件**。实测（2026-12-11）之权限：
+    `keys/github-release-token.txt`（发布语料快照专用，权限
+    Contents: Read and write）与 `keys/yuezang_android.jks`（安卓上架签名库）
+    皆为 `-rw-r--r--`（世界可读），而其余私钥皆 `-rw-------`。
+    一旦机器被他人登录或备份外泄，即可发 Release／伪造上架签名
+    （换钥则须在各商店另建条目，代价甚大）。
+
+    故断言：私钥、密钥库、令牌之权限不得含「他人可读」之位。
+
+    仅查权限，**不读其内容**。
+    """
+    base = os.path.join(root, "keys")
+    if not os.path.isdir(base):
+        return Check("secret-permissions", "密钥文件权限", BLOCK, SKIP, "无 keys/ 目录")
+
+    # 私钥类之文件名特征（令牌／密钥库／私钥／证书包）
+    patterns = (".p12", ".jks", ".keystore", ".key", "-token.txt", ".p8", ".pem")
+    # CSR 乃公开材料（可分发之证书签名请求），故不列
+    bad: list[str] = []
+    checked = 0
+    for dirpath, _dirnames, filenames in os.walk(base):
+        for name in filenames:
+            if not any(name.endswith(p) or p in name for p in patterns):
+                continue
+            path = os.path.join(dirpath, name)
+            if os.path.islink(path) or not os.path.isfile(path):
+                continue
+            checked += 1
+            try:
+                mode = os.stat(path).st_mode & 0o777
+            except OSError:
+                continue
+            if mode & 0o044:
+                rel = os.path.relpath(path, root)
+                bad.append(f"{rel}（{mode:03o}）")
+    if bad:
+        return Check(
+            "secret-permissions", "密钥文件权限", BLOCK, FAIL,
+            "私钥类材料为他人可读，请 `chmod 600`：" + "、".join(bad),
+        )
+    return Check("secret-permissions", "密钥文件权限", BLOCK, PASS,
+                 f"{checked} 件私钥类材料皆仅本人可读")
+
+
 # ── 总汇 ────────────────────────────────────────────────────────────────────
 
 def run(root: str, version: str, targets: list[pf.Platform],
@@ -769,6 +836,7 @@ def run(root: str, version: str, targets: list[pf.Platform],
         check_publisher(root, targets),
         check_fdroid_materials(root),
         check_shell_scripts(root),
+        check_secret_permissions(root),
     ]
     return checks, unmet_external_gates(root, targets, scope)
 

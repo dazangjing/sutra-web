@@ -15,7 +15,19 @@ import { tokenize, fieldFactor, titleLengthFactor, STOP_CHARS } from './search-s
 /** 停用词表（两端同 —— 三份实现皆从此表读） */
 export const stopChars = STOP_CHARS;
 
-/** 分词之金标准 */
+/**
+ * 分词之金标准
+ *
+ * ⚠ **改分词之规范（`search-spec.ts`）则改此处**，
+ * 且三端之测试须俱过（桌面端 Rust 侧之对应断言见
+ * `sutra-desktop/src-tauri/tests/export_test.rs` 之
+ * `test_tokenize_golden_cases`）。
+ *
+ * 新增之例（变音拉丁与扩展区汉字）皆因**实测复现之三端相左**而设：
+ * JS 侧旧用 `/[a-zA-Z0-9]/`（纯 ASCII），Python／Rust 则含变音字母，
+ * 故 `āḥ`、`nāmo` 三端分词相左；扩展 C+ 之汉字（U+2B128「𫄨」）
+ * 又因 CJK 区间止于扩展 B 而被当作西文字符。
+ */
 export const tokenizeCases: { input: string; expect: string[] }[] = [
   // 二元组整体判定停用词 ——「般若」须存（不可逐字判）
   { input: '般若', expect: ['般', '般若'] }, // 「若」为停用单字，故不入；「般若」二元组存
@@ -27,6 +39,19 @@ export const tokenizeCases: { input: string; expect: string[] }[] = [
   { input: 'a bc', expect: ['bc'] },
   // 混合
   { input: '心经T0235', expect: ['心', '心经', '经', 't0235'] },
+  // 变音拉丁字母（梵文音译与咒音）—— **Unicode 字母类皆为西文字符**
+  // （旧版 JS 侧限 ASCII，故 'āḥ' 于 JS 无词而于 Python／Rust 有词）
+  { input: 'āḥ', expect: ['āḥ'] },
+  { input: 'nāmo', expect: ['nāmo'] },
+  { input: 'oṃ hūṃ svāhā', expect: ['oṃ', 'hūṃ', 'svāhā'] },
+  { input: 'oṃmaṇi padme hūṃ', expect: ['oṃmaṇi', 'padme', 'hūṃ'] },
+  // 数字亦为西文字符
+  { input: '12 345', expect: ['12', '345'] },
+  // 扩展区汉字（U+2B128 扩展 C、U+30000 扩展 G、U+32350 扩展 H）
+  // —— **属 CJK**，故取单字（不入「西文词」）
+  { input: '12𫄨', expect: ['12', '𫄨'] },
+  { input: '𰀀', expect: ['𰀀'] },
+  { input: '𲍐', expect: ['𲍐'] },
 ];
 
 /** 字段加权之金标准 */
@@ -125,4 +150,26 @@ export function checkTitleLength(): string[] {
     }
   }
   return failures;
+}
+
+/** 一次核尽（返回全部不符者） */
+export function checkAll(): string[] {
+  return [...checkTokenize(), ...checkFieldFactor(), ...checkTitleLength()];
+}
+
+// ── 直跑（node --experimental-strip-types 本档）──────────────────
+const g = globalThis as unknown as {
+  process?: { exit(code: number): void };
+  console: Console;
+};
+const failures = checkAll();
+if (failures.length) {
+  g.console.error(`✗ 检索分词与打分金标准测试失败（${failures.length} 项）：\n`);
+  for (const f of failures) g.console.error(`  · ${f}`);
+  g.process?.exit(1);
+} else {
+  g.console.log(
+    `✓ 检索分词与打分金标准测试通过（分词 ${tokenizeCases.length} 例／` +
+      `字段加权 ${fieldFactorCases.length} 例／题名归一 ${titleLengthCases.length} 例）`,
+  );
 }

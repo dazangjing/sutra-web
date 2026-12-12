@@ -96,4 +96,7 @@ jobs:
         with:
           name: publish-report-v${{ inputs.version }}
           path: dist/publish/
-          if-no-files-found: warn
+          # ⚠ **失败即阻断** —— 曩者为 `warn`：产物目录不存在时
+          # 上传静默跳过而作业仍「绿灯」，于是「管线未产出任何材料」
+          # 之实况不可见于状态。改为 `error`：无产物即失败。
+          if-no-files-found: error

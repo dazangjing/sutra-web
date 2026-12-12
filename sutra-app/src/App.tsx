@@ -810,6 +810,13 @@ export default function App() {
               local={local}
               onOpenDoc={openDocAt}
               onRemove={removeErrata}
+              onExport={async () => {
+                const res = await api.exportErrata('');
+                await shareText(
+                  `阅藏 · 纠错导出（${res.docs} 条）`,
+                  res.path,
+                );
+              }}
             />
           )}
 

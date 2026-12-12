@@ -102,8 +102,3 @@ export function buildNav(t?: Translate): NavItem[] {
 export function collectionBySlug(slug: string): NormalizedCollection | undefined {
   return normalizedCollections.find((c) => c.slug === slug);
 }
-
-/** 路由是否为某集合之列表页 */
-export function routeOfCollection(route: Route): string | null {
-  return route.kind === 'collection' ? route.slug : null;
-}

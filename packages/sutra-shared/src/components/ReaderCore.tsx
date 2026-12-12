@@ -19,6 +19,7 @@ import type { SutraLang } from '../config/sutra.ts';
 import type { Collection } from '../lib/collections.ts';
 import { getApi } from '../lib/api-contract.ts';
 import { useChunkedDoc } from '../lib/chunked-doc.ts';
+import { stripTags } from '../lib/export.ts';
 import { getReaderPlatform } from '../lib/reader-platform.ts';
 import { shareDoc } from '../lib/share-poster.ts';
 import { useSpacePaging } from '../lib/space-paging.ts';
@@ -32,6 +33,9 @@ type DocMode = 'zh' | 'tw' | 'side';
 const TITLE_SIZE_BASE = 25;
 /** 篇首标题自适应缩小之最小字号（px）—— 长者缩至此，仍放不下则裁切（罕见） */
 const TITLE_SIZE_MIN = 13;
+
+/** 空之批注段号集（副栏与导出用 —— 此二者不施批注装饰） */
+const EMPTY_PARAS: ReadonlySet<number> = new Set<number>();
 
 export interface Props {
   doc: Doc | null;
@@ -704,9 +708,14 @@ export default function Reader({
           pendingChapter.current = null;
           return;
         }
-        if (parasOf()[target]) {
+        // ⚠ **只取一次** —— 曩者此处取两次（判定与滚动各一），
+        // 而每次 `parasOf()` 皆 `querySelectorAll('[data-para]')`
+        // —— 长篇至二十三万余段时，一次即须物化二十余万个节点，
+        // 两次则倍之（此段每 120ms 轮询一次，倍耗故显）。
+        const el = parasOf()[target];
+        if (el) {
           pendingChapter.current = null;
-          parasOf()[target]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          el.scrollIntoView({ block: 'start', behavior: 'smooth' });
           return;
         }
         onLoadMore?.();
@@ -1038,10 +1047,26 @@ export default function Reader({
   // 而发布即触发父组件之 `setState` —— 遂成无限循环
   // （React 报「Maximum update depth exceeded」，此坑已踩）。
   const paras = mode === 'tw' ? tw.paragraphs : doc?.paragraphs;
+  /**
+   * 卷品目录（两级：h2／h3）。
+   *
+   * ⚠ **先筛标题、后剥标签** —— 曩者先 `map`（对**全部**已载段落
+   * 剥标签）而后 `filter`，故每装一块语料皆重剥全篇之标签：
+   * K1257（约 23 万段）全文读完累计 **1.35 亿次** `stripTags`
+   * （实测）。今改为单趟循环、**只对标题剥标签**，
+   * 代价由「O(段落数)」降为「O(标题数)」。
+   */
   const toc = useMemo(() => {
-    return (paras ?? [])
-      .map((p, i) => ({ i, level: p.level, text: stripTags(p.t) }))
-      .filter((t) => t.level >= 2 && t.level <= 3 && t.text.length > 0);
+    const out: { i: number; level: number; text: string }[] = [];
+    const list = paras ?? [];
+    for (let i = 0; i < list.length; i += 1) {
+      const p = list[i];
+      if (p.level < 2 || p.level > 3) continue;
+      const text = stripTags(p.t).trim();
+      if (text.length === 0) continue;
+      out.push({ i, level: p.level, text });
+    }
+    return out;
   }, [paras]);
 
   /**
@@ -1194,58 +1219,93 @@ export default function Reader({
   }, [underlineQuotes, doc?.id]);
 
   /**
-   * 渲染一列段落。
+   * 渲染一列段落（**组件外之纯函数** —— 故其产出的 React 元素可被
+   * `useMemo` 记忆，见下）。
    *
    * @param paras 段落
+   * @param annotated 有批注之段号集合（副栏与导出用空集）
    * @param withPara 是否附 data-para 属性与批注装饰 —— 仅**主栏**须之
    *        （定位、批注、划线、进度皆以 data-para 为准；对照模式之繁体栏
    *        只读，不附之，则一切 DOM 查询恒命中主栏）
    */
-  const renderParas = (paras: Paragraph[], withPara: boolean) =>
-    paras.map((p, i) => {
-      const dp = withPara ? ({ 'data-para': i } as const) : {};
-      const ann = withPara && annotatedParas.has(i) ? ' is-annotated' : '';
-      if (p.level >= 2 && p.level <= 5) {
-        const Tag = (['h2', 'h3', 'h4', 'h5'] as const)[p.level - 2] ?? 'h4';
+  const renderParas = useCallback(
+    (paras: Paragraph[], annotated: ReadonlySet<number>, withPara: boolean) =>
+      paras.map((p, i) => {
+        const dp = withPara ? ({ 'data-para': i } as const) : {};
+        const ann = withPara && annotated.has(i) ? ' is-annotated' : '';
+        if (p.level >= 2 && p.level <= 5) {
+          const Tag = (['h2', 'h3', 'h4', 'h5'] as const)[p.level - 2] ?? 'h4';
+          return (
+            <Tag
+              key={i}
+              {...dp}
+              dangerouslySetInnerHTML={{ __html: p.t }}
+            />
+          );
+        }
+        // 列表项与引用块：各作其元素（不可裹于 <p>）
+        if (p.li) {
+          return (
+            <li
+              key={i}
+              {...dp}
+              className={`reader-para reader-li${ann}`}
+              dangerouslySetInnerHTML={{ __html: p.t }}
+            />
+          );
+        }
+        if (p.quote) {
+          return (
+            <blockquote
+              key={i}
+              {...dp}
+              className={`reader-para reader-quote${ann}`}
+              dangerouslySetInnerHTML={{ __html: p.t }}
+            />
+          );
+        }
+        const isImg = p.t.includes('<img');
         return (
-          <Tag
+          <p
             key={i}
             {...dp}
+            className={`reader-para${ann}${isImg ? ' no-indent' : ''}`}
             dangerouslySetInnerHTML={{ __html: p.t }}
           />
         );
-      }
-      // 列表项与引用块：各作其元素（不可裹于 <p>）
-      if (p.li) {
-        return (
-          <li
-            key={i}
-            {...dp}
-            className={`reader-para reader-li${ann}`}
-            dangerouslySetInnerHTML={{ __html: p.t }}
-          />
-        );
-      }
-      if (p.quote) {
-        return (
-          <blockquote
-            key={i}
-            {...dp}
-            className={`reader-para reader-quote${ann}`}
-            dangerouslySetInnerHTML={{ __html: p.t }}
-          />
-        );
-      }
-      const isImg = p.t.includes('<img');
-      return (
-        <p
-          key={i}
-          {...dp}
-          className={`reader-para${ann}${isImg ? ' no-indent' : ''}`}
-          dangerouslySetInnerHTML={{ __html: p.t }}
-        />
-      );
-    });
+      }),
+    [],
+  );
+
+  /**
+   * 正文段落之 React 元素（**记忆化**）。
+   *
+   * ⚠ **何以须记忆化** —— 滚动停稳时 `readIndex` 变（吸顶栏之百分比），
+   * 若正文每次皆重建全部元素，则长文（K1257 约 23 万段）每次重渲
+   * 皆须重建十数万之 React 元素：**实测 10 万段之整篇重渲约 0.55 s**
+   * （React 18 生产版，无头 Chrome），滚动遂不可畅。
+   * 故此处 `useMemo` 之，依赖唯「段落数组身份」与「批注段号集」——
+   * 二者不变时，React 见同一元素引用，遂略过正文子树之比对。
+   */
+  const parasZh = useMemo(
+    () => renderParas(doc?.paragraphs ?? [], annotatedParas, true),
+    [doc?.paragraphs, annotatedParas, renderParas],
+  );
+  /** 繁体主栏（繁体模式时为主栏，故附 data-para） */
+  const parasTwMain = useMemo(
+    () => renderParas(tw.paragraphs, annotatedParas, true),
+    [tw.paragraphs, annotatedParas, renderParas],
+  );
+  /** 繁体副栏（对照模式，只读，故不附 data-para） */
+  const parasTwSide = useMemo(
+    () => renderParas(tw.paragraphs, EMPTY_PARAS, false),
+    [tw.paragraphs, renderParas],
+  );
+  /** 导出用之屏外纸面（PDF 之渲染源；不施批注装饰） */
+  const parasPrint = useMemo(
+    () => renderParas(exportDoc?.paragraphs ?? [], EMPTY_PARAS, false),
+    [exportDoc?.paragraphs, renderParas],
+  );
 
   if (!doc) {
     return (
@@ -1387,7 +1447,7 @@ export default function Reader({
 
             {doc.byline && (
               <div className="reader-byline">
-                <span className="reader-byline-label">{doc.bylineLabel}</span>
+                <span className="reader-byline-label">{bylineLabelOf(doc, t)}</span>
                 <span className="serif">{doc.byline}</span>
                 {doc.dynasty && (
                   <span style={{ color: 'var(--yzj-ink-3)', fontSize: 12 }}>{doc.dynasty}</span>
@@ -1743,7 +1803,7 @@ export default function Reader({
             <div className="reader-cols">
               <div className="reader-col reader-col-zh">
                 <div className="reader-col-cap mono">{t('reader.lang.hans')}</div>
-                <div className="prose-zen">{renderParas(doc.paragraphs, true)}</div>
+                <div className="prose-zen">{parasZh}</div>
               </div>
               <div className="reader-col reader-col-tw" data-side-tw="1">
                 <div className="reader-col-cap mono">{t('reader.lang.hant')}</div>
@@ -1755,7 +1815,7 @@ export default function Reader({
                   ) : tw.paragraphs.length === 0 ? (
                     <div className="reader-col-note">{t('reader.traditionalLoading')}</div>
                   ) : (
-                    renderParas(tw.paragraphs, false)
+                    parasTwSide
                   )}
                 </div>
               </div>
@@ -1769,11 +1829,11 @@ export default function Reader({
               ) : tw.paragraphs.length === 0 ? (
                 <div className="reader-col-note">{t('reader.traditionalLoading')}</div>
               ) : (
-                renderParas(tw.paragraphs, true)
+                parasTwMain
               )}
             </div>
           ) : (
-            <div className="prose-zen">{renderParas(doc.paragraphs, true)}</div>
+            <div className="prose-zen">{parasZh}</div>
           )}
         </article>
 
@@ -2052,7 +2112,7 @@ export default function Reader({
             )}
           </header>
 
-          <div className="print-body">{renderParas(exportDoc.paragraphs, false)}</div>
+          <div className="print-body">{parasPrint}</div>
 
           <footer className="print-copyright">
             {exportCopyright.map((line) => (
@@ -2065,15 +2125,16 @@ export default function Reader({
   );
 }
 
-/** 去掉 HTML 标签，仅留文字。 */
-function stripTags(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"');
-}
+/**
+ * 去掉 HTML 标签，仅留文字。
+ *
+ * ⚠ **此处不再另写一份** —— 共享层 `lib/export.ts` 之 `stripTags`
+ * 乃**唯一实现**（与 Rust 侧 `export.rs` 逐字同，为跨端金标准）。
+ * 曩者此处另存一份简化者（不换行、不还原 `&#39;`），致同一段经文
+ * 在「目录／正文内搜索／导出／桌面检索」有四种纯文本形态，
+ * 读者所见互不相符 —— 故删之，统一取共享层者。
+ * （引入于 `import { stripTags } from '../lib/export.ts'`。）
+ */
 
 /**
  * 于宿主元素中，将首次出现之指定文字裹以 <u>（划线）。
@@ -2435,6 +2496,22 @@ async function prepareSheetImages(sheet: HTMLElement): Promise<void> {
  * 切页时退至最近之可断处，**不使一行文字被切成两半**
  * （一行割裂则阅读极不便 —— 此坑已踩，故今按行断页）。
  */
+/**
+ * **二分查找之下界** —— 返回首个 `>= x` 之元素之下标（无则返数组长）。
+ *
+ * `arr` 须已升序排序。
+ */
+function lowerBound(arr: number[], x: number): number {
+  let lo = 0;
+  let hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] < x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 function sliceToA4Pages(canvas: HTMLCanvasElement, cutPoints: number[] = []): string[] {
   const scale = canvas.width / A4_WIDTH;
   const pageH = Math.round(A4_HEIGHT * scale);
@@ -2448,24 +2525,33 @@ function sliceToA4Pages(canvas: HTMLCanvasElement, cutPoints: number[] = []): st
    * 就近退至可断处；无可断处者（如整篇仅一段）则仍按定高切
    * （此时必为超长之一段，割裂无从避免）。
    */
+  /**
+   * 自 `from` 起，求下一页之切点（设备像素）。
+   *
+   * ⚠ **二分查找，勿线性扫描** —— 曩者逐一遍历 `cutPoints`，
+   * 而页数亦与切点数同阶（长篇至二十三万余段者，切点亦二十余万），
+   * 故整体 **O(页数 × 切点数) = O(n²)** —— 长篇导出 PDF 时
+   * 遂耗时以小时计。今以二分：切点已排序（`collectCutPoints` 排之），
+   * 故「不超过 `limit` 之最末一个」可二分求得（O(log n)），
+   * 「大于 `from` 之第一个」亦然。
+   */
   const nextCut = (from: number): number => {
     const limit = from + contentH;
     if (limit >= canvas.height) return canvas.height;
-    // 可断处中，取不超过 `limit` 之最末一个
-    let best = -1;
-    for (const c of cutPoints) {
-      if (c > from && c <= limit) best = c;
+    if (cutPoints.length === 0) return limit;
+
+    // 「大于 `from` 之第一个切点」之下界
+    const lo = lowerBound(cutPoints, from);
+    if (lo >= cutPoints.length || cutPoints[lo] > limit) {
+      // 本页之内无可断处：取 `limit` 之后最近之可断处（若在合理范围内）
+      const far = lowerBound(cutPoints, limit + contentH * 0.35);
+      if (far < cutPoints.length && cutPoints[far] > from) return cutPoints[far];
+      return limit;
     }
-    if (best < 0) {
-      // 无可断处：取 `limit` 之后最近之可断处（若在合理范围内）
-      for (const c of cutPoints) {
-        if (c > from && c <= limit + contentH * 0.35) {
-          best = c;
-          break;
-        }
-      }
-    }
-    return best < 0 ? limit : best;
+    // 「不超过 `limit` 之最末一个切点」—— 在 [lo, limit] 区间内取右界
+    const hi = lowerBound(cutPoints, limit + 1) - 1;
+    const best = cutPoints[hi];
+    return best > from ? best : limit;
   };
 
   let y = 0;
@@ -2485,6 +2571,24 @@ function sliceToA4Pages(canvas: HTMLCanvasElement, cutPoints: number[] = []): st
     if (sliceH <= 0) break; // 防呆（勿成死循环）
   }
   return out;
+}
+
+/**
+ * 题署标签之显示 —— **界面者取 i18n，导出者取语料之值**。
+ *
+ * ⚠ **为何界面须取 i18n** —— 语料之 `bylineLabel` 为**数据字段**
+ * （全库 4,745 篇皆作「著者·译者」），故英文界面亦显汉字 ——
+ * 即「同页中英混显」（AGC 机器检测即据此报「界面语言不匹配」）。
+ * 故界面上取 i18n 之译文；**语料之值仅作回落**
+ * （若他日语料出现别种标签，则直显之，不失其义）。
+ *
+ * ⚠ **导出仍取语料之值** —— 导出格式（Markdown）为共享层与 Rust 侧
+ * **共同之规范**（金标准测试锁定其逐字同），而 Rust 侧不识界面语言，
+ * 故导出之题署标签恒为中文（导出乃「阅藏经」之编排格式）。
+ */
+function bylineLabelOf(doc: { bylineLabel: string }, t: (k: string) => string): string {
+  const known = doc.bylineLabel === '著者·译者';
+  return known ? t('reader.bylineLabel') : doc.bylineLabel;
 }
 
 /**

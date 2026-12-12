@@ -1247,8 +1247,13 @@ async function buildAndroid() {
 
   const res = spawnSync(gradlew, gradleArgs, { cwd: androidDir, stdio: 'inherit', env });
   if (res.status !== 0) {
-    console.warn('Gradle 构建失败 —— 可加 MAVEN_MIRROR=https://maven.aliyun.com/repository/public 重试。');
-    return;
+    // ⚠ **失败即抛错** —— 曩者仅 `console.warn` 后 return，故
+    // `main()` 走完而**退出码 0**：CI 遂「绿灯」交付一个没有 APK 的发行版。
+    // 且 `cleanAll()` 于其后执行，语料包与构建目录遂被删去，
+    // 下一轮又得从零重建（+16–20 分钟）。故此处抛错，中止即止。
+    throw new Error(
+      `Gradle 构建失败（${res.status}）—— 可加 MAVEN_MIRROR=https://maven.aliyun.com/repository/public 重试。`,
+    );
   }
 
   // 签名之验（apksigner）
@@ -1284,8 +1289,13 @@ async function verifyApkSignature(apkDir, sdkHome) {
     }
   }
   if (!signer) {
-    console.warn('未找到 apksigner —— 跳过签名校验。');
-    return;
+    // ⚠ **阻断而非跳过** —— 签名若缺（keystore 未设或密码误），安装时
+    // 系统即拒，且其时方知，为时已晚。曩者「跳过校验」而包仍归集，
+    // 遂有「未签名之包进 dist/，到商店上传才暴露」。
+    throw new Error(
+      '未找到 apksigner —— 无法校验 APK 签名，故中止（' +
+        '请设 ANDROID_HOME 或装 Android SDK 之 build-tools）。',
+    );
   }
 
   const apks = (await readdir(apkDir, { withFileTypes: true }))
@@ -1300,7 +1310,8 @@ async function verifyApkSignature(apkDir, sdkHome) {
       const m = out.match(/Signer #1 certificate SHA-256 digest: ([0-9a-f]+)/);
       console.log(`✓ 签名有效：${apk.split('/').pop()}${m ? `（SHA-256 ${m[1].slice(0, 16)}…）` : ''}`);
     } else {
-      console.warn(`✗ 签名无效：${apk.split('/').pop()}`);
+      // ⚠ **阻断** —— 签名无效之 APK 不可归集（装即被系统拒）。
+      throw new Error(`签名无效：${apk.split('/').pop()}`);
     }
   }
 }
@@ -1315,8 +1326,9 @@ async function buildIos() {
   const iosApp = join(repoRoot, 'sutra-app', 'ios', 'App');
   const workspace = join(iosApp, 'App.xcworkspace');
   if (!existsSync(workspace)) {
-    console.warn('未找到 App.xcworkspace —— 请在 Xcode 中构建后手动归集。');
-    return;
+    throw new Error(
+      '未找到 App.xcworkspace —— 请先跑 `cap sync ios`（须完整 Xcode，非仅 CommandLineTools）。',
+    );
   }
 
   // 完整 Xcode 之路径（`xcode-select` 常仍指向 CommandLineTools）
@@ -1338,8 +1350,10 @@ async function buildIos() {
     { cwd: iosApp, stdio: 'inherit', env },
   );
   if (res.status !== 0) {
-    console.warn('xcodebuild 失败 —— 请检查 Xcode 版本与部署目标（须 ≥ iOS 15）。');
-    return;
+    // ⚠ **失败即抛错**（同 Android）—— 否则退出码 0，CI 遂以「无 IPA」为成功。
+    throw new Error(
+      `xcodebuild 失败（${res.status}）—— 请检查 Xcode 版本与部署目标（须 ≥ iOS 15）。`,
+    );
   }
 
   const src = join(derived, 'Build', 'Products', 'Release-iphoneos');
@@ -1364,7 +1378,9 @@ async function buildIos() {
  * @param version 版本号
  */
 async function collectIpa(srcDir, destDir, arch, version) {
-  if (!existsSync(srcDir)) return 0;
+  if (!existsSync(srcDir)) {
+    throw new Error(`未找到 iOS 产物目录：${srcDir}`);
+  }
   await mkdir(destDir, { recursive: true });
 
   // 寻 `.app`
@@ -1375,7 +1391,9 @@ async function collectIpa(srcDir, destDir, arch, version) {
       break;
     }
   }
-  if (!app) return 0;
+  if (!app) {
+    throw new Error(`${srcDir} 内无 .app —— xcodebuild 或未产出应用。`);
+  }
 
   // 组 `Payload/` 之结构（暂存于系统临时目录）
   const stage = join(tmpdir(), `sutra-ipa-${Date.now()}`);
@@ -1389,7 +1407,12 @@ async function collectIpa(srcDir, destDir, arch, version) {
   const dest = resolve(destDir, name);
   const res = spawnSync('zip', ['-qry', dest, 'Payload'], { cwd: stage, stdio: 'inherit' });
   await rm(stage, { recursive: true, force: true });
-  return res.status === 0 ? 1 : 0;
+  // ⚠ **失败即抛错** —— 曩者返回 0 而只打印「0 件」，故「无 IPA」与
+  // 「已出 IPA」同形，CI 遂「绿灯」交付一个没有 IPA 的发行版。
+  if (res.status !== 0) {
+    throw new Error(`打包 ipa 失败（zip 退出码 ${res.status}）。`);
+  }
+  return 1;
 }
 
 /** 鸿蒙安装包（hvigor） */

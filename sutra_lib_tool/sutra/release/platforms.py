@@ -414,6 +414,13 @@ PLATFORMS: tuple[Platform, ...] = (
         region="cn",
         kind="mobile",
         ext="app",
+        # ⚠ **GitHub 拒收 `.app` 扩展名** —— 故上传时改名 `.app.zip`
+        # （`.app` 本身即 zip 容器；见 `scripts/release.mjs` 之改名段，
+        # 与 `sutra-release/build-pages-manifest.test.mjs` 之正式资产名）。
+        # 而 `preflight.check_artifacts` 只按 `ext` 判定产物之存在，
+        # 故须以 `alt_ext` 接受改名者 —— 否则 CI 铺入 `.app.zip` 后，
+        # 「发行产物齐备」这一阻断项恒失败（默认 tier 含本平台）。
+        alt_ext="app.zip",
         dist_dir="sutra-ohos",
         channel="manual",
         store_url="https://developer.huawei.com/consumer/cn/agconnect/",

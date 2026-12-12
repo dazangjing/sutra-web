@@ -9,6 +9,7 @@
 
 pub mod corpus;
 pub mod export;
+mod lru;
 
 use std::collections::HashMap;
 use std::fs;
@@ -117,7 +118,7 @@ impl AppState {
     }
 
     fn save_local(&self) -> Result<(), String> {
-        let local = self.local.lock().unwrap();
+        let local = corpus::lock(&self.local);
         let raw = serde_json::to_string_pretty(&*local).map_err(|e| e.to_string())?;
         if let Some(parent) = self.state_path.parent() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -221,7 +222,7 @@ fn search_docs(
     limit: Option<usize>,
     state: State<'_, AppState>,
 ) -> Result<corpus::SearchResult, String> {
-    let mut result = search(&state.corpus, &query, limit.unwrap_or(50).min(300));
+    let mut result = search(&state.corpus, &query, limit.unwrap_or(50).min(300))?;
     // 补摘录（逐块寻之，至命中乃止）
     for hit in result.hits.iter_mut() {
         hit.snippet = snippet(&state.corpus, &hit.id, &query, 40);
@@ -238,14 +239,14 @@ fn doc_snippet(id: String, query: String, state: State<'_, AppState>) -> Result<
 /// 取全部本地状态（书架 / 进度 / 批注）。
 #[tauri::command]
 fn get_local(state: State<'_, AppState>) -> LocalState {
-    state.local.lock().unwrap().clone()
+    corpus::lock(&state.local).clone()
 }
 
 /// 整体替换本地状态。
 #[tauri::command]
 fn set_local(local: LocalState, state: State<'_, AppState>) -> Result<(), String> {
     {
-        let mut guard = state.local.lock().unwrap();
+        let mut guard = corpus::lock(&state.local);
         *guard = local;
     }
     state.save_local()
@@ -255,7 +256,7 @@ fn set_local(local: LocalState, state: State<'_, AppState>) -> Result<(), String
 #[tauri::command]
 fn toggle_shelf(id: String, state: State<'_, AppState>) -> Result<LocalState, String> {
     {
-        let mut local = state.local.lock().unwrap();
+        let mut local = corpus::lock(&state.local);
         if local.shelf.contains_key(&id) {
             local.shelf.remove(&id);
         } else {
@@ -267,7 +268,7 @@ fn toggle_shelf(id: String, state: State<'_, AppState>) -> Result<LocalState, St
         }
     }
     state.save_local()?;
-    Ok(state.local.lock().unwrap().clone())
+    Ok(corpus::lock(&state.local).clone())
 }
 
 /// 热度 +1：读者开启某篇正文时，本机阅读次数加一。
@@ -276,18 +277,18 @@ fn toggle_shelf(id: String, state: State<'_, AppState>) -> Result<LocalState, St
 #[tauri::command]
 fn bump_hot(id: String, state: State<'_, AppState>) -> Result<LocalState, String> {
     {
-        let mut local = state.local.lock().unwrap();
+        let mut local = corpus::lock(&state.local);
         *local.hot.entry(id).or_insert(0) += 1;
     }
     state.save_local()?;
-    Ok(state.local.lock().unwrap().clone())
+    Ok(corpus::lock(&state.local).clone())
 }
 
 /// 记录阅读进度。
 #[tauri::command]
 fn set_progress(id: String, paragraph: u32, state: State<'_, AppState>) -> Result<(), String> {
     {
-        let mut local = state.local.lock().unwrap();
+        let mut local = corpus::lock(&state.local);
         // 进度**只增不减** —— 读者向上翻阅时，所记进度仍守其最高处，
         // 免得回翻几页便前功尽弃。
         let prev = local.progress.get(&id).copied().unwrap_or(0);
@@ -309,7 +310,7 @@ fn add_annotation(
     state: State<'_, AppState>,
 ) -> Result<LocalState, String> {
     {
-        let mut local = state.local.lock().unwrap();
+        let mut local = corpus::lock(&state.local);
         local
             .annotations
             .entry(id)
@@ -317,7 +318,7 @@ fn add_annotation(
             .push(annotation);
     }
     state.save_local()?;
-    Ok(state.local.lock().unwrap().clone())
+    Ok(corpus::lock(&state.local).clone())
 }
 
 /// 删除批注。
@@ -328,7 +329,7 @@ fn remove_annotation(
     state: State<'_, AppState>,
 ) -> Result<LocalState, String> {
     {
-        let mut local = state.local.lock().unwrap();
+        let mut local = corpus::lock(&state.local);
         if let Some(list) = local.annotations.get_mut(&id) {
             if index < list.len() {
                 list.remove(index);
@@ -336,7 +337,7 @@ fn remove_annotation(
         }
     }
     state.save_local()?;
-    Ok(state.local.lock().unwrap().clone())
+    Ok(corpus::lock(&state.local).clone())
 }
 
 /// 新增纠错。
@@ -353,7 +354,7 @@ fn add_errata(
         return Err("纠错须有唯一标识".into());
     }
     {
-        let mut local = state.local.lock().unwrap();
+        let mut local = corpus::lock(&state.local);
         let list = local.errata.entry(id).or_default();
         // 标识重复者不录（避免同一条纠错被重复提交）
         if !list.iter().any(|e| e.id == errata.id) {
@@ -361,7 +362,7 @@ fn add_errata(
         }
     }
     state.save_local()?;
-    Ok(state.local.lock().unwrap().clone())
+    Ok(corpus::lock(&state.local).clone())
 }
 
 /// 删除纠错（依其唯一标识）。
@@ -372,13 +373,13 @@ fn remove_errata(
     state: State<'_, AppState>,
 ) -> Result<LocalState, String> {
     {
-        let mut local = state.local.lock().unwrap();
+        let mut local = corpus::lock(&state.local);
         if let Some(list) = local.errata.get_mut(&id) {
             list.retain(|e| e.id != errata_id);
         }
     }
     state.save_local()?;
-    Ok(state.local.lock().unwrap().clone())
+    Ok(corpus::lock(&state.local).clone())
 }
 
 // ── 导出 ──────────────────────────────────────────────────────────
@@ -468,7 +469,7 @@ fn export_annotations(
     path: String,
     state: State<'_, AppState>,
 ) -> Result<ExportResult, String> {
-    let local = state.local.lock().unwrap();
+    let local = corpus::lock(&state.local);
     // 格式经共享层之规范（实现于 `export.rs`）—— 与移动端必同
     // （此前移动端缺题署行，差异即重复实现所致，已修）。
     let mut docs = Vec::new();
@@ -494,6 +495,48 @@ fn export_annotations(
         docs.push((meta.clone(), anns));
     }
     let out = export::render_annotations(&docs);
+    let bytes = out.len();
+    fs::write(&path, out).map_err(|e| format!("写入失败：{e}"))?;
+    Ok(ExportResult {
+        path,
+        bytes,
+        docs: count,
+    })
+}
+
+/// 导出纠错为 Markdown。
+///
+/// ⚠ **曩者无此通路** —— 共享层 `export.ts` 之 `renderErrata` 有格式而无
+/// 消费者，故读者所指出之讹误无从带走（纠错乃读者反馈之正式通道）。
+/// 今接线，与 `export_annotations` 同法。
+#[tauri::command]
+fn export_errata(
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<ExportResult, String> {
+    let local = corpus::lock(&state.local);
+    let mut docs = Vec::new();
+    let mut count = 0usize;
+
+    // 依篇目顺序输出（与批注导出同法）
+    for meta in &state.corpus.manifest.docs {
+        let Some(list) = local.errata.get(&meta.id) else {
+            continue;
+        };
+        if list.is_empty() {
+            continue;
+        }
+        let errs = list
+            .iter()
+            .map(|e| export::Err {
+                quote: e.quote.clone(),
+                note: e.note.clone(),
+            })
+            .collect();
+        count += list.len();
+        docs.push((meta.clone(), errs));
+    }
+    let out = export::render_errata(&docs);
     let bytes = out.len();
     fs::write(&path, out).map_err(|e| format!("写入失败：{e}"))?;
     Ok(ExportResult {
@@ -552,7 +595,7 @@ fn unix_secs() -> i64 {
 /// 连同最后所读，以单一 JSON 文件写入 `path`（顶层按功能类别区分）。
 #[tauri::command]
 fn export_my(path: String, state: State<'_, AppState>) -> Result<ExportResult, String> {
-    let local = state.local.lock().unwrap();
+    let local = corpus::lock(&state.local);
     let ann_count: usize = local.annotations.values().map(Vec::len).sum();
     let err_count: usize = local.errata.values().map(Vec::len).sum();
     let payload = MyExport {
@@ -769,6 +812,7 @@ pub fn run() {
             export_markdown,
             export_text,
             export_annotations,
+            export_errata,
             export_my,
             write_pdf,
             write_image,

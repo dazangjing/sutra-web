@@ -15,7 +15,12 @@
 //! （此坑已踩 2026-12-10，勿复）。此测即于打包前把关：
 //! 包内语料读不出正文者，构包阶段即失败，毋待读者装后始知。
 //!
-//! 语料包不在时跳过（`cargo test` 不应因缺语料而失败）。
+//! ⚠ **语料包缺失时**硬**失败**，**不再静默跳过** ——
+//! 旧法「语料包不在时跳过（`cargo test` 不应因缺语料而失败）」，
+//! 于是本机无语料包时，本文件 3 项与 `search_test.rs` 之 10 项
+//! **皆「全绿」而未做任何事**（31 项测试空过 —— 此坑已踩）。
+//! 静默跳过之-tests 等于无-tests：缺陷（如索引解析错误、档式读不出）
+//! 于本机全然无从暴露。故缺包即**硬失败**，并明言其故与补救之法。
 
 use std::path::PathBuf;
 
@@ -29,6 +34,8 @@ use yuezangjing_desktop_lib::corpus::{Corpus, LANG_ZH};
 ///   并作一档 `g<k>.json`）—— **CI 之桌面端构建复用者正是此包**
 ///   （`release-app.yml` 之「Stage desktop corpus」以之充桌面端
 ///   `resources/corpus`），故必验其可读。
+///
+/// **缺包即硬失败** —— 静默跳过则「测试全绿」而**未做任何事**。
 fn corpus_roots() -> Vec<PathBuf> {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let candidates = vec![
@@ -36,10 +43,21 @@ fn corpus_roots() -> Vec<PathBuf> {
         // 仓库根 = src-tauri 之上级之上级
         manifest_dir.join("../../sutra-app/public/corpus"),
     ];
-    candidates
+    let roots: Vec<PathBuf> = candidates
         .into_iter()
         .filter(|root| root.join("manifest.json").is_file())
-        .collect()
+        .collect();
+    assert!(
+        !roots.is_empty(),
+        "**语料包未构建** —— 此测试须以真语料包为输入，不得跳过。\n\
+         已寻之目录：\n  · {}\n  · {}\n\
+         补救之法：于仓库根运行 `node sutra_lib_tool/scripts/build-dist.mjs corpus`\n\
+         （或 `pnpm corpus`）以构建语料包；CI 之「Verify corpus readability」\n\
+         步骤亦以此包为输入。",
+        manifest_dir.join("resources/corpus").display(),
+        manifest_dir.join("../../sutra-app/public/corpus").display(),
+    );
+    roots
 }
 
 /// 语料包须能读出正文：前若干篇之篇首档与首块皆可读，且首块非空。
@@ -77,10 +95,6 @@ fn assert_paragraphs_readable(root: &PathBuf) {
 #[test]
 fn test_corpus_paragraphs_are_readable() {
     let roots = corpus_roots();
-    if roots.is_empty() {
-        eprintln!("语料包未构建，跳过");
-        return;
-    }
     for root in &roots {
         assert_paragraphs_readable(root);
     }
@@ -90,10 +104,6 @@ fn test_corpus_paragraphs_are_readable() {
 #[test]
 fn test_corpus_all_chunks_are_readable() {
     let roots = corpus_roots();
-    if roots.is_empty() {
-        eprintln!("语料包未构建，跳过");
-        return;
-    }
     for root in &roots {
         let corpus = Corpus::load(root.clone()).expect("装载语料失败");
 

@@ -19,7 +19,7 @@
  * （故 `tsc --noEmit` 可过，且两端亦可径取之核对）。
  */
 
-import { collectionOf } from './use-route-stack.ts';
+import { classify, collectionOf } from './use-route-stack.ts';
 import type { Route } from '../types/index.ts';
 
 /** 一组路由（供夹具引用） */
@@ -150,7 +150,7 @@ export function checkRouteStackFixtures(): string[] {
 
   // ① 入栈判据
   for (const c of classifyCases) {
-    const got = classifyForTest(c.top, c.next);
+    const got = classify(c.top, c.next);
     if (got !== c.op) {
       bad.push(`classify：${c.why} —— 期望 ${c.op}，实得 ${got}`);
     }
@@ -170,7 +170,7 @@ export function checkRouteStackFixtures(): string[] {
     let depth = 1;
     for (const op of c.ops) {
       const top = stack[stack.length - 1];
-      const kind = classifyForTest(top, op.route);
+      const kind = classify(top, op.route);
       if (kind === 'none') continue;
       if (kind === 'replace') {
         stack = [...stack.slice(0, -1), op.route];
@@ -189,25 +189,26 @@ export function checkRouteStackFixtures(): string[] {
 }
 
 /**
- * 入栈判据（`use-route-stack.ts` 之 `classify` 之独立副本，
- * 供本夹具核对 —— 免得测试与实现同源而互为盲区）。
- *
- * ⚠ **「同页」之判须含其标识**（集合之 `slug`、正文之 `id`）——
- * 不可仅判 `kind`，否则自一集合往另一集合皆被判为「同类」而遭弃，
- * 点击遂无应（此坑已踩 —— 移动端顶栏「通览」平陈诸目录项，
- * 读者连点两个集合而后不现，即由此而来）。
+ * ⚠ **本夹具直接核对生产之 `classify`**（`use-route-stack.ts` 者）——
+ * 曩者另存一份「独立副本」以「免得测试与实现同源而互为盲区」，
+ * 然副本与生产实现之漂移无从察觉（且副本之「同页」判据系手写，
+ * 与生产之 `sameRoute` 相左）。今径用生产实现：真要改判据，
+ * 改之即改实现与夹具二者，测试不失其守门之效。
  */
-function classifyForTest(top: Route, next: Route): 'push' | 'replace' | 'none' {
-  if (next.kind === 'suggest') return 'push';
-  if (top.kind === 'suggest') return 'replace';
-  if (top.kind === 'doc' && next.kind === 'doc') return 'replace';
-  // 同页？—— 判据含其标识
-  if (top.kind !== next.kind) return 'push';
-  if (top.kind === 'collection' && next.kind === 'collection') {
-    return top.slug === next.slug ? 'none' : 'push';
-  }
-  if (top.kind === 'doc' && next.kind === 'doc') {
-    return top.id === next.id ? 'none' : 'replace';
-  }
-  return 'none';
+
+// ── 直跑（node --experimental-strip-types 本档）──────────────────
+const g = globalThis as unknown as {
+  process?: { exit(code: number): void };
+  console: Console;
+};
+const failures = checkRouteStackFixtures();
+if (failures.length) {
+  g.console.error(`✗ 路由栈金标准测试失败（${failures.length} 项）：\n`);
+  for (const f of failures) g.console.error(`  · ${f}`);
+  g.process?.exit(1);
+} else {
+  g.console.log(
+    `✓ 路由栈金标准测试通过（入栈判据 ${classifyCases.length} 例／` +
+      `来源派生 ${collectionOfCases.length} 例／深度 ${depthCases.length} 例）`,
+  );
 }

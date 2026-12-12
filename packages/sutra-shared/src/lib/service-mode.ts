@@ -72,8 +72,3 @@ export function useServiceMode(): [ServiceMode, (m: ServiceMode) => void] {
   }, []);
   return [mode, setMode];
 }
-
-/** 是否为「基本功能服务」（不联网之档） */
-export function isBasicMode(mode: ServiceMode): boolean {
-  return mode === 'basic';
-}

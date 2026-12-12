@@ -1,0 +1,106 @@
+name: CI · 阅藏
+
+# **回归之守门** —— 曩者全仓之工作流一道测试不跑
+# （`grep -rn "cargo test|pnpm test|node --test" .github/workflows/` 零命中），
+# 而五件「金标准」夹具中四件连自跑块皆无、亦无人调用 ——
+# 故分词、打分、导出、路由栈任一回归，无人拦；「工作流绿」不代表功能正确。
+#
+# 本工作流跑「不依赖语料包」之全部检查；语料相关之 Rust 测试
+# （`tests/corpus_read_test.rs`／`tests/search_test.rs`）须以真语料包为输入，
+# 故于发布工作流铺好语料包之后运行（见 `release-app.yml`）。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: 类型检查与金标准测试
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # 两端之类型检查（共享层经 workspace 依赖同受检查）
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      # 五件金标准夹具（各有自跑块，不符则退出码 1）＋ i18n 键集校验
+      - name: Golden tests
+        run: node sutra_lib_tool/scripts/run-tests.mjs
+
+      # Rust 之不依赖语料之单元测试
+      # （语料类测试须以真语料包为输入，见 release-app.yml）
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust unit tests
+        working-directory: sutra-desktop/src-tauri
+        run: cargo test --release --lib
+
+      # Shell 脚本之变量引用检查（发布管线之一环，勿使其腐坏）
+      - name: Shell variable check
+        run: python3 sutra_lib_tool/scripts/check-shell-var.py .
+
+  build:
+    name: 构建（两端前端）
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build desktop frontend
+        run: pnpm --filter sutra-desktop exec vite build
+
+      - name: Build app frontend
+        run: pnpm --filter sutra-app exec vite build
+
+      # 产物之体积上限（首包曾 821 KB，今因九档 i18n 改动态载入而减半）——
+      # 逾限即报错，免体积悄悄回升
+      - name: Check bundle size
+        run: |
+          set -euo pipefail
+          LIMIT=600000
+          for f in dist/sutra-desktop/assets/index-*.js dist/sutra-app/assets/index-*.js; do
+            [ -e "$f" ] || continue
+            SIZE=$(stat -c%s "$f")
+            echo "$f: $SIZE 字节"
+            if [ "$SIZE" -gt "$LIMIT" ]; then
+              echo "❌ 首包逾 $LIMIT 字节 —— 勿令死重回升（九档 i18n 须动态载入）"
+              exit 1
+            fi
+          done
+          echo "✓ 首包体积在限内"

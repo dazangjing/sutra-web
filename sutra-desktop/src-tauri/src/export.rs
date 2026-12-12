@@ -157,6 +157,53 @@ pub struct Ann {
     pub underline: bool,
 }
 
+/// 一条纠错（导出时所需之最少信息）
+#[derive(Debug, Clone)]
+pub struct Err {
+    /// 被选中之原文
+    pub quote: String,
+    /// 纠错之言
+    pub note: String,
+}
+
+/// 纠错导出为 Markdown。
+///
+/// 格式（与共享层 `renderErrata()` 逐字同）：
+/// ```text
+/// # 纠错
+///
+/// ## 篇名
+///
+/// *题署：著者*
+///
+/// > 引文
+///
+/// 纠错之言
+/// ```
+///
+/// ⚠ **曩者无此通路** —— 共享层有 `renderErrata` 而无人调用，
+/// 读者所指出之讹误遂无从带走（纠错乃读者反馈之正式通道）。
+/// 今接线：格式归共享层，落盘两端各实现。
+pub fn render_errata(docs: &[(DocMeta, Vec<Err>)]) -> String {
+    let mut out = String::from("# 纠错\n\n");
+    for (meta, list) in docs {
+        if list.is_empty() {
+            continue;
+        }
+        out.push_str(&format!("## {}\n\n", meta.title));
+        if !meta.byline.is_empty() {
+            out.push_str(&format!("*{}：{}*\n\n", meta.byline_label, meta.byline));
+        }
+        for e in list {
+            out.push_str(&format!("> {}\n\n", e.quote));
+            if !e.note.is_empty() {
+                out.push_str(&format!("{}\n\n", e.note));
+            }
+        }
+    }
+    out
+}
+
 /// 批注导出为 Markdown。
 ///
 /// 格式（与共享层 `renderAnnotations()` 逐字同 —— **含题署行**）：

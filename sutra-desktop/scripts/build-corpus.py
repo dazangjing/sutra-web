@@ -45,7 +45,9 @@ from __future__ import annotations
 
 import argparse
 import array
+import bisect
 import json
+import multiprocessing
 import os
 import re
 import shutil
@@ -64,7 +66,7 @@ from pathlib import Path
 # 两端共用，改一处两端同变。
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packages" / "sutra-shared" / "scripts"))
 from copy_assets import copy_assets  # noqa: E402
-from corpus_fingerprint import fingerprint_corpus  # noqa: E402
+from corpus_fingerprint import FINGERPRINT_ALGO, fingerprint_corpus  # noqa: E402
 from corpus_paths import (  # noqa: E402
     CORPUS_TW,
     CORPUS_ZH,
@@ -83,12 +85,61 @@ SUTRA_MD_ROOT = str(SUTRA_LIB_ROOT / "sutra_md")
 SUTRA_ASSETS_ROOT = str(resolve_assets_root())
 
 
+# ── 分块档式：归组之粒度（每档含几块）────────────────────────────
+#
+# **单一真源**：共享层 `packages/sutra-shared/src/lib/corpus-constants.ts`
+# 之 `CHUNKS_PER_FILE`（前端与构建脚本皆自此读，勿于别处另存一份）。
+#
+# 为何须归组：APK／HAP 为 zip 容器，单档条目上限 65,535；按块分档
+# 时简繁两版合计逾 12 万条，`gradlew assembleDebug` 遂报「Too many
+# zip entries」。每 20 块一档后仅约 2.3 万条，且仍保按需取块之设计
+# （桌面端为裸目录无此限制，仍按块分档）。
+def read_chunks_per_file() -> int:
+    """
+    取每档 `g<k>.json` 所含块数 —— 自共享层之 TS 常数读之。
+
+    为何不在此另写一份：此常数此前于构建脚本与前端各存一份，
+    「改一处必改另一处」—— 故取单一真源。
+    """
+    src = (
+        ROOT / "packages" / "sutra-shared" / "src" / "lib" / "corpus-constants.ts"
+    )
+    text = src.read_text(encoding="utf-8")
+    m = re.search(r"CHUNKS_PER_FILE\s*=\s*(\d+)", text)
+    if not m:
+        raise RuntimeError(f"共享层之 CHUNKS_PER_FILE 未见于 {src}")
+    return int(m.group(1))
+
+
+#: 归组之粒度（默认之数；`--chunks-per-file` 可覆之）
+CHUNKS_PER_FILE = read_chunks_per_file()
+
+#: **已知之繁简缺配**（简体有而繁体无者）—— 皆 G 系，为**预期**。
+#:
+#: `md verify` 之「繁简配对」条明载：「现存简体 4,745 篇、繁体缺 12 篇
+#: 为预期，皆 G 系」（只报告不阻断）。故此十二篇列于白名单，
+#: 构建时不阻断；**白名单之外**有缺配者，方是真正之缺陷 —— 阻断之。
+KNOWN_MISSING_TW = frozenset(
+    {
+        "G2202", "G2203", "G2241", "G2285", "G2316", "G2331",
+        "G2334", "G2335", "G2337", "G2338", "G2339", "G2351",
+    }
+)
+
+
 # ── 中日韩统一表意文字（含扩展 A 与兼容区），用于单字切分 ──────────
+#
+# ⚠ **此表须与共享层 `search-spec.ts` 之 `CJK_RANGES` 逐区间相同**
+# （三端唯一真源：Python 写索引、Rust 桌面检索、JS 移动检索）。
+# 旧版止于扩展 B（U+2A6DF），故扩展 C+ 之生僻字（如 U+2B128「𫄨」，
+# 语料中 2,124 次）不入 CJK 区，反被当作「西文字符」——
+# 与 JS 侧之 ASCII 限定相左，三端分词遂不一致。
 CJK_RANGES = (
     (0x3400, 0x4DBF),   # 扩展 A
     (0x4E00, 0x9FFF),   # 基本区
     (0xF900, 0xFAFF),   # 兼容表意文字
-    (0x20000, 0x2A6DF),  # 扩展 B
+    (0x20000, 0x2FA1F),  # 扩展 B–F ＋ 兼容补充
+    (0x30000, 0x323AF),  # 扩展 G、H
 )
 
 # 停用字：检索命中无意义却占索引空间
@@ -533,6 +584,53 @@ def load_sutra_index(sutra_dir: Path) -> dict[str, dict]:
     return out
 
 
+#: 档号（藏经编号）之形：字母 1–3 位 ＋ 数字 2–5 位 ＋ 可选尾字母
+#:
+#: 真档号非一律「字母＋三四位数字」—— 实测若拘于 `^[A-Z]\d{3,4}$`，
+#: 则误弃 670 篇真档（如 `JB282` 藏码两字母、`ZWa073`、`Ba001`、
+#: `GA0002`、`T2012A` 之尾字母）。故取此宽式。
+#: 而「README」「CHANGELOG」无数字，仍自动排除
+#: （实测全库 4,747 篇简体中唯此二者不合此式）。
+CANON_ID_RE = re.compile(r"^[A-Za-z]{1,3}\d{2,5}[A-Za-z]?$")
+
+#: 非佛经之文档名（大小写不敏感）—— 语料目录中之说明档，非经文
+NON_SUTRA_NAMES = frozenset({"readme", "changelog"})
+
+
+#: 已知之缺配（简体有而繁体无者）—— **预期之缺**，列白名单不阻断
+#:
+#: 见上之 `KNOWN_MISSING_TW`（十二篇 G 系；`md verify` 明载为预期）。
+#: 其余缺配（真缺档）即**构建失败** —— 缺一式之包不能繁简切换，勿放出。
+EXPECTED_MISSING_TW = KNOWN_MISSING_TW
+
+
+def iter_corpus_md(root: Path) -> list[Path]:
+    """列出语料目录中之**佛经档**（按相对路径排序）。
+
+    排除三者：文件名 `readme`／`changelog`（大小写不敏感）、
+    以 `_` 开头者、不合档号之形者 ——
+    语料目录中混有工具链之说明档（`README.md`／`CHANGELOG.md`），
+    旧法以 `rglob("*.md")` 扫之，遂将其并入篇目集
+    （产物 manifest 中可见 `readme`、`changelog` 两篇）。
+
+    ⚠ 此过滤亦为**繁简配对护栏**之前提 —— 说明档本无繁体，
+    若并入篇目集则恒被指为「缺繁体」，护栏遂误报。
+    """
+    out: list[Path] = []
+    for p in root.rglob("*.md"):
+        if not p.is_file():
+            continue
+        name = p.stem
+        if name.lower() in NON_SUTRA_NAMES or name.startswith("_"):
+            continue
+        if not CANON_ID_RE.match(name):
+            continue
+        out.append(p)
+    # 按相对路径排序 —— 遍历序随文件系统而异，排序则产物之序恒同
+    out.sort(key=lambda p: str(p.relative_to(root)))
+    return out
+
+
 # ── 章节目录（依古制章节法）────────────────────────────────────────────────
 #
 # 阅读版之目录（md 之「## 目录」一节）只分卷／品两级 —— CBETA 之
@@ -635,6 +733,101 @@ def _anchor_variants(text: str) -> list[str]:
     return out
 
 
+#: 归一题文拼接之分隔符 —— 正文与标题皆无此字符（`\0` 为控制符），
+#: 故 `str.find()` 所得之命中绝不跨段
+ANCHOR_SEP = "\0"
+
+#: 「第 N 分」式之候选（CBETA 之简称「1 分」「2 分」在正文中作全称
+#: 「第一分初大本经第一」）—— 供简称之目录项锚定
+CN_NUM_FOR_ANCHOR: dict[str, str] = {
+    "1": "一", "2": "二", "3": "三", "4": "四", "5": "五",
+    "6": "六", "7": "七", "8": "八", "9": "九", "10": "十",
+    "11": "十一", "12": "十二",
+}
+
+
+class _AnchorIndex:
+    """锚定索引：归一题文 → 段号（并可自偏移反查段号）。
+
+    * `exact` —— 段落题文之归一全形 → 首个同形段落之段号
+      （归一不足三字者不入 —— 太短则多泛同，旧法亦然）；
+    * `joined` —— 全篇段落题文以 `\\0` 相接之大串（**C 层查找**之载体）；
+    * `offsets` —— 各段于 `joined` 中之起始偏移（偏移反查段号用）；
+    * `pre` —— 「第 N 分」式候选 → 首个含者之段号。
+
+    ⚠ **为何用大串而非逐段扫描**：旧法于每章条遍历全篇之段落键
+    （`for pkey, pidx in index.items(): if cand in pkey`），
+    复杂度 O(章条数 × 段数) —— 实测单篇 T2128（4,960 章条 × 38,009 段）
+    锚定耗时 54 秒（其中模糊回退 738 次），全库 327.7 秒
+    （占端到端 510 秒之 74.2%）。今改为一次拼接 ＋ `str.find()`
+    （C 层）＋ 偏移反查，章条之查找自 O(段数) 降为 O(命中长度)。
+    """
+
+    __slots__ = ("exact", "joined", "offsets", "paras", "pre")
+
+    def __init__(self, paragraphs: list[dict]) -> None:
+        exact: dict[str, int] = {}
+        offsets: list[int] = []
+        paras: list[int] = []
+        parts: list[str] = []
+        pos = 0
+        for i, p in enumerate(paragraphs):
+            key = _norm_anchor(re.sub(r"<[^>]+>", "", p["t"]))
+            if len(key) < 3:
+                # 归一不足三字者不入索引（旧法亦然 —— 太短则多泛同）
+                continue
+            exact.setdefault(key, i)
+            offsets.append(pos)
+            paras.append(i)
+            parts.append(key)
+            pos += len(key) + len(ANCHOR_SEP)
+        self.exact = exact
+        self.joined = ANCHOR_SEP.join(parts)
+        self.offsets = offsets
+        self.paras = paras
+        # 「第 N 分」式之候选 → 首个含者（旧法逐段求之，今一次查找即得：
+        # 首个出现处即首个含者）
+        pre: dict[str, int] = {}
+        for num, cn in CN_NUM_FOR_ANCHOR.items():
+            cand = f"第{cn}分"
+            if cand in exact:
+                # 已有同形之段题（其首现者即旧法所得）—— 不另置
+                continue
+            hit = self.find_containing(cand)
+            if hit >= 0:
+                pre[cand] = hit
+        self.pre = pre
+
+    def find_containing(self, cand: str) -> int:
+        """首个其归一题文含 `cand` 者之段号（无则 -1）。"""
+        if not cand:
+            return -1
+        pos = self.joined.find(cand)
+        if pos < 0:
+            return -1
+        k = bisect.bisect_right(self.offsets, pos) - 1
+        return self.paras[k]
+
+    def pre_containing(self, cand: str) -> int:
+        """「第 N 分」式候选键中含 `cand` 者之段号（无则 -1）。"""
+        for key, hit in self.pre.items():
+            if cand in key:
+                return hit
+        return -1
+
+    def merged(self) -> dict[str, int]:
+        """段落题文键 ＋「第 N 分」候选键（与旧法之 `index` 同构）。
+
+        插入序亦与旧法同：段落题文键在前（段序），候选键在后
+        （段号、候选名之序）—— 旧法之退化路径（`_fuzzy_anchor`）
+        依此序取「最长之共有片段」，序不同则或异。
+        """
+        idx = dict(self.exact)
+        for cand, hit in sorted(self.pre.items(), key=lambda kv: (kv[1], kv[0])):
+            idx.setdefault(cand, hit)
+        return idx
+
+
 def anchor_chapters(
     chapters: list[dict],
     paragraphs: list[dict],
@@ -644,43 +837,34 @@ def anchor_chapters(
     返回之每项：``{level, kind, text, para}`` —— ``para`` 为段落序号
     （读者点击即滚至该段）；**锚定不着者 ``para`` 为 -1**
     （仍可显示，但点击不移 —— 勿使其跳至篇首，误以为其有效）。
+
+    ⚠ **锚不着即 -1，绝不承其前项** —— 旧法于皆不中者承其前项
+    （父子相承：细分目当在其所属之卷／品处），实测全库 199,365 章条中
+    28,857 条（14.5%）如此「承前项」—— 读者点了跳至他处，
+    误以为其有效。今一律 -1（界上禁点，见 README／AGENTS 之约）。
+    锚定之统计记于篇首档之 `anchorStats`（总数／锚着者／未锚者），
+    便于复核。
     """
-    # 正文之归一题文 → 首个段落序号
-    index: dict[str, int] = {}
-    for i, p in enumerate(paragraphs):
-        key = _norm_anchor(re.sub(r"<[^>]+>", "", p["t"]))
-        if len(key) >= 3 and key not in index:
-            index[key] = i
-    # 「第 N 分」式之候选 → 首个含者（供简称之目录项锚定）
-    for i, p in enumerate(paragraphs):
-        key = _norm_anchor(re.sub(r"<[^>]+>", "", p["t"]))
-        for num in range(1, 13):
-            cn = {"1": "一", "2": "二", "3": "三", "4": "四", "5": "五",
-                  "6": "六", "7": "七", "8": "八", "9": "九", "10": "十",
-                  "11": "十一", "12": "十二"}.get(str(num))
-            if not cn:
-                continue
-            cand = f"第{cn}分"
-            if cand not in index and cand in key:
-                index[cand] = i
+    idx = _AnchorIndex(paragraphs)
+    index = idx.merged()
 
     out: list[dict] = []
-    last_para = -1
-    last_level = 0
     for nd in chapters:
         text = nd.get("text") or ""
         level = int(nd.get("level") or 1)
         para = -1
         for cand in _anchor_variants(text):
-            if cand in index:
-                para = index[cand]
+            hit = index.get(cand)
+            if hit is not None:
+                para = hit
                 break
             # 合并式之题（如「本地分中菩萨地第十五初持瑜伽处种姓品第一」）
             # 之细分目（分／地／品）不独见，则取其**首段含者**为锚
-            for pkey, pidx in index.items():
-                if cand in pkey:
-                    para = pidx
-                    break
+            para = idx.find_containing(cand)
+            if para >= 0:
+                break
+            # 段落题文皆不含者 —— 试「第 N 分」式之候选键
+            para = idx.pre_containing(cand)
             if para >= 0:
                 break
         if para < 0:
@@ -688,12 +872,6 @@ def anchor_chapters(
             # 在合并式标题中只存其**片段**（如「本地分中五識身相應地第一」），
             # 故取其**最长之共有片段**为锚。
             para = _fuzzy_anchor(text, index)
-        if para < 0 and last_para >= 0 and level >= last_level:
-            # 皆不中者，承其**前项**（父子相承：细分目当在其所属之卷／品处）
-            para = last_para
-        if para >= 0:
-            last_para = para
-            last_level = level
         out.append({
             "level": level,
             "kind": nd.get("kind") or "",
@@ -708,13 +886,25 @@ def _fuzzy_anchor(text: str, index: dict[str, int]) -> int:
 
     细分目（如「五識身相應地」）在合并式标题（「本地分中五識身相應地第一」）
     中只存片段，故以共有片段为锚。
+
+    ⚠ **提速之要**：旧法逐键逐位地试最长共有片段（每键 O(题文长²) 次
+    查找），单篇 T2128 之模糊回退 738 次即占去锚定耗时之半。今加一
+    **三字共有片段之预筛** —— 欲胜出者其共有片段须长于当前最佳，
+    即须含三字；无三字之共有片段者必不能胜出，可径略过。
+    （预筛仅在当前最佳已 ≥ 二字时启用 —— 彼时欲胜出者之共有片段
+    必长于三字，筛之不伤语义。）
     """
     key = _norm_anchor(text)
     if len(key) < 3:
         return -1
     best = -1
     best_len = 0
+    trigrams = [key[i:i + 3] for i in range(len(key) - 2)]
     for pkey, pidx in index.items():
+        # 共有片段若长于当前最佳，则至少三字 —— 故无三字之共有片段者
+        # 必不能胜出，可径略过（省去逐位试共有片段之耗时）
+        if best_len >= 2 and not any(g in pkey for g in trigrams):
+            continue
         # 共有片段之长
         n = 0
         for i in range(len(key)):
@@ -727,6 +917,9 @@ def _fuzzy_anchor(text: str, index: dict[str, int]) -> int:
                 best = pidx
             if n:
                 break
+        # 已有题文之全长之共有片段 —— 无人能胜，可止
+        if best_len >= len(key):
+            break
     # 共有片段须够长（至少三字），否则多为泛同之字（如「之」「第」）
     return best if best_len >= 3 else -1
 
@@ -794,21 +987,28 @@ def chunk_paragraphs(paragraphs: list[dict], max_paras: int = 200) -> list[list[
     return chunks
 
 
-def build_doc(
+def parse_doc(
     md: Path,
     sutra_index: dict,
-    lang_dir: Path,
-    used_assets: set[str],
     i: int,
     lang: str = "zh",
     chapters: list[dict] | None = None,
-) -> tuple[dict, str, int, int]:
+) -> dict:
     """
-    解析单篇 Markdown，并于 `lang_dir/<id>/` 下写出分块正文
-    （`head.json` + `<n>.json`，各块一档，读者按需逐块取用）。
+    解析单篇 Markdown —— **不写盘**（写盘见 `write_doc`）。
 
-    返回 (doc, 供检索之纯文本, 段落数, 块数)。本篇所引图片归入
-    `used_assets`（简繁两版共用一套资源，故同一集合之并）。
+    拆分之由：构建期按篇并行（`multiprocessing`），子进程当只司
+    「解析 → 段落化 → 锚定 → 分词」，写盘与索引构建留主进程 ——
+    故解析与写盘须分作两段。
+
+    返回之字典含：
+      * `doc`   —— 篇目元数据（入 manifest 之 `docs`）；
+      * `plain` —— 供检索之纯文本；
+      * `assets`—— 本篇所引资源之相对路径；
+      * `chunks`—— 段落分块（各块为一段落数组）；
+      * `toc`   —— 篇目目次（h2／h3）；
+      * `chapters` —— 章节目录（已锚定，`para` 为段号）；
+      * `anchorStats` —— 锚定之统计（总数／锚着者／未锚者）。
     """
     raw = md.read_text(encoding="utf-8")
     # 两种语料格式：无 YAML front matter 者（新式 Markdown），
@@ -831,9 +1031,8 @@ def build_doc(
     # 去掉标签后的可搜文本
     plain = re.sub(r"<[^>]+>", "", plain)
 
-    # 本篇所引资源（`used_assets` 为简繁两版共用之并集，另留本篇一份）
+    # 本篇所引资源（简繁两版共用一套资源，故主进程取其并集）
     doc_assets = collect_assets(body)
-    used_assets.update(doc_assets)
     # 正文配图（figures）之幅数：旧式语料之元数据或载 `image_count`，
     # 新式（标题后引用块）无此字段，故自本篇正文回算之 ——
     # 含图标识（ImageMark）依此数而显；生僻字字形图于渲染期注入，
@@ -867,36 +1066,129 @@ def build_doc(
 
     # 正文分块：各块一档，读者按需取之（首块之元数据随篇首档）
     chunks = chunk_paragraphs(paragraphs)
-    doc_dir = lang_dir / doc_id
-    doc_dir.mkdir(parents=True, exist_ok=True)
-    for ci, chunk in enumerate(chunks):
-        (doc_dir / f"{ci}.json").write_text(
-            json.dumps(chunk, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
-        )
     # 篇首档：元数据 + 块数 + 各块段数 + 标题目次
     toc = [
         {"level": p["level"], "text": re.sub(r"<[^>]+>", "", p["t"])}
         for p in paragraphs
         if p.get("level") in (2, 3)
     ]
-    # `paragraphCount` —— 全篇之段数（非已载之段）。
-    # 必载之：正文分块装载，读者所见之 `doc.paragraphs.length` 仅为**已载**之段，
-    # 故进度百分之分母不可取之（会随装载而变），须取全篇之段数。
-    head = {
-        **doc,
-        "chunks": len(chunks),
-        "paragraphCount": len(paragraphs),
+    out: dict = {
+        "doc": doc,
+        "plain": plain,
+        "assets": sorted(doc_assets),
+        "chunks": chunks,
         "toc": toc,
+        "paragraphCount": len(paragraphs),
+        "chunkCount": len(chunks),
     }
     # 章节目录（依古制章节法；自 CBETA XML 直抽）——
     # 逐项锚定正文段落，读者点击目录即滚至其处。
     # 入参 `chapters` 为**已扁平化**之表（`text` 字段）。
     if chapters:
-        head["chapters"] = anchor_chapters(chapters, paragraphs)
+        anchored = anchor_chapters(chapters, paragraphs)
+        out["chapters"] = anchored
+        # 锚定之统计 —— 便于复核（锚不着者一律 -1，见 `anchor_chapters`）
+        n_anchored = sum(1 for c in anchored if c["para"] >= 0)
+        out["anchorStats"] = {
+            "total": len(anchored),
+            "anchored": n_anchored,
+            "unanchored": len(anchored) - n_anchored,
+        }
+    return out
+
+
+def chunk_payloads(parsed: dict, chunks_per_file: int = 0) -> list[tuple[str, str]]:
+    """
+    分块档之（档名、内容）清单。
+
+    档式有二（见 `CHUNKS_PER_FILE` 之注）：
+      * **按块分档**（`chunks_per_file` 为 0）—— 每块一档 `<n>.json`，
+        内容为段落数组；桌面端为裸目录，无 zip 条目上限，用之；
+      * **归组**（`chunks_per_file` 为 N）—— 每 N 块并作一档 `g<k>.json`，
+        内容为**块数组**；移动端为 APK／HAP（zip 容器，单档条目上限
+        65,535），用之。
+
+    ⚠ **归组亦于此处直接写出**（不另设「复制 → 反序列化 → 再序列化」
+    之后处理）—— 旧法于移动端逐块 `json.loads` 再 `json.dumps`
+    （实测 24.9 秒），今解析与写出同在一处，一遍而成。
+    """
+    chunks = parsed["chunks"]
+    out: list[tuple[str, str]] = []
+    if chunks_per_file > 0:
+        for k, start in enumerate(range(0, len(chunks), chunks_per_file)):
+            group = chunks[start:start + chunks_per_file]
+            out.append((
+                f"g{k}.json",
+                json.dumps(group, ensure_ascii=False, separators=(",", ":")),
+            ))
+    else:
+        for ci, chunk in enumerate(chunks):
+            out.append((
+                f"{ci}.json",
+                json.dumps(chunk, ensure_ascii=False, separators=(",", ":")),
+            ))
+    return out
+
+
+def head_dict(parsed: dict, chunks_per_file: int = 0) -> dict:
+    """篇首档（`head.json`）之内容。"""
+    # `paragraphCount` —— 全篇之段数（非已载之段）。
+    # 必载之：正文分块装载，读者所见之 `doc.paragraphs.length` 仅为**已载**之段，
+    # 故进度百分之分母不可取之（会随装载而变），须取全篇之段数。
+    head = {
+        **parsed["doc"],
+        "chunks": parsed["chunkCount"],
+        "paragraphCount": parsed["paragraphCount"],
+        "toc": parsed["toc"],
+    }
+    if parsed.get("chapters"):
+        head["chapters"] = parsed["chapters"]
+        head["anchorStats"] = parsed["anchorStats"]
+    if chunks_per_file > 0:
+        # 归组式之自述 —— 桌面端 `corpus.rs` 依此而辨档式
+        # （有其字段即归组式，缺则按块分档式；此坑已踩 2026-12-10）
+        head["chunksPerFile"] = chunks_per_file
+    return head
+
+
+def write_doc(lang_dir: Path, parsed: dict, chunks_per_file: int = 0) -> None:
+    """写出单篇之分块档与篇首档（`head.json` ＋ 各块）。"""
+    doc_dir = lang_dir / parsed["doc"]["id"]
+    doc_dir.mkdir(parents=True, exist_ok=True)
+    for name, text in chunk_payloads(parsed, chunks_per_file):
+        (doc_dir / name).write_text(text, encoding="utf-8")
     (doc_dir / "head.json").write_text(
-        json.dumps(head, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+        json.dumps(head_dict(parsed, chunks_per_file), ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
     )
-    return doc, plain, len(paragraphs), len(chunks)
+
+
+def build_doc(
+    md: Path,
+    sutra_index: dict,
+    lang_dir: Path,
+    used_assets: set[str],
+    i: int,
+    lang: str = "zh",
+    chapters: list[dict] | None = None,
+    chunks_per_file: int = 0,
+) -> tuple[dict, str, int, int]:
+    """
+    解析单篇 Markdown，并于 `lang_dir/<id>/` 下写出分块正文
+    （`head.json` ＋ 各块，读者按需逐块取用）。
+
+    返回 (doc, 供检索之纯文本, 段落数, 块数)。本篇所引图片归入
+    `used_assets`（简繁两版共用一套资源，故同一集合之并）。
+    """
+    parsed = parse_doc(md, sutra_index, i, lang, chapters)
+    used_assets.update(parsed["assets"])
+    write_doc(lang_dir, parsed, chunks_per_file)
+    return (
+        parsed["doc"],
+        parsed["plain"],
+        parsed["paragraphCount"],
+        parsed["chunkCount"],
+    )
 
 
 def markdown_to_paragraphs(body: str) -> list[dict]:
@@ -1247,6 +1539,93 @@ def _resolve(root: Path, path: str) -> Path:
     return p if p.is_absolute() else (root / p)
 
 
+# ── 按篇并行 ──────────────────────────────────────────────────────
+#
+# 「解析 md → 段落化 → 分词」为构建之重头（实测全库：分词 74.1 秒、
+# 段落化 33.2 秒，而锚定旧法 327.7 秒 —— 今改 C 层查找）。
+# 故此段按篇并行（`multiprocessing` 之 `imap`），**索引构建与写盘
+# 留主进程**（产物之序与索引之序皆可控）。
+#
+# ⚠ **macOS 之 spawn**：子进程不继承父进程之全局态 ——
+# 生僻字表（10,793 字之对照表 → `str.translate` 映射表与私有区正则）
+# 须于子进程内重建（`_worker_init` 注入），否则生僻字将显示为豆腐块。
+# ⚠ **产物之序须稳定**：`imap` 依输入序返回，故篇目之序与索引之
+# 倒排项（篇号升序）皆不随并行度而变。
+
+#: 子进程之状态（由 `_worker_init` 注入）
+_WORKER_STATE: dict = {}
+
+#: 并行之下限（篇数少于此则串行 —— 小批量无须付出 spawn 之代价）
+_PARALLEL_MIN_DOCS = 4
+
+
+def _worker_init(state: dict) -> None:
+    """子进程之初始化：注入状态并载入生僻字表。
+
+    ⚠ 生僻字表须于子进程内重建（macOS 之 spawn 不继承父进程之全局态）。
+    """
+    _WORKER_STATE.update(state)
+    load_gaiji(Path(state["gaiji_path"]))
+
+
+def _process_doc(task: tuple) -> dict:
+    """子进程：解析一篇 → 段落化 → 锚定 → 分词 → 分块（**不写盘**）。
+
+    入参：`(档路径, 语言, 章节目录, 篇序)`。
+    返回：篇目元数据、块档之（名、内容）、篇首档之内容、检索用之词、
+    资源清单、锚定统计 —— 皆为主进程写盘与建索引所需。
+    """
+    md_str, lang, chapters, order = task
+    md = Path(md_str)
+    per_file = int(_WORKER_STATE.get("chunks_per_file") or 0)
+    parsed = parse_doc(md, _WORKER_STATE.get("sutra_index") or {}, order, lang, chapters)
+    doc = parsed["doc"]
+    out: dict = {
+        "doc": doc,
+        "chunk_files": chunk_payloads(parsed, per_file),
+        "head": json.dumps(
+            head_dict(parsed, per_file), ensure_ascii=False, separators=(",", ":")
+        ),
+        "assets": parsed["assets"],
+        "paragraph_count": parsed["paragraphCount"],
+        "chunk_count": parsed["chunkCount"],
+    }
+    if parsed.get("anchorStats"):
+        out["anchor_stats"] = parsed["anchorStats"]
+    if _WORKER_STATE.get("need_tokens"):
+        # 索引取题名 + 提要 + 正文（正文权重低但需可搜）
+        hay = (
+            f"{doc['title']} {doc['titleTrad']} {doc['byline']} "
+            f"{doc['canon']} {doc['division']} {doc['summary']} {parsed['plain']}"
+        )
+        out["tokens"] = sorted(set(tokenize(hay)))  # 篇内去重：一词一篇仅记一次
+    return out
+
+
+def process_docs(tasks: list[tuple], state: dict, jobs: int = 0):
+    """按篇并行地解析（**结果依输入序返回**）。
+
+    `jobs` ≤ 0 者取核数；篇数过少者则于本进程内串行 ——
+    小批量（如单元验证）无须付出 spawn 之代价。
+    """
+    if jobs <= 0:
+        jobs = os.cpu_count() or 1
+    if jobs > 1 and len(tasks) >= _PARALLEL_MIN_DOCS:
+        # ⚠ 显取 spawn —— macOS 之默认启动方式，行为与 CI（Linux）同，
+        # 免「本机顺、CI 逆」之 surprises（Linux 之 fork 亦可，然
+        # spawn 之行为两端一致，且不继承父进程之半开状态）
+        ctx = multiprocessing.get_context("spawn")
+        with ctx.Pool(
+            processes=jobs, initializer=_worker_init, initargs=(state,)
+        ) as pool:
+            # `imap` 依输入序返回 —— 产物之序恒同
+            yield from pool.imap(_process_doc, tasks, chunksize=1)
+    else:
+        _worker_init(state)
+        for task in tasks:
+            yield _process_doc(task)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="构建桌面端语料包")
     ap.add_argument(
@@ -1293,6 +1672,22 @@ def main() -> int:
         default="sutra-desktop/src/data/gaiji.json",
         help="生僻字对照表（字符 → 字形图相对路径）",
     )
+    ap.add_argument(
+        "--jobs",
+        type=int,
+        default=0,
+        help="并行解析之进程数（0 = 取核数；1 = 串行）",
+    )
+    ap.add_argument(
+        "--chunks-per-file",
+        type=int,
+        default=0,
+        help=(
+            "分块档式：0 = 按块分档（每块一档 <n>.json，桌面端本地语料用之）；"
+            f"N > 0 = 归组（每 N 块并作一档 g<k>.json，移动端语料用之；"
+            f"粒度取自共享层 corpus-constants.ts，现为 {CHUNKS_PER_FILE}）"
+        ),
+    )
     args = ap.parse_args()
 
     # 路径皆相对于仓库根解析，故脚本可自任意工作目录调用
@@ -1329,7 +1724,10 @@ def main() -> int:
     t0 = time.time()
     # 语料或平铺于一目录，或分置于部类子目录（如 sutra_md_zh/1_阿含部/…）。
     # 递归取之，以文件名（篇目编号）为标识，部类别已载于元数据。
-    md_files = sorted(p for p in sutra_dir.rglob("*.md") if p.is_file())
+    # ⚠ **只取佛经档**（排除 readme／changelog 与非档号之文件）——
+    # 语料目录中混有工具链之说明档，旧法以 `rglob("*.md")` 扫之，
+    # 遂将其并入篇目集（产物 manifest 中可见 readme、changelog 两篇）。
+    md_files = iter_corpus_md(sutra_dir)
     print(f"扫描简体语料：{len(md_files)} 篇")
 
     load_gaiji(gaiji_path)
@@ -1364,7 +1762,7 @@ def main() -> int:
     tw_files: list[Path] = []
     tw_index: dict = {}
     if not args.no_tw:
-        tw_files = sorted(p for p in tw_sutra_dir.rglob("*.md") if p.is_file())
+        tw_files = iter_corpus_md(tw_sutra_dir)
         tw_index = load_sutra_index(tw_sutra_dir)
         print(f"扫描繁体语料：{len(tw_files)} 篇")
     else:
@@ -1380,11 +1778,36 @@ def main() -> int:
     inverted: dict[str, "array.array"] = {}
     used_assets: set[str] = set()
 
-    for i, md in enumerate(md_files):
-        doc, plain, n_paras, n_chunks = build_doc(
-            md, sutra_index, zh_dir, used_assets, i, "zh",
-            chapters_all.get(md.stem.upper()),
-        )
+    # ── 解析（按篇并行）────────────────────────────────────────
+    #
+    # 「解析 md → 段落化 → 分词」为构建之重头（实测全库：分词 74.1 秒、
+    # 段落化 33.2 秒；锚定旧法 327.7 秒 —— 今改 C 层查找）。
+    # 故此段按篇并行（`multiprocessing` 之 `imap`），**索引构建与写盘
+    # 留主进程**（产物之序与索引之序皆可控）。
+    #
+    # ⚠ **macOS 之 spawn**：子进程不继承父进程之全局态 ——
+    # 生僻字表须于子进程内重建（`_worker_init` 注入）；
+    # ⚠ **产物之序须稳定**：`imap` 依输入序返回，故篇目之序、
+    # 索引之倒排项（篇号升序）皆不随并行度而变。
+    state = {
+        "gaiji_path": str(gaiji_path),
+        "sutra_index": sutra_index,
+        "chunks_per_file": args.chunks_per_file,
+        "need_tokens": not args.no_index,
+    }
+    zh_tasks = [
+        (str(md), "zh", chapters_all.get(md.stem.upper()), i)
+        for i, md in enumerate(md_files)
+    ]
+    for i, res in enumerate(process_docs(zh_tasks, state, args.jobs)):
+        doc = res["doc"]
+        # 写盘（主进程）：分块档 ＋ 篇首档
+        doc_dir = zh_dir / doc["id"]
+        doc_dir.mkdir(parents=True, exist_ok=True)
+        for name, text in res["chunk_files"]:
+            (doc_dir / name).write_text(text, encoding="utf-8")
+        (doc_dir / "head.json").write_text(res["head"], encoding="utf-8")
+        used_assets.update(res["assets"])
         entries.append(
             {
                 "id": doc["id"],
@@ -1403,15 +1826,13 @@ def main() -> int:
                 "tags": doc["tags"],
                 "order": doc["order"],
                 "guide": doc["guide"],
-                "paragraphCount": n_paras,
-                "chunkCount": n_chunks,
+                "paragraphCount": res["paragraph_count"],
+                "chunkCount": res["chunk_count"],
             }
         )
 
         if not args.no_index:
-            # 索引取题名 + 提要 + 正文（正文权重低但需可搜）
-            hay = f"{doc['title']} {doc['titleTrad']} {doc['byline']} {doc['canon']} {doc['division']} {doc['summary']} {plain}"
-            for tok in set(tokenize(hay)):  # 篇内去重：一词一篇仅记一次
+            for tok in res["tokens"]:  # 篇内去重：一词一篇仅记一次
                 arr = inverted.get(tok)
                 if arr is None:
                     inverted[tok] = array.array("H", (i,))
@@ -1436,12 +1857,21 @@ def main() -> int:
 
     # ── 繁体正文（与简体并置；不入索引、不入 manifest）──────────
     empty_tw: list[str] = []
-    for i, md in enumerate(tw_files):
-        doc, _plain, n_paras, _n_chunks = build_doc(
-            md, tw_index, tw_dir, used_assets, i, "tw",
-            chapters_tw_all.get(md.stem.upper()),
-        )
-        if n_paras == 0:
+    tw_tasks = [
+        (str(md), "tw", chapters_tw_all.get(md.stem.upper()), i)
+        for i, md in enumerate(tw_files)
+    ]
+    for i, res in enumerate(
+        process_docs(tw_tasks, dict(state, need_tokens=False, sutra_index=tw_index), args.jobs)
+    ):
+        doc = res["doc"]
+        doc_dir = tw_dir / doc["id"]
+        doc_dir.mkdir(parents=True, exist_ok=True)
+        for name, text in res["chunk_files"]:
+            (doc_dir / name).write_text(text, encoding="utf-8")
+        (doc_dir / "head.json").write_text(res["head"], encoding="utf-8")
+        used_assets.update(res["assets"])
+        if res["paragraph_count"] == 0:
             empty_tw.append(doc["id"])
         if (i + 1) % 500 == 0:
             print(f"  繁体 … {i + 1}/{len(tw_files)}")
@@ -1452,6 +1882,26 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+
+    # ── 繁简配对护栏 ──────────────────────────────────────────
+    #
+    # 简体有而繁体无者，即读者于繁体／对照模式将见此篇**无繁体正文**
+    # —— 旧法只查「已存在之繁体档正文是否为空」，不查「缺档」，
+    # 故缺档者悄然漏过。
+    #
+    # 今于构建末尾比较两式之档号集：
+    #   * **预期之缺**（`md verify` 明载之十二篇 G 系）—— 记于 manifest
+    #     之 `missingTw`，**不阻断**；
+    #   * **其余缺配**（真缺档）—— **报错退出**（非警告：缺一式之包
+    #     不能繁简切换，勿放出），亦记于 manifest。
+    #
+    # ⚠ 说明档（readme／changelog）本无繁体，然其已排除出篇目集
+    # （见 `iter_corpus_md`），故不在此差集之内。
+    zh_ids = {md.stem.upper() for md in md_files}
+    tw_ids = {md.stem.upper() for md in tw_files}
+    missing_tw = sorted(zh_ids - tw_ids)
+    missing_tw_unexpected = [x for x in missing_tw if x not in EXPECTED_MISSING_TW]
+    missing_zh = sorted(tw_ids - zh_ids)
 
     # ── 倒排索引落盘 ──────────────────────────────────────────
     if not args.no_index:
@@ -1499,21 +1949,68 @@ def main() -> int:
     # 真相：重新 checkout／复制即改之而内容不变，遂误重建。
     # 指纹之算法居共享层 `corpus_fingerprint.py`（单一真源，
     # `build-dist.mjs` 亦取之）。
+    #
+    # ⚠ `sourceFingerprintAlgo`：算法之名（现为 sha256；旧为 md5）。
+    # 算法一改则旧 manifest 之指纹失效 —— 故须重建一次语料包；
+    # 记此字段以便辨识（免误将「算法不同」当作「内容已变」）。
     source_fingerprint = fingerprint_corpus(sutra_dir, tw_sutra_dir)
 
     manifest = {
         "version": 1,
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "sourceFingerprint": source_fingerprint,
+        "sourceFingerprintAlgo": FINGERPRINT_ALGO,
         "docCount": len(entries),
         "assetCount": copied,
         "totalChars": sum(e["textLength"] for e in entries),
         "totalJuan": sum(e["juanCount"] for e in entries),
+        # 简体有而繁体无者（预期之缺与真缺档皆记之，便于复核）
+        "missingTw": missing_tw,
+        "missingTwUnexpected": missing_tw_unexpected,
+        # 繁体有而简体无者（只记录，不阻断）
+        "missingZh": missing_zh,
         "docs": entries,
     }
+    if args.chunks_per_file > 0:
+        # 归组式之自述（每档含几块）—— 桌面端 `corpus.rs` 亦依篇首档
+        # 之 `chunksPerFile` 而辨档式
+        manifest["chunksPerFile"] = args.chunks_per_file
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
+
+    # ── 繁简缺配之闸（构建之末）──────────────────────────────
+    #
+    # 差集已记于 manifest 之 `missingTw`；然构建仍须**失败** ——
+    # 缺繁体者，读者于繁体／对照模式将见空白；缺一式之包不能读，
+    # 勿放出（发布契约：简繁缺一即构建失败）。
+    if missing_tw and not args.no_tw:
+        # ⚠ **已知之缺配为预期** —— `md verify` 之「繁简配对」条明载：
+        # 「简体每篇于繁体须有对应档（只报告不阻断 —— 现存简体 4,745 篇、
+        # 繁体缺 12 篇为预期，皆 G 系）」。故此十二篇列于白名单，
+        # 不阻断；**白名单之外**有缺配者，方是真正之缺陷，阻断之。
+        unexpected = [m for m in missing_tw if m not in KNOWN_MISSING_TW]
+        if unexpected:
+            print(
+                f"错误：{len(unexpected)} 篇简体无繁体对应：{', '.join(unexpected)}"
+                "（差集已记于 manifest 之 missingTw）—— "
+                "构建失败：缺一式之包不能繁简切换。",
+                file=sys.stderr,
+            )
+            return 1
+        print(
+            f"繁简配对：已知之缺配 {len(missing_tw)} 篇（皆 G 系，预期）"
+            f"—— {', '.join(missing_tw)}",
+            file=sys.stderr,
+        )
+    if missing_tw:
+        # `--no-tw` 者本就无繁体（调试用），故不设闸 —— 但记之，
+        # 免调试者忘之而以为「配对无缺」。
+        print(
+            f"⚠ --no-tw：无繁体可校（{len(missing_tw)} 篇简体无繁体对应，"
+            "已记于 manifest 之 missingTw）",
+            file=sys.stderr,
+        )
 
     size = sum(f.stat().st_size for f in out_dir.rglob("*") if f.is_file())
     print(

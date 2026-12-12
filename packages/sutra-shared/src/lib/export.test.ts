@@ -105,3 +105,39 @@ export const textExpectOut = [
   '',
   '',
 ].join('\n');
+
+/**
+ * 核对**全部夹具** —— 返回不符之项之清单（空数组即全过）。
+ *
+ * ⚠ **曩者此文件只导出「实得值」与「期望值」而从不相较** ——
+ * 纵两端实现俱错，亦无人知（金标准遂形同虚设）。故补此核对。
+ */
+export function checkAll(): string[] {
+  const bad: string[] = [];
+  const pairs: [string, string, string][] = [
+    ['stripTags', stripTagsExpect, stripTagsExpectOut],
+    ['renderAnnotations', annotationsExpect, annotationsExpectOut],
+    ['renderMarkdown', markdownExpect, markdownExpectOut],
+    ['renderText', textExpect, textExpectOut],
+  ];
+  for (const [name, got, want] of pairs) {
+    if (got !== want) {
+      bad.push(`${name}：实得 ${JSON.stringify(got)}\n期望 ${JSON.stringify(want)}`);
+    }
+  }
+  return bad;
+}
+
+// ── 直跑（node --experimental-strip-types 本档）──────────────────
+const g = globalThis as unknown as {
+  process?: { exit(code: number): void };
+  console: Console;
+};
+const failures = checkAll();
+if (failures.length) {
+  g.console.error(`✗ 导出格式金标准测试失败（${failures.length} 项）：\n`);
+  for (const f of failures) g.console.error(`  · ${f}`);
+  g.process?.exit(1);
+} else {
+  g.console.log('✓ 导出格式金标准测试通过（stripTags／批注／Markdown／纯文本 四项）');
+}

@@ -39,14 +39,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { detectLocale } from './detect.ts';
 import { zhCN } from './locales/zh-CN.ts';
-import { zhTW } from './locales/zh-TW.ts';
-import { en } from './locales/en.ts';
-import { ja } from './locales/ja.ts';
-import { ko } from './locales/ko.ts';
-import { th } from './locales/th.ts';
-import { my } from './locales/my.ts';
-import { vi } from './locales/vi.ts';
-import { bo } from './locales/bo.ts';
 
 import type { Locale } from './detect.ts';
 
@@ -74,17 +66,35 @@ export const LOCALES: readonly { id: Locale; label: string; htmlLang: string }[]
   { id: 'bo', label: 'བོད་སྐད', htmlLang: 'bo' },
 ] as const;
 
-/** 各语言之文案档（`zh-CN` 为回落之基准） */
-const DICTS: Record<Locale, Dict> = {
-  'zh-CN': zhCN,
-  'zh-TW': zhTW,
-  en,
-  ja,
-  ko,
-  th,
-  my,
-  vi,
-  bo,
+/**
+ * **已载入**之文案档（`zh-CN` 静态载入，为回落之基准）。
+ *
+ * ⚠ **余八档皆动态载入**（见 `LOADERS`）—— 曩者九档皆静态 import，
+ * 故一次不用的八档译文亦在首包内：实测九档字典 **437,918 B raw／
+ * 114,201 B gzip**，占首包（821,667 B）之 **53.3% raw／48.9% gzip**
+ * —— 移动端 WebView 每次冷启皆须解析八档用不上的译文。
+ * 今改为按需 `import()`，首包降至约 384 KB raw／119 KB gzip。
+ */
+const DICTS: Partial<Record<Locale, Dict>> & { 'zh-CN': Dict } = { 'zh-CN': zhCN };
+
+/**
+ * 各语言之文案档之**载入器**。
+ *
+ * ⚠ **新增语种须五处同改** —— `locales/<id>.ts`（文案档）、
+ * `detect.ts`（`Locale` 类型与 `localeFromTag`／时区推定）、
+ * 本文件之 `LOCALES`（选项与 `htmlLang`）、本文件之 `LOADERS`（载入器）
+ * 与 `DICTS`（已载入者）；漏一则该语种不可选、或回落至基准档。
+ */
+const LOADERS: Record<Locale, () => Promise<Dict>> = {
+  'zh-CN': async () => zhCN,
+  'zh-TW': async () => (await import('./locales/zh-TW.ts')).zhTW,
+  en: async () => (await import('./locales/en.ts')).en,
+  ja: async () => (await import('./locales/ja.ts')).ja,
+  ko: async () => (await import('./locales/ko.ts')).ko,
+  th: async () => (await import('./locales/th.ts')).th,
+  my: async () => (await import('./locales/my.ts')).my,
+  vi: async () => (await import('./locales/vi.ts')).vi,
+  bo: async () => (await import('./locales/bo.ts')).bo,
 };
 
 /** 用户显择之语言之存储键 */
@@ -92,6 +102,16 @@ const STORAGE_KEY = 'yuezangjing.uiLocale';
 
 /** 当前语言 */
 let current: Locale = detectLocale();
+
+/**
+ * 文案档之载入代数 —— 每有一档载入完成则 +1。
+ *
+ * ⚠ **何以须此** —— `useSyncExternalStore` 仅于 **snapshot 变化**时重渲；
+ * 而载入完成时 `current`（语言）并未变，故若只以语言为 snapshot，
+ * 则译文载入既毕而界面不重渲（读者见「切了语言仍是中文」）。
+ * 故 snapshot 取「语言 + 载入代数」，代数一变即重渲。
+ */
+let dictVersion = 0;
 
 /** 语言变更之订阅者 */
 const listeners = new Set<() => void>();
@@ -107,10 +127,31 @@ function subscribe(fn: () => void): () => void {
 function readStored(): Locale | null {
   try {
     const v = globalThis.localStorage?.getItem(STORAGE_KEY);
-    return v && v in DICTS ? (v as Locale) : null;
+    return v && v in LOADERS ? (v as Locale) : null;
   } catch {
     return null; // 隐私模式等：localStorage 不可用
   }
+}
+
+/**
+ * 载入某语种之文案档。
+ *
+ * 载毕则填入 `DICTS` 并通知订阅者（令界面重渲为该语言之文案）；
+ * 失败则保持回落 `zh-CN`（不抛 —— 界面语言不可用时仍须可读）。
+ */
+export function loadLocaleDict(locale: Locale): Promise<void> {
+  if (DICTS[locale]) return Promise.resolve();
+  return LOADERS[locale]()
+    .then((dict) => {
+      DICTS[locale] = dict;
+      dictVersion += 1;
+      if (current === locale) {
+        for (const fn of listeners) fn();
+      }
+    })
+    .catch(() => {
+      // 载入不成者，维持 `zh-CN` 之回落（界面仍可读）
+    });
 }
 
 /** 令 `<html lang>` 随之而变（读屏与浏览器之页面翻译皆依之） */
@@ -130,9 +171,21 @@ export function getLocale(): Locale {
 }
 
 /**
+ * 订阅用之快照 —— 「语言 + 文案档载入代数」。
+ *
+ * 两者任一变动皆触发重渲（语言切换即换文案；译文档异步载入既毕亦换文案）。
+ */
+function getVersion(): string {
+  return `${current}#${dictVersion}`;
+}
+
+/**
  * 设定界面语言（并持久化）。
  *
  * 同值则不作变更（免无谓之重渲）。
+ *
+ * ⚠ **目标语种之文案档或尚未载入**（余八档皆动态载入）——
+ * 故此处先以 `zh-CN` 回落渲染，档载入既毕再重渲为该语言。
  */
 export function setLocale(locale: Locale): void {
   if (locale === current) return;
@@ -144,6 +197,7 @@ export function setLocale(locale: Locale): void {
   }
   syncHtmlLang(locale);
   for (const fn of listeners) fn();
+  void loadLocaleDict(locale);
 }
 
 /**
@@ -154,8 +208,9 @@ export function setLocale(locale: Locale): void {
  * @returns 该语言之文案；缺者回落 `zh-CN`，再缺则返回键名（便于发现遗漏）。
  */
 export function t(key: string, vars?: Record<string, string | number>): string {
-  const dict = DICTS[current];
-  let s = dict[key] ?? DICTS['zh-CN'][key] ?? key;
+  const base = DICTS['zh-CN'];
+  const dict = DICTS[current] ?? base;
+  let s = dict[key] ?? base[key] ?? key;
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
       s = s.split(`{${k}}`).join(String(v));
@@ -165,19 +220,19 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 }
 
 /**
- * 取文案之钩子 —— 语言变更时令组件重渲。
+ * 取文案之钩子 —— 语言变更（或译文档载入既毕）时令组件重渲。
  *
- * 返回之函数**随语言而换其身份**（`useCallback` 依赖 `locale`），
+ * 返回之函数**随语言而换其身份**（`useCallback` 依赖 `version`），
  * 故可作 `useMemo` 之依赖 —— 如导航项之类须依语言重算者，
  * 以 `[t]` 为依赖即得。
  *
  * 用法：`const t = useT();`　而后 `t('titlebar.shelf')`。
  */
 export function useT(): (key: string, vars?: Record<string, string | number>) => string {
-  const locale = useSyncExternalStore(subscribe, getLocale, getLocale);
+  const version = useSyncExternalStore(subscribe, getVersion, getVersion);
   return useCallback(
     (key: string, vars?: Record<string, string | number>) => t(key, vars),
-    [locale],
+    [version],
   );
 }
 
@@ -192,12 +247,21 @@ export function useT(): (key: string, vars?: Record<string, string | number>) =>
  * 故凡须读语言**值**之处（而非仅文案者），皆用此钩子。
  */
 export function useLocale(): Locale {
-  return useSyncExternalStore(subscribe, getLocale, getLocale);
+  // 订阅之快照含「文案档载入代数」—— 译文档异步载入既毕亦须重渲
+  useSyncExternalStore(subscribe, getVersion, getVersion);
+  return current;
 }
 
-/** 初始化：读用户显择，并令 `<html lang>` 与之相合。 */
-export function initI18n(): void {
+/**
+ * 初始化：读用户显择，令 `<html lang>` 与之相合，并**载入其文案档**。
+ *
+ * ⚠ **返回 Promise** —— 余八档之文案档皆动态载入，故首渲前须待其既毕，
+ * 否则读者先见中文、俄顷见译文（闪一下）。两端之 `main.tsx` 皆
+ * `await initI18n()` 后方 `render`。
+ */
+export function initI18n(): Promise<void> {
   const stored = readStored();
   current = stored ?? detectLocale();
   syncHtmlLang(current);
+  return loadLocaleDict(current);
 }

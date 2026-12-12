@@ -32,7 +32,15 @@ fn main() {
     println!("{}", "-".repeat(72));
 
     for q in queries {
-        let r = search(&corpus, q, 5);
+        // `search` 现返回 `Result`（索引与 manifest 不配时**返回错误**
+        // 而非 panic —— 旧法以 `docs[*id]` 直取，索引一越界即崩）。
+        let r = match search(&corpus, q, 5) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("检索「{q}」失败：{e}");
+                std::process::exit(1);
+            }
+        };
         let top = r.hits.first().map(|h| h.title.as_str()).unwrap_or("—");
         println!("{:<20} {:>8} {:>8}  {}", q, r.total, r.elapsed_ms, top);
     }

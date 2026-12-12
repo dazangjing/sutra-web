@@ -75,6 +75,15 @@ export interface Exporter {
   exportMarkdown(ids: string[], path?: string, title?: string): Promise<ExportResult>;
   exportText(ids: string[], path?: string): Promise<ExportResult>;
   exportAnnotations(path?: string): Promise<ExportResult>;
+  /**
+   * 导出纠错（Markdown）。
+   *
+   * ⚠ **曩者无此入口** —— 共享层 `export.ts` 之 `renderErrata` 有格式而无
+   * 消费者，故读者所加之纠错（读者反馈之正式通道）**无法带走**。
+   * 今接线：格式归共享层（`renderErrata`），落盘与分享两端各实现
+   * （与 `exportAnnotations` 同法）。
+   */
+  exportErrata(path?: string): Promise<ExportResult>;
   exportMy(path?: string): Promise<ExportResult>;
 }
 

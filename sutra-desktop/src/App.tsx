@@ -151,8 +151,15 @@ export default function App() {
    */
   const showSuggest = route.kind === 'suggest' && serviceMode === 'full';
 
-  /** 应用版本（附于建议 issue 之正文，便于追溯） */
-  const APP_VERSION = '0.2.0';
+  /**
+   * 应用版本（附于建议 issue 之正文，便于追溯）。
+   *
+   * ⚠ **取共享层之真源**（`CURRENT_VERSION`，构建期由 `VITE_APP_VERSION`
+   * 注入，缺省 `1.0.0`）—— 曩者此处**写死 `'0.2.0'`**（移动端则正确
+   * 取 `CURRENT_VERSION`），而应用之实际版本为 1.0.3，遂读者所提之
+   * issue 正文标注版本与实际不符，追溯困难。
+   */
+  const APP_VERSION = CURRENT_VERSION;
 
   /**
    * 应用之真实版本号（自 Tauri 主进程取 `tauri.conf.json` 之 `version`）。
@@ -810,6 +817,15 @@ export default function App() {
               local={local}
               onOpenDoc={openDocAt}
               onRemove={removeErrata}
+              onExport={async () => {
+                const { save } = await import('@tauri-apps/plugin-dialog');
+                const path = await save({
+                  filters: [{ name: 'Markdown', extensions: ['md'] }],
+                });
+                if (!path) return;
+                const res = await api.exportErrata(path);
+                alert(t('export.done.errata', { n: res.docs, path: res.path }));
+              }}
             />
           )}
 

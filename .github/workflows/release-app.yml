@@ -9,9 +9,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing release tag to retry or complete
+        # ⚠ **勿设默认值** —— 曩者默认为 `v0.2`（仓库确有该 tag），
+        # 故任何人以默认值手动 dispatch，即会把当前版本（v1.0.3）命名之
+        # 安装包写进 v0.2 之 release（覆盖旧资产）并改写其发布说明 ——
+        # 不可逆。故改为**空**，必显式输入。
+        # 且下之「校验版本一致」一步会核其与 `tauri.conf.json` 之
+        # `version` 相符，不符即中止（防填错 tag 而覆写他版）。
+        description: "Release tag to retry or complete (须与应用版本一致，如 v1.0.3)"
         required: true
-        default: v0.2
+        default: ''
         type: string
       build_macos:
         description: Build macOS too (disable when macOS is built locally)
@@ -145,6 +151,16 @@ jobs:
           cp -R sutra-app/public/corpus sutra-desktop/src-tauri/resources/corpus
           test -s sutra-desktop/src-tauri/resources/corpus/manifest.json
 
+      # ⚠ **语料可读性之关卡** —— 曩者此步**不存在**，
+      # 而根 AGENTS.md 曾明记其有（文档与实况相左，勿复）。
+      # 此关卡正是 2026-12-10「Windows 包安装后正文全空」事故之守门：
+      # 语料包以**归组档式**（`g<k>.json`）铺入桌面端，
+      # 而桌面端若只读按块档式（`<n>.json`），则列表与检索皆好而正文全空。
+      # 故打包之前必验「读得出正文」。
+      - name: Verify corpus readability
+        working-directory: sutra-desktop/src-tauri
+        run: cargo test --release --test corpus_read
+
       # 只出 NSIS（.exe）—— MSI 走 WiX 单 CAB，上限 65535 文件，
       # 而语料包约 11.7 万文件，LGHT0306 必败（详见根 AGENTS.md「打包产物之规范」）
       - name: Build Windows installer
@@ -208,6 +224,13 @@ jobs:
           set -euo pipefail
           # 版本自 tauri.conf.json 读之（两端同源），免硬编码
           version="$(node -p "require('./sutra-desktop/src-tauri/tauri.conf.json').version")"
+          # ⚠ **tag 须与应用版本一致** —— 否则会把当前版本之安装包写进
+          # 他版之 release（覆盖其资产并改写其发布说明，不可逆）。
+          # 故核之，不符即中止。
+          if [[ "$TAG" != "v$version" ]]; then
+            echo "::error::Release tag '$TAG' 与应用版本 'v$version' 不符 —— 中止（防覆写他版之 release）"
+            exit 1
+          fi
           expected=( "sutra-windows-x64-jk-v$version.exe" )
           if [ "$BUILT_MACOS" = "true" ]; then
             expected=( "sutra-macos-x64-jk-v$version.dmg" "${expected[@]}" )
