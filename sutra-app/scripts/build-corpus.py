@@ -312,7 +312,7 @@ def build_from_desktop(
     # ── docs-index.json 已废 ───────────────────────────────────
     # 昔者另出「篇目元数据之简表」，供检索索引按下标引用。今检索
     # （`src/lib/search.ts`）改由 `api.search` 自 `manifest.json` 之
-    # `docs` 传入 —— 二者**完全重复**（各 1.8 MB、同样 4,849 篇、
+    # `docs` 传入 —— 二者**完全重复**（各 1.8 MB、同样 4,745 篇、
     # 同样 18 字段），故不再产出：语料包省 1.8 MB，运行时省一次解析。
     # 见 `src/lib/api.ts` 之 `search` 与 `src/lib/search.ts` 之 `searchIndex`。
     manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))

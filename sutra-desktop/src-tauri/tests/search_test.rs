@@ -101,7 +101,7 @@ fn test_nonsense_query_hits_few() {
     // 无意义之查询不应因单字之故命中数千篇
     //
     // 阈值按语料之篇数折算（两成有余），不写死数字 ——
-    // 语料自 3,684 篇增至 4,849 篇后，写死之阈值即失准。
+    // 语料自 3,684 篇增至 4,745 篇后，写死之阈值即失准。
     let docs = corpus.manifest.docs.len() as f64;
     let limit = (docs * 0.28).ceil() as usize;
     let result = search(&corpus, "不存在的词xyzzy", 10).expect("检索失败");
