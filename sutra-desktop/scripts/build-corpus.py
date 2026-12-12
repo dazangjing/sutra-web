@@ -1170,34 +1170,6 @@ def write_doc(lang_dir: Path, parsed: dict, chunks_per_file: int = 0) -> None:
     )
 
 
-def build_doc(
-    md: Path,
-    sutra_index: dict,
-    lang_dir: Path,
-    used_assets: set[str],
-    i: int,
-    lang: str = "zh",
-    chapters: list[dict] | None = None,
-    chunks_per_file: int = 0,
-) -> tuple[dict, str, int, int]:
-    """
-    解析单篇 Markdown，并于 `lang_dir/<id>/` 下写出分块正文
-    （`head.json` ＋ 各块，读者按需逐块取用）。
-
-    返回 (doc, 供检索之纯文本, 段落数, 块数)。本篇所引图片归入
-    `used_assets`（简繁两版共用一套资源，故同一集合之并）。
-    """
-    parsed = parse_doc(md, sutra_index, i, lang, chapters)
-    used_assets.update(parsed["assets"])
-    write_doc(lang_dir, parsed, chunks_per_file)
-    return (
-        parsed["doc"],
-        parsed["plain"],
-        parsed["paragraphCount"],
-        parsed["chunkCount"],
-    )
-
-
 def markdown_to_paragraphs(body: str) -> list[dict]:
     """
     Markdown → 段落数组。

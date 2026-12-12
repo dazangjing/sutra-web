@@ -28,7 +28,14 @@ interface Props {
    * 不传则不按需取（命中若已带 `snippet` 则径显之）。
    */
   onRequestSnippet?: (id: string) => Promise<string>;
-  /** 语料之篇数（空态提示用；不传则不陈具体篇数） */
+  /**
+   * 语料之篇数（**全站总篇数**）。
+   *
+   * ⚠ **勿传命中数** —— 曩者面板头「全站 {n} 篇」所传者为 `total`
+   * （命中数，上限 200），故读者见「全站 200 篇」而实有 4,745 篇
+   * （任何语言皆误；英文截图遂现 "Corpus: 200 works"）。
+   * 今取 `docCount`（语料总篇数），缺省方回落 `total`。
+   */
   docCount?: number;
 }
 
@@ -102,7 +109,9 @@ export default function SearchPanel({
       <div className="panel-head">
         <div className="panel-title">{t('panel.search.title')}</div>
         <div className="panel-sub">
-          {t('panel.search.corpus', { n: total.toLocaleString('en-US') })}
+          {t('panel.search.corpus', {
+            n: (docCount ?? total).toLocaleString('en-US'),
+          })}
         </div>
         {query && (
           <div className="search-meta">

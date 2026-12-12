@@ -97,6 +97,11 @@ export const GROUP_I18N_KEY: Record<string, string> = {
   论: 'doclist.group.treatise',
   注疏与史料: 'doclist.group.commentary',
   近代撰述与其他: 'doclist.group.modern',
+  // ⚠ **「其他」亦须入表** —— 曩者漏之，故 `computeDivisionRows` 归类时
+  // 落于 `?? '其他'`，而 `groupLabel()` 查表不得，遂**回落原文「其他」**
+  // —— 英文界面首页之归类图例与部类徽标遂显汉字（中英混显，
+  // 违反「非中日档之译文须零汉字」）。键 `doclist.group.rest` 九档皆有。
+  其他: 'doclist.group.rest',
 };
 
 export interface DivisionRow {
