@@ -7,7 +7,7 @@
 <https://www.yuezangjing.com>；站点依浏览器信息自动识别本机系统，直呈相应安装包。
 本 README 内容与站点「全部安装包」「大藏经概要」各节保持一致 —— 改其一须改其二。
 
-## 一、下载地址（当前版本 v1.0.2）
+## 一、下载地址（当前版本 v1.0.3）
 
 **首选：百度网盘** —— 全量安装包（文件名 `yuezang_dist`，提取码 `dywe`）：
 
@@ -16,28 +16,38 @@
 亦可自 [GitHub Release](https://github.com/dazangjing/sutra-web/releases) 取各平台直链；
 站点清单由 `pages.yml` 自该源动态生成，线上以站点为准。发布新版本时同步更新本节。
 
+⚠ **体积单位为十进制 MB（SI，1 MB = 1,000,000 字节）** —— 与 F-Droid
+官方仓库之 `repo/index.xml` 同口径（其 1494.8 MB 亦然），故可直接比。
+
+⚠ **本节之包名、体积与 SHA-256 皆取自已发布之 Release**（`v1.0.3`，
+发布于 2026-12-11）—— 即读者**实际下载到**之物；
+本地产物（`dist/`）每次重建皆有微差（签名与打包时间戳），
+故不可用本地之哈希充数。
+
 | 平台 | 安装包 | 架构 | 体积 |
 | --- | --- | --- | --- |
-| macOS | `sutra-macos-arm64-jk-v1.0.2.dmg` | arm64（Apple Silicon） | 723.9 MB |
-| Windows | `sutra-windows-x64-jk-v1.0.2.exe` | x64（Intel） | （云端 CI 出包） |
-| Android | `sutra-android-universal-jk-v1.0.2.apk` | universal（不限架构） | 723.9 MB |
-| iOS | `sutra-ios-arm64-jk-v1.0.2.ipa` | arm64 | 724.1 MB |
-| 鸿蒙 | `sutra-ohos-universal-jk-v1.0.2.app` | universal（不限架构） | 782.1 MB |
+| macOS | `sutra-macos-arm64-jk-v1.0.3.dmg` | arm64（Apple Silicon） | 764.2 MB |
+| Windows | `sutra-windows-x64-jk-v1.0.3.exe` | x64（Intel） | 530.2 MB |
+| Android | `sutra-android-universal-jk-v1.0.3.apk` | universal（不限架构） | 764.5 MB |
+| iOS | `sutra-ios-arm64-jk-v1.0.3.ipa` | arm64 | 765.6 MB |
+| 鸿蒙 | `sutra-ohos-universal-jk-v1.0.3.app.zip` | universal（不限架构） | 826.4 MB |
 
-鸿蒙包若下载为 zip 须先解压，再安装其中的 `.app`。iOS IPA 当前未签名，不能直接安装。
+鸿蒙包下载所得为 **`.app.zip`** —— 须先解压，再安装其中的 `.app`。
+iOS IPA 当前未签名，不能直接安装。
 
-SHA-256 校验（实测本地产物；与站点清单所载一致）：
+SHA-256 校验（**取自 GitHub Release 资产之 `digest` 字段**，
+即发布时所上传者，与读者下载所得一致）：
 
-- `sutra-macos-arm64-jk-v1.0.2.dmg`
-  `928012c9cbc857cc0fbcc87cf31ef5f4173b724833f1d991a1a8176ce8080d33`
-- Windows 之 `sutra-windows-x64-jk-v1.0.2.exe` 由云端 CI 出包，
-  其 SHA-256 以 GitHub Release 资产之 `digest` 为准。
-- `sutra-android-universal-jk-v1.0.2.apk`
-  `dcb86f6af9ba9a90433b7006a9297db063afe45f0e3789f5f1614f584b1c1d8a`
-- `sutra-ios-arm64-jk-v1.0.2.ipa`
-  `2ba91d0d0e651cd974bfdab56e4a4e94693092a73b240f7045c4ff229bb29715`
-- `sutra-ohos-universal-jk-v1.0.2.app`
-  `a46f014f0db377d2002f0019375538a845f5309348ea4e8b8e5f571821ea5ef0`
+- `sutra-macos-arm64-jk-v1.0.3.dmg`
+  `165bd00b1397f757e8bfed7b835b2b8a36368be9e525daa93e8357cb98224898`
+- `sutra-windows-x64-jk-v1.0.3.exe`
+  `21dee311271d598c06b4393d7057301a7f70484e6bf27d9119d0078c7d4d9f6e`
+- `sutra-android-universal-jk-v1.0.3.apk`
+  `27cfe74df036531524d98a0de914a3baa9e5550074200933bdd5c7176eadb66b`
+- `sutra-ios-arm64-jk-v1.0.3.ipa`
+  `67bd096453cdffafbe3ba30bb8b4ab46403a93b2c682bafabea726c813c3cdc5`
+- `sutra-ohos-universal-jk-v1.0.3.app.zip`
+  `8b9e86b93fd732422882299480f2929ab652eec05ca08199ccbba5b558ba9a4e`
 
 ## 二、内容与统计
 

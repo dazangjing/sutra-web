@@ -18,7 +18,7 @@
 | 依赖全为 FLOSS | ✅ | 仅 AndroidX／AGP／Kotlin／Cordova／Capacitor／JUnit |
 | 无 GMS／Firebase | ✅ | **已移除** `com.google.gms:google-services`（见下） |
 | 构建工具为 FOSS | ✅ | Node.js／pnpm／Gradle 皆开源 |
-| APK 体积 | ✅ | 官方仓库现存最大 **1494.8 MB**（实测 2026-12），阅藏 771 MB 在先例之内 |
+| APK 体积 | ✅ | 官方仓库现存最大 **1494.8 MB**（实测 2026-12），阅藏 764.5 MB 在先例之内 |
 | 语料版权 | ✅ | **全库（无一例外）适用 CC BY-NC-SA 4.0** |
 
 **关键先例** —— F-Droid 官方仓库之 **LibreBible** 是「GPL 应用 ＋ 外取之圣经数据库」
@@ -84,7 +84,7 @@ F-Droid 扫描源码树，发现二进制文件即报错。故**语料快照不�
 | 逾 100 MB | 435 个 |
 | **中位** | **9.2 MB** |
 
-故 **771 MB 之 APK 在先例之内**，无虞。
+故 **764.5 MB 之 APK 在先例之内**，无虞。
 
 > ⚠ 与 Google Play 不同：Play 之单包上限为 150 MB，阅藏之 APK **逾之**
 > （须改用 Play Asset Delivery 或出精简版）。F-Droid **无此限制**。
@@ -248,7 +248,7 @@ git push origin HEAD
 | 事项 | 答复 |
 | --- | --- |
 | 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0，无一例外** —— 见 <https://www.yuezangjing.com/copyright.html> |
-| APK 如此之大（771 MB）？ | 内置全量大藏经（4,745 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
+| APK 如此之大（764.5 MB）？ | 内置全量大藏经（4,745 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
 | 语料如何取得？ | 构建时自公开 Release 取已校验之快照（整包 SHA-256 固定于 metadata，故可复现） |
 | 有无追踪？ | 无任何第三方 SDK；唯二对外请求为「检查更新」之 GitHub API 只读调用，与「提交建议」之浏览器跳转（用户自行提交） |
 | 内容分级？ | 纯历史文献数字化；不提供算命、占卜、开光、募捐、代祈等服务 |

@@ -197,7 +197,7 @@ GATE_APPLE_REVIEW_RELIGION = Gate(
     scope="both",
     evidence="App Store Review Guidelines 1.1.5「Inflammatory religious commentary or inaccurate or "
     "misleading quotations of religious texts」；https://developer.apple.com/app-store/review/guidelines/",
-    how="繁体底本逐字未改（可举证 CBETA 原文）；23 篇手写导读须复核措辞，勿涉教义争论与对立宗派贬抑",
+    how="繁体底本逐字未改（可举证 CBETA 原文）；16 篇手写导读须复核措辞，勿涉教义争论与对立宗派贬抑",
     owner="开发者",
     external=False,
 )

@@ -21,7 +21,7 @@
 | 依赖全为 FLOSS | ✅ | 仅 AndroidX／AGP／Kotlin／Cordova／Capacitor／JUnit，无专有库 |
 | 无 GMS／Firebase | ✅ | **已移除** `com.google.gms:google-services`（收录政策明文排斥） |
 | 构建工具为 FOSS | ✅ | Node.js／pnpm／Gradle 皆开源 |
-| APK 体积 | ✅ | 官方仓库现存最大 **1494.8 MB**（实测 `repo/index.xml`），阅藏 771 MB 在先例之内 |
+| APK 体积 | ✅ | 官方仓库现存最大 **1494.8 MB**（实测 `repo/index.xml`），阅藏 764.5 MB 在先例之内 |
 | 语料版权 | ✅ | **全库适用 CC BY-NC-SA 4.0**（可再分发），无一例外 |
 | 语料来源 | ⚠ | **须在构建时下载已校验之语料快照**（语料不入源码仓库） |
 
@@ -161,7 +161,7 @@ git push origin HEAD
 | 事项 | 答复 |
 | --- | --- |
 | 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0，无一例外** —— 见 <https://www.yuezangjing.com/copyright.html> |
-| APK 如此之大（771 MB）？ | 内置全量大藏经（4,745 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
+| APK 如此之大（764.5 MB）？ | 内置全量大藏经（4,745 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
 | 语料如何取得？ | 构建时自公开 Release 取已校验之快照（整包 SHA-256 固定于 metadata，故可复现） |
 | 有无追踪？ | 无任何第三方 SDK；唯二对外请求为「检查更新」之 GitHub API 只读调用，与「提交建议」之浏览器跳转（用户自行提交） |
 | 内容分级？ | 纯历史文献数字化；不提供算命、占卜、开光、募捐、代祈等服务 |

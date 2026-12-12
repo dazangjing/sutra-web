@@ -603,7 +603,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     字段并固定于 metadata，故构建可复现）—— **构建机无 GitHub 令牌**，
     故不可用 `gh`。
     ⚠ **APK 体积无上限** —— 官方仓库现存最大 1494.8 MB（实测 `repo/index.xml`），
-    阅藏 771 MB 在先例之内（此与 Google Play 之 150 MB 上限不同）。
+    阅藏 764.5 MB 在先例之内（此与 Google Play 之 150 MB 上限不同）。
   - **语料快照（F-Droid 等自建渠道所取）** —— 发布为**公开且非 draft** 之
     Release `corpus-v<版本>`（**版本号与应用之 release 版本相同**，
     如应用 v1.0.0 → 快照 corpus-v1.0.0），资产为**单个 zip** `sutra-md.zip`
