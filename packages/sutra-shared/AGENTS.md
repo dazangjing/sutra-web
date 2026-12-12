@@ -422,7 +422,7 @@ JS 侧之解析见 `src/lib/search-index.ts`（与 Rust 侧同法校验）。
 | 规范 | 夹具（**单一真源**） | 三端之断言 |
 | --- | --- | --- |
 | 导出格式 | `src/lib/export.test.ts` | `sutra-desktop/src-tauri/tests/export_test.rs` |
-| **分词与打分** | **`src/lib/search-golden.json`**（JSON 档） | JS `src/lib/search.test.ts`（`import ... with { type: 'json' }`）／Rust `tests/export_test.rs`（`include_str!`）／**Python `scripts/test_tokenize.py`** |
+| **分词与打分** | **`src/lib/search-golden.json`**（JSON 档） | JS `src/lib/search.test.ts`（**以 `fs` 读之**）／Rust `tests/export_test.rs`（`include_str!`）／**Python `scripts/test_tokenize.py`** |
 | 版本比较 | `src/lib/version.test.ts` | （两端共用一份实现，无跨语言之别） |
 | 界面文案 | `src/i18n/i18n.test.ts` | （各档键集与占位符，另由 `scripts/check-i18n.py` 校验） |
 
@@ -436,6 +436,12 @@ JS 侧之解析见 `src/lib/search-index.ts`（与 Rust 侧同法校验）。
 今三端共读一档（分词用例与停用词表皆在其中），改一处则三端同时报警
 （**已实测**：故意改坏一例，三端同时失败）。
 ⚠ 停用词表亦在此档 —— 三端读同一串，杜绝「改一处漏两处」。
+⚠ **JS 侧以 `fs` 读之，不以 `import ... with { type: 'json' }`** ——
+后者须 Node 之 JSON modules 支持（各版情形不一，CI 固定 Node 22 者
+尤须留意），而夹具须在**任何** Node 下皆可直跑。
+⚠ **`search-golden.json` 须随包发往** —— Rust 侧以 `include_str!`
+编译期读之，故该档须在 `packages/sutra-shared/src/lib/` 之内
+（不可置于 `scripts/` 或仓外）。
 
 **已由金标准测试查出之缺陷**（勿复）：
 

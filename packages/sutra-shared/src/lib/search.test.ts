@@ -10,8 +10,33 @@
  * `sutra-desktop/src-tauri/tests/search_test.rs`）。
  */
 
+import { readFileSync } from 'node:fs';
 import { tokenize, fieldFactor, titleLengthFactor, STOP_CHARS } from './search-spec.ts';
-import golden from './search-golden.json' with { type: 'json' };
+
+/**
+ * 读金标准夹具（`search-golden.json` —— 与 Rust、Python 共读之同一档）。
+ *
+ * ⚠ **以 `fs` 读之，不以 `import ... with { type: 'json' }`** ——
+ * 后者须 Node 之 JSON modules 支持（各版之支持情形不一，
+ * CI 固定 Node 22 者尤须留意），而本档须在**任何** Node 下皆可直跑。
+ * 故取文件读取（`import.meta.url` 定位，与本档同目录）。
+ */
+const golden = JSON.parse(
+  readFileSync(new URL('./search-golden.json', import.meta.url), 'utf8'),
+) as {
+  stopChars: string;
+  tokenizeCases: { input: string; expect: string[] }[];
+  fieldFactorCases: {
+    title: string;
+    titleTrad: string;
+    canon: string;
+    summary: string;
+    lowered: string;
+    firstLong: string;
+    expect: number;
+  }[];
+  titleLengthCases: { len: number; expect: number }[];
+};
 
 /**
  * 停用词表（三端同 —— 三份实现皆从此读）
