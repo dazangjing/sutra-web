@@ -312,7 +312,7 @@ PLATFORMS: tuple[Platform, ...] = (
         ),
         notes="无宗教内容审核；惟 F-Droid 拒收闭源与「仅含二进制」之条目。"
         "**APK 体积无明文上限** —— 官方仓库现存最大 1494.8 MB"
-        "（实测 repo/index.xml，2026-12），阅藏 771 MB 在先例之内；"
+        "（实测 repo/index.xml，2026-12），阅藏 764.5 MB 在先例之内；"
         "**构建超时**默认 7200 秒，metadata 中已放宽至 14400 秒；"
         "**语料快照之 release 须为公开且非 draft**（构建机无 GitHub 令牌）",
     ),
@@ -356,7 +356,7 @@ PLATFORMS: tuple[Platform, ...] = (
         ),
         tier="required",
         blocked_by="账号（$25 一次性；个人账号可用，无须邓白氏编码）"
-        "＋体积（APK 771 MB，逾 Play 单包 150 MB 上限，"
+        "＋体积（APK 764.5 MB，逾 Play 单包 150 MB 上限，"
         "须改用 Play Asset Delivery 或出精简版）",
         notes="须以 **AAB** 上架（APK 不可）；单包 800 MB 上限之下，"
         "本应用 1.5 GB 语料须用 Play Asset Delivery／Feature Delivery 分发，"

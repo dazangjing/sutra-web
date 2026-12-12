@@ -73,6 +73,14 @@ sutra-desktop/src-tauri/webview2-fixed/
 # packages/ 为指向 dist/ 之符号链接（dist 不入库，链接随机器而变）
 sutra-release/packages/
 sutra-release/.sha256-cache.json
+# ⚠ **release.json／release.js 为 CI 之产物**（`.github/workflows/pages.yml`
+# 于部署前以 `build-pages-manifest.mjs` 自 GitHub Releases 重新生成）——
+# 即线上所读者**永远**取自已发布之资产（版本、体积、SHA-256 皆真）。
+# 故不入库：本地 `build.mjs` 所写者为**本地构建**之哈希（签名与打包
+# 时间戳每次皆异），入库即成「本地之哈希冒充正式发行元数据」，
+# 且读者若照之校验，**必验不过**。不入库则线上不受其害。
+sutra-release/release.json
+sutra-release/release.js
 
 # ── 系统 / 编辑器 ────────────────────────────────────────
 .DS_Store
