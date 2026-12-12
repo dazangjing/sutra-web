@@ -215,6 +215,20 @@ SUTRA_FDROID_TOKEN=<PAT> bash sutra-release/fdroid/publish-snapshot.sh
 | 语料规模 | 4,747 篇 / 232,743,071 字 / 源指纹 `e28613d262b1cb6c7decfd32e7fde73a` |
 | 备用 | ~~`sutra-md-both.zip`~~（旧包已销毁 —— 授权不确定之内容不留存） |
 
+⚠ **此表记「已发布之快照」之实况**（体积／SHA-256／源指纹三者相扣，
+皆指 `corpus-v1.0.3` 那一版语料源）—— 故其篇数作 **4,747**，
+与今之 **4,745** 不同。
+
+⚠ **语料已更正，快照须重出** —— 曩者语料目录中混有工具链之说明档
+（`README.md`／`CHANGELOG.md`），构建时一并并入篇目集，故**虚增二篇**；
+今构建期排除之（`build-corpus.py` 之 `iter_corpus_md`），
+真值为 **4,745 篇**。故下次发布语料快照时：
+① 重出（`sutra-release/fdroid/publish-snapshot.sh --version <版本>`）；
+② 更新此表之体积／SHA-256／源指纹；
+③ 同步 `metadata/com.yuezangjing.read.yml` 之
+`SUTRA_FDROID_CORPUS_SHA256` 与 `SUTRA_FDROID_CORPUS_TAG`；
+④ 同步各发布工作流之 `CORPUS_RELEASE_TAG`。
+
 ### 4.3 提合并请求
 
 ```bash
@@ -234,7 +248,7 @@ git push origin HEAD
 | 事项 | 答复 |
 | --- | --- |
 | 语料之授权？ | **全库适用 CBETA 之 CC BY-NC-SA 4.0，无一例外** —— 见 <https://www.yuezangjing.com/copyright.html> |
-| APK 如此之大（771 MB）？ | 内置全量大藏经（4,747 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
+| APK 如此之大（771 MB）？ | 内置全量大藏经（4,745 篇 / 232,743,071 字），离线可用；官方仓库现存最大 1494.8 MB |
 | 语料如何取得？ | 构建时自公开 Release 取已校验之快照（整包 SHA-256 固定于 metadata，故可复现） |
 | 有无追踪？ | 无任何第三方 SDK；唯二对外请求为「检查更新」之 GitHub API 只读调用，与「提交建议」之浏览器跳转（用户自行提交） |
 | 内容分级？ | 纯历史文献数字化；不提供算命、占卜、开光、募捐、代祈等服务 |
