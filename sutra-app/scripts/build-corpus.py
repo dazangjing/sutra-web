@@ -223,7 +223,10 @@ def build_from_desktop(
 
     manifest_data = json.loads(manifest_src.read_text(encoding="utf-8"))
     recorded_fp = manifest_data.get("sourceFingerprint")
-    current_fp = fingerprint_corpus(zh_root, tw_root)
+    # **调用方已算毕者径用之** —— 全库 1.5 GB，全量哈希一次 3.2 秒；
+    # 打包工具 `build-dist.mjs` 已算之（其进程内有缓存，至多一次），
+    # 故径传之，免本脚本复算（一次重建流程遂由四次全量哈希减为二次）。
+    current_fp = args.source_fingerprint or fingerprint_corpus(zh_root, tw_root)
 
     if not recorded_fp:
         print(
@@ -382,6 +385,17 @@ def main() -> int:
         type=int,
         default=0,
         help="并行解析之进程数（0 = 取核数；1 = 串行）",
+    )
+    ap.add_argument(
+        "--source-fingerprint",
+        metavar="十六进制摘要",
+        default=None,
+        help=(
+            "语料源之内容指纹（调用方已算毕者传之，免本脚本复算）—— "
+            "全库 1.5 GB，实测全量哈希一次 3.2 秒；"
+            "打包工具 `build-dist.mjs` 已算之（其进程内有缓存），故径传之。"
+            "不传则本脚本自行计算（独立调用之情形）。"
+        ),
     )
     args = ap.parse_args()
 
@@ -566,7 +580,10 @@ def main() -> int:
     # 打包时据此判新鲜度（内容未变则复用，不重跑语料构建）。
     # 算法居共享层 `corpus_fingerprint.py`（单一真源）。
     # `--from-desktop` 路径则直接沿用桌面端之 manifest（其已含指纹）。
-    source_fingerprint = fingerprint_corpus(sutra_dir, tw_sutra_dir)
+    # **调用方已算毕者径用之** —— 免全量复算（1.5 GB，3.2 秒）。
+    source_fingerprint = (
+        args.source_fingerprint or fingerprint_corpus(sutra_dir, tw_sutra_dir)
+    )
 
     manifest = {
         "version": 1,

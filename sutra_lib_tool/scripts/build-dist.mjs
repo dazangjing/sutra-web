@@ -261,6 +261,15 @@ export function platformArch(platform) {
 /** 本机之平台标识 */
 const hostPlatform = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
 
+/**
+ * 是否为**批量**构建（`all`）。
+ *
+ * 批量者，本机不可行之目标**自动跳过**（既定语义）；
+ * 显式点名者**不可静默跳过** —— 当报错退出（免 CI 以「构建成功」
+ * 为绿而产物不存在 —— 静默失败，勿复）。
+ */
+let batchMode = false;
+
 /** 跑一条命令（继承 stdio） */
 function run(cmd, args, cwd = repoRoot, extraEnv = {}) {
   const res = spawnSync(cmd, args, {
@@ -686,8 +695,19 @@ async function newestMd(dir) {
 // —— **单一真源**：`build-corpus.py`（写指纹入 manifest）与此处
 // （校验指纹）皆取之，勿于 JS 另写一份（两处实现易相左，此坑已踩）。
 
-/** 简繁两式语料源之内容指纹（经共享层 Python 模块计算） */
+/**
+ * 简繁两式语料源之内容指纹（经共享层 Python 模块计算）。
+ *
+ * ⚠ **一次进程内只算一次**（下有缓存）—— 语料达 1.5 GB，
+ * 实测**全量一次 3.2 秒**（SHA-256，本机 2889 MB/s）。
+ * 曩者本函数于一处流程中被调二次（桌面端包之新鲜度、移动端包之
+ * 新鲜度），而移动端脚本（`build-corpus.py --from-desktop`）
+ * 复算之、桌面端脚本（写 manifest 时）亦复算之 —— 一次重建流程
+ * 凡**四次**全量哈希，约 13 秒。今缓存之，一次进程内至多一次。
+ */
+let _fpCache = null;
 function corpusFingerprint(zh, tw) {
+  if (_fpCache !== null) return _fpCache;
   const shared = join(repoRoot, 'packages', 'sutra-shared', 'scripts', 'corpus_fingerprint.py');
   if (!existsSync(shared)) return null;
   const out = spawnSync(
@@ -697,7 +717,8 @@ function corpusFingerprint(zh, tw) {
   );
   if (out.status !== 0) return null;
   const fp = (out.stdout || '').trim();
-  return fp || null;
+  _fpCache = fp || null;
+  return _fpCache;
 }
 
 /** 自 manifest.json 取其所记之源指纹（旧 manifest 无此字段则返 null） */
@@ -801,6 +822,10 @@ async function ensureCorpus(end, force = false) {
     console.log(
       `派生语料（${pkg}）：复用桌面端语料包（${desktop.manifest}）…`,
     );
+    // **传源指纹** —— 移动端脚本自须校「桌面端包与当前语料源相符」，
+    // 曩者由其自行全量哈希（1.5 GB，约 3.2 秒）；今由本工具算毕
+    // （有缓存，一次进程内至多一次）而径传之，**免其复算**。
+    const srcFp = corpusFingerprint(mdDirs.zh, mdDirs.tw);
     run(
       py,
       [
@@ -812,6 +837,7 @@ async function ensureCorpus(end, force = false) {
         // 遂致其寻 `<manifest路径>/manifest.json` 而不得，
         // 报「桌面端语料包不完整」—— 此坑已踩，勿复。
         dirname(desktopManifest),
+        ...(srcFp ? ['--source-fingerprint', srcFp] : []),
       ],
       repoRoot,
     );
@@ -1166,8 +1192,19 @@ async function buildAndroid() {
   const androidDir = join(repoRoot, 'sutra-app', 'android');
   const gradlew = join(androidDir, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
   if (!existsSync(gradlew)) {
-    console.warn('未找到 gradlew —— 请在 Android Studio 中构建后手动归集。');
-    return;
+    // ⚠ **显式点名者当报错，批量方为跳过** —— 曩者二者皆仅 warn
+    // 而后 `return`，故 `build-dist.mjs android` 于无 Android SDK 之机
+    // 上「成功」退出（退出码 0）而**未出一包** —— CI 遂以「构建成功」
+    // 为绿，产物却不存在（静默失败，勿复）。
+    const why = '未找到 gradlew —— 须有 Android SDK（gradle wrapper）方能构建安卓包。';
+    if (batchMode) {
+      console.warn(`跳过 android（${why}）`);
+      return;
+    }
+    throw new Error(
+      `${why}\n` +
+      '  （批量构建 `all` 则自动跳过本机不可行者；显式点名者不可静默跳过。）',
+    );
   }
 
   // 镜像：若本机屏蔽 Maven Central（403），经初始化脚本替换之
@@ -1456,9 +1493,34 @@ async function main() {
   // `all`：构建所有桌面端与移动端目标（clean 于全部完成后执行一次）
   // —— 「Windows 7 兼容包」除外：其须先备置固定版运行时（体量大，不入库），
   //    故不在 `all` 之内，须显式点名。
-  const targets = target === 'all'
+  const isBatch = target === 'all';
+  batchMode = isBatch;
+  const targets = isBatch
     ? Object.keys(BUILDERS).filter((t) => t !== 'clean' && t !== 'windows-win7')
     : [target];
+
+  /**
+   * 本机不可行者之处置。
+   *
+   * ⚠ **显式点名者当报错，批量（`all`）方为跳过** ——
+   * 曩者二者皆仅 `console.warn` 而后 `continue`，故
+   * `build-dist.mjs windows` 于 macOS 上「成功」退出（退出码 0）
+   * 而**未出一包** —— CI 遂以「构建成功」为绿，产物却不存在
+   * （此即「静默失败」之一种，勿复）。
+   *
+   * 批量（`all`）则当跳过 —— 「本机不可行者跳过」乃其既定语义
+   * （如 macOS 上不出 Windows 包）。
+   */
+  const skipOrFail = (t, why) => {
+    if (isBatch) {
+      console.warn(`跳过 ${t}（当前为 ${hostPlatform}）；${why}`);
+      return true;
+    }
+    throw new Error(
+      `无法构建 ${t}：${why}\n` +
+      '  （批量构建 `all` 则自动跳过本机不可行者；显式点名者不可静默跳过。）',
+    );
+  };
 
   for (const t of targets) {
     const fn = BUILDERS[t];
@@ -1467,16 +1529,13 @@ async function main() {
       process.exit(1);
     }
     if (t === 'windows' && hostPlatform !== 'windows') {
-      console.warn(`跳过 windows（当前为 ${hostPlatform}）；Windows 须于 Windows 机器或 CI 中打包。`);
-      continue;
+      if (skipOrFail(t, 'Windows 须于 Windows 机器或 CI 中打包。')) continue;
     }
     if (t === 'windows-win7' && hostPlatform !== 'windows') {
-      console.warn(`跳过 windows-win7（当前为 ${hostPlatform}）；须于 Windows 机器打包。`);
-      continue;
+      if (skipOrFail(t, '须于 Windows 机器打包。')) continue;
     }
     if ((t === 'macos' || t === 'ios') && hostPlatform !== 'macos') {
-      console.warn(`跳过 ${t}（当前为 ${hostPlatform}）；须于 macOS 机器打包。`);
-      continue;
+      if (skipOrFail(t, '须于 macOS 机器打包。')) continue;
     }
     const dest = PLATFORM_DIRS[t] ? ` → dist/${PLATFORM_DIRS[t]}`
       : t === 'clean' ? '' : '';
