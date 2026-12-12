@@ -57,7 +57,7 @@ Web 产物置于 `entry/src/main/resources/rawfile/web`，
 两端产出之 `index.bin` **字节完全一致**，可互换、可互校。
 实现居共享层 `packages/sutra-shared/scripts/binary_index.py`。
 
-为何用二进制而非 JSON：220 万词条若用 JSON 需 337 MB，
+为何用二进制而非 JSON：214 万词条若用 JSON 需 337 MB，
 列式加差值亦仅降至 185 MB，二进制则 97 MB。
 
 **分词与打分之算法须与桌面端严格一致**（改一处须同步另一处）：

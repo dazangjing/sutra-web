@@ -408,7 +408,7 @@
 ## 二进制倒排索引
 
 `index.bin` 为自定义二进制（magic `YZJI` + delta varint），
-非 JSON —— 220 万词条若用 JSON 需 337 MB 余，二进制仅 97 MB。
+非 JSON —— 214 万词条若用 JSON 需 337 MB 余，二进制仅 97 MB。
 解析须循此格式，勿改用 JSON。
 格式与实现居本层 `scripts/binary_index.py`，桌面端与移动端共用
 （两端产出之索引**字节完全一致**，可互换、可互校）。

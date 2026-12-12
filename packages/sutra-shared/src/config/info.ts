@@ -47,7 +47,7 @@ export const aboutSections = [
     title: '桌面端',
     body: [
       '桌面应用基于 Tauri 2 + React 18 + TypeScript，内置全量语料与二进制倒排索引，完全离线可用：全文检索不联网，书架、进度与批注皆存于本地书架文件，全文与批注可导出为 Markdown，单篇正文可经「导出」按钮导出为 PDF（篇末附版权声明）。',
-      '语料由阅读版 Markdown 于构建期解析为段落化 JSON 与二进制索引（magic YZJI + delta varint），约 220 万词条压至 97 MB；检索三则 —— 长词主导、字段加权、题名长度归一，Rust 与 Python 之分词严格一致。',
+      '语料由阅读版 Markdown 于构建期解析为段落化 JSON 与二进制索引（magic YZJI + delta varint），约 214 万词条压至 97 MB；检索三则 —— 长词主导、字段加权、题名长度归一，Rust 与 Python 之分词严格一致。',
       '扩展区生僻字一万零数百种，系统字体多无字形，故以 CBETA gaiji-CB 字形图代之，不显豆腐块；正文插图 4,135 幅随包内置，以 asset:// 协议直接取用。',
     ],
   },
