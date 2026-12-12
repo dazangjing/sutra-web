@@ -374,6 +374,9 @@
   - `make-icons.py` —— 以代码绘制图标（圆相闭环），无母本时之备。
   - `check-i18n.py` —— 校验各档文案之**键集、占位符、重复**一致
     （基准 `zh-CN`）；改文案后必跑。
+  - `test_tokenize.py` —— **检索分词之金标准（Python 侧）** ——
+    读 `src/lib/search-golden.json`（与 JS、Rust 同档），断言其分词
+    与停用词表皆相符。**写索引者不可无断言** —— 此坑已踩（见下表）。
   - `build-privacy.py` —— **隐私声明之生成器**：读 `public/privacy.md`
     （唯一真源），生成应用内声明页之数据（`src/config/privacy.ts`）
     与发布站 `sutra-release/privacy.html`（**整页**）。
@@ -416,14 +419,23 @@ JS 侧之解析见 `src/lib/search-index.ts`（与 Rust 侧同法校验）。
 分词、打分、导出格式之算法有三份实现（Python／Rust／JS），语言不同，
 难以共用一份代码 —— 故以**金标准测试**为准绳：同一输入必得同一输出。
 
-| 规范 | 夹具 | 断言 |
+| 规范 | 夹具（**单一真源**） | 三端之断言 |
 | --- | --- | --- |
 | 导出格式 | `src/lib/export.test.ts` | `sutra-desktop/src-tauri/tests/export_test.rs` |
-| 分词与打分 | `src/lib/search.test.ts` | `sutra-desktop/src-tauri/tests/export_test.rs` |
+| **分词与打分** | **`src/lib/search-golden.json`**（JSON 档） | JS `src/lib/search.test.ts`（`import ... with { type: 'json' }`）／Rust `tests/export_test.rs`（`include_str!`）／**Python `scripts/test_tokenize.py`** |
 | 版本比较 | `src/lib/version.test.ts` | （两端共用一份实现，无跨语言之别） |
 | 界面文案 | `src/i18n/i18n.test.ts` | （各档键集与占位符，另由 `scripts/check-i18n.py` 校验） |
 
-改格式或算法则**改夹具**，且两端测试须俱过。
+改格式或算法则**改夹具**，且各端测试须俱过。
+
+⚠ **分词夹具何以独立成 JSON 档** —— 曩者 JS 与 Rust 各存一份字面量、
+**Python 又存第三份**（停用词表 `STOP_CHARS`），三者无从互校；
+改其一而忘其余者，索引与检索遂相左 —— 即「三份分词相左」之根。
+且**Python 侧（写索引者）曩者无任何断言**：漂移若发生在写索引侧，
+读者所见即「检索不出某些词」，而另两端之测试皆绿（假绿）。
+今三端共读一档（分词用例与停用词表皆在其中），改一处则三端同时报警
+（**已实测**：故意改坏一例，三端同时失败）。
+⚠ 停用词表亦在此档 —— 三端读同一串，杜绝「改一处漏两处」。
 
 **已由金标准测试查出之缺陷**（勿复）：
 

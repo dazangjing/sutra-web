@@ -11,110 +11,50 @@
  */
 
 import { tokenize, fieldFactor, titleLengthFactor, STOP_CHARS } from './search-spec.ts';
+import golden from './search-golden.json' with { type: 'json' };
 
-/** 停用词表（两端同 —— 三份实现皆从此表读） */
+/**
+ * 停用词表（三端同 —— 三份实现皆从此读）
+ *
+ * ⚠ **真源在 `search-golden.json`**（`stopChars`）——
+ * 曩者 TS／Rust／Python 各存一份字面量，三者无从互校；
+ * 改其一而忘其余者，索引与检索遂相左（此坑已踩，勿复）。
+ * 故停用词表与分词用例皆归此一档，三端共读（见该档之注）。
+ */
 export const stopChars = STOP_CHARS;
 
 /**
- * 分词之金标准
+ * 分词之金标准 —— **真源在 `search-golden.json`**（`tokenizeCases`）。
  *
- * ⚠ **改分词之规范（`search-spec.ts`）则改此处**，
- * 且三端之测试须俱过（桌面端 Rust 侧之对应断言见
- * `sutra-desktop/src-tauri/tests/export_test.rs` 之
- * `test_tokenize_golden_cases`）。
+ * ⚠ **改分词之规范（`search-spec.ts`）则改 `search-golden.json`**，
+ * 且三端之测试须俱过：
+ * - JS（本档）；
+ * - Rust（`sutra-desktop/src-tauri/tests/export_test.rs` 之
+ *   `test_tokenize_golden_cases`，自同档以 `include_str!` 读之）；
+ * - Python（`packages/sutra-shared/scripts/test_tokenize.py`）。
  *
  * 新增之例（变音拉丁与扩展区汉字）皆因**实测复现之三端相左**而设：
  * JS 侧旧用 `/[a-zA-Z0-9]/`（纯 ASCII），Python／Rust 则含变音字母，
  * 故 `āḥ`、`nāmo` 三端分词相左；扩展 C+ 之汉字（U+2B128「𫄨」）
  * 又因 CJK 区间止于扩展 B 而被当作西文字符。
  */
-export const tokenizeCases: { input: string; expect: string[] }[] = [
-  // 二元组整体判定停用词 ——「般若」须存（不可逐字判）
-  { input: '般若', expect: ['般', '般若'] }, // 「若」为停用单字，故不入；「般若」二元组存
-  // 单字停用者不入
-  { input: '的了', expect: ['的了'] }, // 二元组整体判定：「的了」非停用词，故存
-  // 西文按词（小写，长度 ≥ 2）
-  { input: 'T0235 Canon', expect: ['t0235', 'canon'] },
-  // 单字母西文不入
-  { input: 'a bc', expect: ['bc'] },
-  // 混合
-  { input: '心经T0235', expect: ['心', '心经', '经', 't0235'] },
-  // 变音拉丁字母（梵文音译与咒音）—— **Unicode 字母类皆为西文字符**
-  // （旧版 JS 侧限 ASCII，故 'āḥ' 于 JS 无词而于 Python／Rust 有词）
-  { input: 'āḥ', expect: ['āḥ'] },
-  { input: 'nāmo', expect: ['nāmo'] },
-  { input: 'oṃ hūṃ svāhā', expect: ['oṃ', 'hūṃ', 'svāhā'] },
-  { input: 'oṃmaṇi padme hūṃ', expect: ['oṃmaṇi', 'padme', 'hūṃ'] },
-  // 数字亦为西文字符
-  { input: '12 345', expect: ['12', '345'] },
-  // 扩展区汉字（U+2B128 扩展 C、U+30000 扩展 G、U+32350 扩展 H）
-  // —— **属 CJK**，故取单字（不入「西文词」）
-  { input: '12𫄨', expect: ['12', '𫄨'] },
-  { input: '𰀀', expect: ['𰀀'] },
-  { input: '𲍐', expect: ['𲍐'] },
-];
+export const tokenizeCases: { input: string; expect: string[] }[] = golden.tokenizeCases;
 
-/** 字段加权之金标准 */
+/** 字段加权之金标准（真源同在 `search-golden.json`） */
 export const fieldFactorCases: {
   meta: { title: string; titleTrad: string; canon: string; summary: string };
   lowered: string;
   firstLong: string;
   expect: number;
-}[] = [
-  {
-    meta: { title: '金刚般若波罗蜜经', titleTrad: '金剛般若波羅蜜經', canon: 'T0235', summary: '' },
-    lowered: '金刚般若波罗蜜经',
-    firstLong: '金刚',
-    expect: 40.0,
-  },
-  {
-    meta: { title: '金刚般若波罗蜜经', titleTrad: '金剛般若波羅蜜經', canon: 'T0235', summary: '' },
-    lowered: '般若',
-    firstLong: '般若',
-    expect: 8.0,
-  },
-  {
-    // 繁体题名**全等**（故取 12.0）
-    meta: { title: '金刚般若波罗蜜经', titleTrad: '金剛般若', canon: 'T0235', summary: '' },
-    lowered: '金剛般若',
-    firstLong: '金剛',
-    expect: 12.0,
-  },
-  {
-    // 繁体题名**含**查询串（故取 6.0）
-    meta: { title: '金刚般若波罗蜜经', titleTrad: '金剛般若波羅蜜經', canon: 'T0235', summary: '' },
-    lowered: '金剛般若',
-    firstLong: '金剛',
-    expect: 6.0,
-  },
-  {
-    meta: { title: '某经', titleTrad: '某經', canon: 'T0235', summary: '' },
-    lowered: 't0235',
-    firstLong: 't0235',
-    expect: 10.0,
-  },
-  {
-    meta: { title: '某经', titleTrad: '某經', canon: 'T0235', summary: '含提要之文' },
-    lowered: '提要',
-    firstLong: '提要',
-    expect: 2.5,
-  },
-  {
-    meta: { title: '某经', titleTrad: '某經', canon: 'T0999', summary: '' },
-    lowered: '不存在',
-    firstLong: '不存',
-    expect: 1.0,
-  },
-];
+}[] = golden.fieldFactorCases.map((c) => ({
+  meta: { title: c.title, titleTrad: c.titleTrad, canon: c.canon, summary: c.summary },
+  lowered: c.lowered,
+  firstLong: c.firstLong,
+  expect: c.expect,
+}));
 
-/** 题名长度归一之金标准 */
-export const titleLengthCases: { len: number; expect: number }[] = [
-  { len: 1, expect: 3.0 },
-  { len: 4, expect: 3.0 },
-  { len: 8, expect: 1.5 },
-  { len: 12, expect: 1.0 },
-  { len: 24, expect: 0.5 },
-];
+/** 题名长度归一之金标准（真源同在 `search-golden.json`） */
+export const titleLengthCases: { len: number; expect: number }[] = golden.titleLengthCases;
 
 /** 便捷断言：分词 */
 export function checkTokenize(): string[] {

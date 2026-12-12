@@ -46,8 +46,15 @@ const TS_TESTS = [
   'packages/sutra-shared/src/i18n/i18n.test.ts',
 ];
 
-/** 须运行之 Python 校验脚本（键集与占位符） */
-const PY_CHECKS = ['packages/sutra-shared/scripts/check-i18n.py'];
+/** 须运行之 Python 校验脚本（键集与占位符；分词金标准） */
+const PY_CHECKS = [
+  'packages/sutra-shared/scripts/check-i18n.py',
+  // **分词金标准（Python 侧）** —— 三份分词实现（Python 写索引／
+  // Rust 检索／JS 检索）共读 `src/lib/search-golden.json` 一档；
+  // 曩者 Python 侧无任何断言，而其恰为**写索引者** —— 漂移若发生在
+  // 此侧，读者所见即「检索不出某些词」，而另两端之测试皆绿。
+  'packages/sutra-shared/scripts/test_tokenize.py',
+];
 
 let failed = 0;
 

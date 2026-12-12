@@ -12,6 +12,12 @@
 use yuezangjing_desktop_lib::corpus::{tokenize, DocMeta};
 use yuezangjing_desktop_lib::export::{render_annotations, render_markdown, render_text, strip_tags, Ann, Para};
 
+/// **金标准夹具之单一真源**（共享层 `packages/sutra-shared/src/lib/search-golden.json`）
+/// —— JS 侧 `search.test.ts`、Python 侧 `packages/sutra-shared/scripts/test_tokenize.py`
+/// 读同此一档，故三端之期望值恒同（各改一处则三端报警）。
+const GOLDEN_JSON: &str =
+    include_str!("../../../packages/sutra-shared/src/lib/search-golden.json");
+
 /// 夹具之一篇（与共享层 `export.test.ts` 之 `META` 同）
 fn meta() -> DocMeta {
     DocMeta {
@@ -134,42 +140,40 @@ fn test_render_text_matches_golden() {
 
 #[test]
 fn test_tokenize_golden_cases() {
-    // 与共享层 `tokenizeCases` 同
+    // **夹具自共享层之单一真源读之** —— `search-golden.json`
+    // （JS 侧 `search.test.ts`、Python 侧 `scripts/test_tokenize.py`
+    //  读同此一档）。
     //
-    // ⚠ 改分词之规范（共享层 `search-spec.ts`）则改此处，
-    // 且两端测试须俱过。
-    let cases: &[(&str, &[&str])] = &[
-        // 二元组整体判定停用词 ——「般若」须存（不可逐字判）
-        ("般若", &["般", "般若"]),
-        // 单字停用者不入
-        ("的了", &["的了"]),
-        // 西文按词（小写，长度 ≥ 2）
-        ("T0235 Canon", &["t0235", "canon"]),
-        // 单字母西文不入
-        ("a bc", &["bc"]),
-        // 混合
-        ("心经T0235", &["心", "心经", "经", "t0235"]),
-        // 变音拉丁字母（梵文音译与咒音）—— **Unicode 字母类皆为西文字符**
-        // （旧版 JS 侧限 ASCII，故 'āḥ' 于 JS 无词而于 Python／Rust 有词；
-        //  语料前 1,500 篇含 8,832 个不同的变音拉丁词，故此非小事）
-        ("āḥ", &["āḥ"]),
-        ("nāmo", &["nāmo"]),
-        ("oṃ hūṃ svāhā", &["oṃ", "hūṃ", "svāhā"]),
-        ("oṃmaṇi padme hūṃ", &["oṃmaṇi", "padme", "hūṃ"]),
-        // 数字亦为西文字符
-        ("12 345", &["12", "345"]),
-        // 扩展区汉字（U+2B128 扩展 C、U+30000 扩展 G、U+32350 扩展 H）
-        // —— **属 CJK**，故取单字（不入「西文词」）
-        ("12𫄨", &["12", "𫄨"]),
-        ("𰀀", &["𰀀"]),
-        ("𲍐", &["𲍐"]),
-    ];
-    for (input, expect) in cases {
+    // ⚠ 改分词之规范（共享层 `search-spec.ts`）则改该 JSON 档，
+    // 且三端之测试须俱过。
+    //
+    // 曩者 Rust 与 JS 各存一份字面量、Python 又存第三份（停用词表），
+    // 三者无从互校 —— 改其一而忘其余者，索引与检索遂相左
+    // （实测：JS 侧限 ASCII，故「āḥ」于 JS 无词而于 Python／Rust 有词）。
+    let golden: serde_json::Value = serde_json::from_str(GOLDEN_JSON)
+        .expect("金标准夹具 search-golden.json 解析失败");
+    let stop = golden["stopChars"].as_str().expect("夹具缺 stopChars");
+    assert_eq!(
+        yuezangjing_desktop_lib::corpus::STOP_CHARS,
+        stop,
+        "停用词表与共享层夹具不符 —— 三端读同一串，改一处须三处同改"
+    );
+
+    let cases = golden["tokenizeCases"]
+        .as_array()
+        .expect("夹具缺 tokenizeCases");
+    for case in cases {
+        let input = case["input"].as_str().expect("用例缺 input");
+        let expect: Vec<String> = case["expect"]
+            .as_array()
+            .expect("用例缺 expect")
+            .iter()
+            .map(|v| v.as_str().expect("期望值非字符串").to_string())
+            .collect();
         let got = tokenize(input);
-        let got_refs: Vec<&str> = got.iter().map(|s| s.as_str()).collect();
         assert_eq!(
-            &got_refs, expect,
-            "tokenize({input:?}) 与金标准不符：得 {got_refs:?}，期望 {expect:?}"
+            &got, &expect,
+            "tokenize({input:?}) 与金标准不符：得 {got:?}，期望 {expect:?}"
         );
     }
 }

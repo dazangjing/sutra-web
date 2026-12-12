@@ -1,0 +1,156 @@
+{
+  "_说明": [
+    "检索分词与停用词表之**金标准夹具** —— 三份实现（Python 写索引／Rust 检索／JS 检索）",
+    "皆以此为准绳。改算法则改此处，且三端之测试须俱过。",
+    "",
+    "为何须独立成档（而非各自内嵌）—— 曩者 JS 与 Rust 各存一份字面量、",
+    "Python 又存第三份（停用词表），三者无从互校；改其一而忘其余者，",
+    "索引与检索遂相左（实测：JS 侧限 ASCII，故「āḥ」于 JS 无词而于",
+    "Python／Rust 有词；扩展 C+ 之汉字于 JS／Python／Rust 各判不同）。",
+    "故置此一档，三端共读 —— 欲改则三端同时改，且各自之测试即时报警。",
+    "",
+    "⚠ 停用词表亦在此（`stopChars`）—— 三端读同一串，杜绝「改一处漏两处」。"
+  ],
+  "stopChars": "的了是在和与及或而之其此则为以于乎者也矣焉哉邪耶耳而已又亦且夫盖凡若诸彼其中之者一二三四五六七八九十百千万亿零〇",
+  "tokenizeCases": [
+    {
+      "input": "般若",
+      "expect": ["般", "般若"],
+      "为何": "二元组整体判定停用词 ——「若」为停用单字故不入，「般若」二元组存"
+    },
+    {
+      "input": "的了",
+      "expect": ["的了"],
+      "为何": "二元组整体判定：「的了」非停用词，故存（Rust 曾用子串匹配致 74 个二元组误弃）"
+    },
+    {
+      "input": "T0235 Canon",
+      "expect": ["t0235", "canon"],
+      "为何": "西文按词（小写，长度 ≥ 2）"
+    },
+    {
+      "input": "a bc",
+      "expect": ["bc"],
+      "为何": "单字母西文不入"
+    },
+    {
+      "input": "心经T0235",
+      "expect": ["心", "心经", "经", "t0235"],
+      "为何": "混合"
+    },
+    {
+      "input": "āḥ",
+      "expect": ["āḥ"],
+      "为何": "变音拉丁字母 —— Unicode 字母类皆为西文字符（旧版 JS 侧限 ASCII）"
+    },
+    {
+      "input": "nāmo",
+      "expect": ["nāmo"],
+      "为何": "变音拉丁字母"
+    },
+    {
+      "input": "oṃ hūṃ svāhā",
+      "expect": ["oṃ", "hūṃ", "svāhā"],
+      "为何": "变音拉丁字母（梵文咒音）"
+    },
+    {
+      "input": "oṃmaṇi padme hūṃ",
+      "expect": ["oṃmaṇi", "padme", "hūṃ"],
+      "为何": "变音拉丁字母"
+    },
+    {
+      "input": "12 345",
+      "expect": ["12", "345"],
+      "为何": "数字亦为西文字符"
+    },
+    {
+      "input": "12𫄨",
+      "expect": ["12", "𫄨"],
+      "为何": "扩展 C 区汉字（U+2B128）属 CJK，故取单字"
+    },
+    {
+      "input": "𰀀",
+      "expect": ["𰀀"],
+      "为何": "扩展 G 区汉字（U+30000）"
+    },
+    {
+      "input": "𲍐",
+      "expect": ["𲍐"],
+      "为何": "扩展 H 区汉字（U+32350）"
+    }
+  ],
+  "fieldFactorCases": [
+    {
+      "title": "金刚般若波罗蜜经",
+      "titleTrad": "金剛般若波羅蜜經",
+      "canon": "T0235",
+      "summary": "",
+      "lowered": "金刚般若波罗蜜经",
+      "firstLong": "金刚",
+      "expect": 40.0
+    },
+    {
+      "title": "金刚般若波罗蜜经",
+      "titleTrad": "金剛般若波羅蜜經",
+      "canon": "T0235",
+      "summary": "",
+      "lowered": "般若",
+      "firstLong": "般若",
+      "expect": 8.0
+    },
+    {
+      "title": "金刚般若波罗蜜经",
+      "titleTrad": "金剛般若",
+      "canon": "T0235",
+      "summary": "",
+      "lowered": "金剛般若",
+      "firstLong": "金剛",
+      "expect": 12.0,
+      "为何": "繁体题名全等（故取 12.0）"
+    },
+    {
+      "title": "金刚般若波罗蜜经",
+      "titleTrad": "金剛般若波羅蜜經",
+      "canon": "T0235",
+      "summary": "",
+      "lowered": "金剛般若",
+      "firstLong": "金剛",
+      "expect": 6.0,
+      "为何": "繁体题名含查询串（故取 6.0）"
+    },
+    {
+      "title": "某经",
+      "titleTrad": "某經",
+      "canon": "T0235",
+      "summary": "",
+      "lowered": "t0235",
+      "firstLong": "t0235",
+      "expect": 10.0
+    },
+    {
+      "title": "某经",
+      "titleTrad": "某經",
+      "canon": "T0235",
+      "summary": "含提要之文",
+      "lowered": "提要",
+      "firstLong": "提要",
+      "expect": 2.5
+    },
+    {
+      "title": "某经",
+      "titleTrad": "某經",
+      "canon": "T0999",
+      "summary": "",
+      "lowered": "不存在",
+      "firstLong": "不存",
+      "expect": 1.0
+    }
+  ],
+  "titleLengthCases": [
+    { "len": 1, "expect": 3.0 },
+    { "len": 4, "expect": 3.0 },
+    { "len": 8, "expect": 1.5 },
+    { "len": 12, "expect": 1.0 },
+    { "len": 24, "expect": 0.5 }
+  ]
+}

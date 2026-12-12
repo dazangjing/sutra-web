@@ -153,6 +153,12 @@ dist/               打包产物，按平台分目录
 
 - `all`＝构建所有桌面端与移动端（本机不可行者跳过）；无参默认即 `all`。
   ⚠ **`all` 不含 `windows-win7`** —— 兼容包须先备置固定版运行时（不入库）。
+- ⚠ **显式点名之目标不可静默跳过** —— 「本机不可行者」（windows 于 macOS、
+  macos／ios 于非 macOS、无 gradlew 之 android）**显式点名者当报错退出
+  （码 1）**，批量（`all`）方为跳过。曩者二者皆仅 `console.warn` 而后
+  `continue`，故 `build-dist.mjs windows` 于 macOS 上「成功」退出
+  （**退出码 0**）而未出一包 —— CI 遂以「构建成功」为绿，产物却不存在
+  （静默失败，勿复）。
 - `clean` 之范围（`build-dist.mjs` 之 `CLEAN_BUILD_PATHS` ＋**动态扫描**）：
   **各编译工程之全部构件目录**（`build`／`target`／`DerivedData`／`.gradle`／
   `.hvigor`／`.cxx` —— 桌面端 cargo `target`、Android gradle `build` ＋
@@ -410,6 +416,14 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
   - 判之仍须并校**解析逻辑**（`build-corpus.py`、`gaiji.json`、
     手写导读 `content/guide/`）之 mtime：脚本一改，语料包虽内容相符
     亦须重建（产出方式已变）。
+  - ⚠ **指纹一次进程内只算一次** —— 语料 1.5 GB，实测**全量哈希一次
+    3.2 秒**（SHA-256，本机 2889 MB/s）。曩者一次重建流程凡**四次**
+    全量哈希（约 13 秒）：`build-dist.mjs` 调二次（两端之新鲜度）、
+    移动端脚本复算之、桌面端脚本（写 manifest 时）亦复算之。
+    今 `build-dist.mjs` 内有缓存（至多一次），且以
+    `--source-fingerprint` 传予移动端脚本（免其复算）；
+    重建路径由四次减为二次。**实测**：`build-dist.mjs corpus`
+    走复用路径 **1.4 秒**。
   - 旧 `manifest.json`（无 `sourceFingerprint` 者）无从判定 —— 重建一次后即有指纹。
 - 语料、专题、资源**三者分处三根**；语料库定位之查找序
   见 `packages/sutra-shared/AGENTS.md`。
@@ -676,7 +690,16 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   故须先建语料包（`node sutra_lib_tool/scripts/build-dist.mjs corpus`）。
   CI 之发布工作流于铺好语料包之后跑之（见下「CI 语料源」）。
 - **测试入口**：`node sutra_lib_tool/scripts/run-tests.mjs`
-  （五件金标准夹具 + i18n 键集校验；CI 之 `ci.yml` 亦跑之）。
+  （五件 TS 金标准夹具 + 两件 Python 校验：i18n 键集、**分词金标准**；
+  CI 之 `ci.yml` 亦跑之）。
+  - **分词金标准之夹具为三端共读之一档**
+    （`packages/sutra-shared/src/lib/search-golden.json`）——
+    JS（`src/lib/search.test.ts`）、Rust（`tests/export_test.rs` 之
+    `include_str!`）、Python（`scripts/test_tokenize.py`）皆读之。
+    ⚠ **曩者 Python 侧无任何断言**，而其恰为**写索引者** ——
+    漂移若发生在写索引侧，读者所见即「检索不出某些词」，
+    而另两端之测试皆绿（假绿）。今三端共读一档，改一处则三端报警
+    （已实测：故意改坏一例，三端同时失败）。
 - 本机若无 pnpm，可用 `sutra_lib_tool/scripts/pnpm.sh`（内含 DSH 运行时之 pnpm）。
 - **构建源国内化**（优先国内大厂，皆实测可达）：
   npm/pnpm → npmmirror 阿里（根 `.npmrc`）；
