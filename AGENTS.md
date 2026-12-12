@@ -347,16 +347,26 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
 
 ## 数据与脚本
 
-- ⚠ **仓库体积**：`.git` 现为 **2.0 GiB**（85,634 对象，10 个 pack）——
-  其因乃提交 `10357b665`（增加桌面端和移动端）曾将 **30,637 个语料包
-  文件**（含 96.9 MB 之 `index.bin` 与数千个分块 JSON）入库，
-  致 `.git` 膨胀。**语料包系生成物**，今 `.gitignore` 已列其三处路径
-  （桌面 `resources/corpus/`、移动 `public/corpus/`、鸿蒙
-  `rawfile/web/corpus/`），**勿再入库**。
-  ⚠ **清除历史须重写历史**（`git filter-repo` 或 `bfg`）——
-  **此为不可逆操作**（改写所有 commit 之 hash、需 force-push、
-  他人克隆皆须重取），**故须人工决定，勿擅自执行**。
-  在此之前，`.git` 之 2.0 GiB 只是占位，不影响构建与发布。
+- ⚠ **仓库体积**：`.git` 现为 **260 MiB**（53,415 对象，2 个 pack）。
+  - **曾为 2.0 GiB** —— 因提交 `10357b665`（增加桌面端和移动端）
+    将 **30,637 个语料包文件**（含 96.9 MB 之 `index.bin` 与数千个
+    分块 JSON）入库所致。**语料包系生成物**，今 `.gitignore` 已列
+    其三处路径（桌面 `resources/corpus/`、移动 `public/corpus/`、
+    鸿蒙 `rawfile/web/corpus/`），**勿再入库**。
+  - **已用 cherry-pick 重建历史**（2026-12-12）—— 于
+    `10357b665^` 另起，以 `commit-tree` 造「同提交而除语料包」之
+    净化提交，再将其后 68 个提交逐一 cherry-pick 之（**零冲突**）；
+    旁支（`Yuezang001/jk` 之 55 个、`yuezang001-release-workflow`
+    之 1 个）亦同样重建。**新旧 HEAD 之内容逐字节一致**
+    （`git diff` 零差异），仅历史 hash 变。
+  - **工具 checkpoint 亦须清** —— Copilot／Orca 之
+    `refs/copilot/*`／`refs/orca/*`（会话快照）亦锚住旧历史，
+    故一并删除方能回收空间。**此类引用非用户分支，删之无碍**。
+  - ⚠ **若日后再须重写历史** —— 须注意：① 工具 checkpoint 亦须清理
+    （否则空间回收不了）；② `refs/remotes/origin/*` 不可随手删
+    （`origin/HEAD` 是指向 `origin/main` 之符号链接，删 `origin/main`
+    即令 `fsck` 报「invalid sha1 pointer」）；③ 旁支须单独重建
+    （其独有提交不在主线之映射内）。
 - **语料处理工具为子工程 `sutra_lib_tool/`**（已迁入本仓库）：
   CBETA xml-p5 → 统一 JSON → 结构化 Markdown。
   ⚠ **其 `_analysis/`（分析脚本与中间 JSON）与 `outputs/`（目次档）
