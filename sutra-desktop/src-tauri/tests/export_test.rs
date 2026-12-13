@@ -30,6 +30,7 @@ fn meta() -> DocMeta {
         division: "般若部".into(),
         canon: "T0235".into(),
         canon_name: "大正藏".into(),
+        book: "第 8 册".into(),
         juan_count: 1,
         text_length: 100,
         image_count: 0,

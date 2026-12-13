@@ -96,6 +96,9 @@ pub struct DocMeta {
     pub canon: String,
     #[serde(default)]
     pub canon_name: String,
+    /// 藏之第几册（如「第 8 册」）—— **具体目录**之一
+    #[serde(default)]
+    pub book: String,
     #[serde(default)]
     pub juan_count: u32,
     #[serde(default)]
@@ -182,6 +185,9 @@ pub struct DocHead {
     /// 藏名
     #[serde(default)]
     pub canon_name: String,
+    /// 藏之第几册（如「第 8 册」）—— 具体目录之一
+    #[serde(default)]
+    pub book: String,
     /// 册次
     #[serde(default)]
     pub volume: String,
@@ -835,6 +841,7 @@ impl Corpus {
                 division: head.division.clone(),
                 canon: head.canon.clone(),
                 canon_name: head.canon_name.clone(),
+                book: head.book.clone(),
                 juan_count: head.juan_count,
                 text_length: head.text_length,
                 image_count: head.image_count,

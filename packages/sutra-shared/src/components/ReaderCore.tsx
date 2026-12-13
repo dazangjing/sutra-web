@@ -1494,6 +1494,11 @@ export default function Reader({
                   {t('reader.meta.division')} <b>{doc.division}</b>
                 </span>
               )}
+              {doc.book && (
+                <span>
+                  {t('reader.meta.book')} <b>{doc.book}</b>
+                </span>
+              )}
               {doc.juanCount > 0 && (
                 <span>
                   {t('reader.meta.juan')} <b>{doc.juanCount}</b>
@@ -2124,11 +2129,23 @@ export default function Reader({
                 {exportDoc.dynasty && <span className="print-dynasty">{exportDoc.dynasty}</span>}
               </div>
             )}
-            {(exportDoc.canon || exportDoc.division || exportDoc.juanCount > 0) && (
+            {/* **来源** —— 何种藏经、藏之第几册、其编号与部类，
+                俾读者据以覆核原典（导出之要，亦古籍之例）。
+                繁体模式亦然（繁体语料之藏经信息已入语料包，
+                曩者其键名为繁体而构建器只认简体，遂尽皆落空）。 */}
+            {(exportDoc.canonName ||
+              exportDoc.canon ||
+              exportDoc.division ||
+              exportDoc.book ||
+              exportDoc.juanCount > 0) && (
               <div className="print-meta">
+                {/* 标签自带冒号，故不与项目同以「·」连缀 */}
+                <span className="print-source-label">{t('reader.export.source')}</span>
                 {[
-                  exportDoc.canon ? t('reader.canon', { canon: exportDoc.canon }) : '',
+                  exportDoc.canonName,
+                  exportDoc.canon,
                   exportDoc.division,
+                  exportDoc.book,
                   exportDoc.juanCount > 0 ? t('unit.juan', { n: exportDoc.juanCount }) : '',
                 ]
                   .filter(Boolean)

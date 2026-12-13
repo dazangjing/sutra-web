@@ -26,6 +26,8 @@ export interface DocMeta {
   canon: string;
   /** 藏经名称（如「大正藏」） */
   canonName: string;
+  /** 藏之第几册（如「第 8 册」）—— 具体目录之一 */
+  book?: string;
   /** 卷数 */
   juanCount: number;
   /** 字数 */

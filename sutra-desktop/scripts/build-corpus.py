@@ -356,6 +356,31 @@ META_SPLIT_RE = re.compile(r"　+|\s{2,}")
 CHAP_NUM_RE = re.compile(r"No\.\s*([0-9A-Za-z\-]+)")
 VOL_RE = re.compile(r"（([A-Za-z]*\d+[^）]*)）")
 COUNT_RE = re.compile(r"([\d,]+)\s*字")
+# 册次之形如「第 24 册（T24）」—— 取其括注外之文字（「第 24 册」）
+BOOK_TEXT_RE = re.compile(r"^(.+?)\s*（[^）]*）\s*$")
+
+# **元数据键名之繁简两式** —— 繁体语料（`sutra_md_tw`）用繁体键
+# （藏經／編號／冊次／部類），简体语料用简体键；键名若不兼容，
+# 则繁体语料之藏经／部类／册次**尽皆落空**（曩者繁体篇首档之
+# `canon`／`canonName`／`division` 皆为空 —— 繁体模式下之阅读页
+# 与导出皆无藏经信息，即由此而来）。
+META_KEY_ALIASES: dict[str, tuple[str, ...]] = {
+    "藏经": ("藏经", "藏經"),
+    "编号": ("编号", "編號"),
+    "册次": ("册次", "冊次"),
+    "部类": ("部类", "部類"),
+    "卷次": ("卷次",),
+    "篇幅": ("篇幅",),
+}
+
+
+def meta_get(meta: dict, key: str) -> str:
+    """取元数据之某键 —— **兼容繁简两式之键名**。"""
+    for alias in META_KEY_ALIASES.get(key, (key,)):
+        v = meta.get(alias)
+        if v:
+            return str(v)
+    return ""
 
 
 def parse_md_source(raw: str) -> tuple[dict, str]:
@@ -409,7 +434,7 @@ def parse_md_source(raw: str) -> tuple[dict, str]:
     body = strip_toc_section(body)
 
     # 元数据 → 桌面端字段
-    canon_full = meta.get("藏经", "")
+    canon_full = meta_get(meta, "藏经")
     canon_name = ""
     canon = ""
     vol = ""
@@ -417,7 +442,7 @@ def parse_md_source(raw: str) -> tuple[dict, str]:
         # 「大正新修大藏经（大正藏）」→ 藏名=大正藏
         parts = re.split(r"[（(]([^）)]+)[）)]", canon_full)
         canon_name = parts[1].strip() if len(parts) > 1 else canon_full.strip()
-    num_line = meta.get("编号", "")
+    num_line = meta_get(meta, "编号")
     if num_line:
         # 编号有二式：
         #   「No. 1483（T1483a）」—— 流水号 + 藏经编号（藏于括注）
@@ -437,8 +462,15 @@ def parse_md_source(raw: str) -> tuple[dict, str]:
                 if am:
                     canon = am.group(1)
                     vol = am.group(1)
-    juan = to_int(re.sub(r"[^\d]", "", meta.get("卷次", "")) or "0")
-    cnt = COUNT_RE.search(meta.get("篇幅", ""))
+    # 册次（如「第 24 册」）—— **具体目录**之一（藏之第几册）
+    book = ""
+    book_raw = meta_get(meta, "册次")
+    if book_raw:
+        bm = BOOK_TEXT_RE.match(book_raw)
+        book = (bm.group(1) if bm else book_raw).strip()
+
+    juan = to_int(re.sub(r"[^\d]", "", meta_get(meta, "卷次")) or "0")
+    cnt = COUNT_RE.search(meta_get(meta, "篇幅"))
     text_len = to_int(cnt.group(1).replace(",", "")) if cnt else 0
 
     byline = meta.get("作者（译者）", "") or meta.get("作者", "") or meta.get("译者", "")
@@ -452,10 +484,11 @@ def parse_md_source(raw: str) -> tuple[dict, str]:
         "translator": byline,
         "translator_label": byline_label,
         "dynasty": "",
-        "division": meta.get("部类", ""),
+        "division": meta_get(meta, "部类"),
         "canon": canon,
         "canon_name": canon_name,
         "volume": vol,
+        "book": book,
         "juan_count": juan,
         "text_length": text_len,
         "tags": [t for t in [meta.get("部类", ""), canon_name] if t],
@@ -1061,6 +1094,7 @@ def parse_doc(
         "canon": meta.get("canon", ""),
         "canonName": meta.get("canon_name", ""),
         "volume": meta.get("volume", ""),
+        "book": meta.get("book", ""),
         "juanCount": to_int(meta.get("juan_count")),
         "textLength": to_int(meta.get("text_length")),
         "imageCount": to_int(meta.get("image_count")) or figure_count,
@@ -1798,6 +1832,7 @@ def main() -> int:
                 "division": doc["division"],
                 "canon": doc["canon"],
                 "canonName": doc["canonName"],
+                "book": doc["book"],
                 "juanCount": doc["juanCount"],
                 "textLength": doc["textLength"],
                 "imageCount": doc["imageCount"],
