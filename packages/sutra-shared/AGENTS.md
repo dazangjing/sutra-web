@@ -170,9 +170,17 @@
   - `api-contract.ts` —— **数据访问层之跨端契约**（`SutraApi`）。
     运行时两端不同（Rust invoke ↔ WebView fetch），然对外表面同形；
     故两端各实现一份，启动时经 `provideApi()` 注入，共享层经 `getApi()` 取用。
-  - `reader-platform.ts` —— **阅读器之平台契约**（PDF 之落盘与分享、全屏）。
-    两端各实现一份（`sutra-desktop/src/lib/reader-platform.ts`、
+  - `reader-platform.ts` —— **阅读器之平台契约**（PDF 之落盘与分享、全屏、
+    **配图之字节读取**）。两端各实现一份
+    （`sutra-desktop/src/lib/reader-platform.ts`、
     `sutra-app/src/lib/reader-platform.ts`），启动时经 `provideReaderPlatform()` 注入。
+    - **`readAssetBytes(src)`** —— 桌面端之配图源为 Tauri 之 `asset://`
+      协议，与页面**跨源**，且 `fetch` **不受自定义 scheme 支持**
+      → 取不到字节；以其 src 入画布则画布被跨源污染、`toDataURL` 抛
+      `SecurityError` → 导出遂失败。故桌面端经主进程读文件、取字节
+      （**base64** 经 IPC —— 不用 `Vec<u8>`，其序列为 JSON 数组，体积约四倍），
+      转 dataURL（同源，不污染；MIME 依魔数嗅探）。移动端之配图同源，
+      `fetch` 即得，其实现回 null 即可。
   - `chunked-doc.ts` —— 正文之分块装载钩子（`useChunkedDoc`），两端共用。
   - `space-paging.ts` —— **空格键翻页之共用钩子**（`useSpacePaging`）：
     空格＝目标滚动容器向下翻一屏，Shift+空格 向上翻一屏；列表与正文
@@ -228,6 +236,21 @@
     「导出我的」）。两端格式必同（Rust 与 JS 虽语言不同，以**金标准测试**为准绳）。
     - `stripTags()` —— **剥 HTML 记号之唯一实现**（供 `ReaderCore` 与本档共用）；
       Rust 侧 `export::strip_tags` 与之**逐字同**（改一处两端同改）。
+    - **导出 PDF（html2canvas + jsPDF）** —— 屏幕外之 `print-sheet`
+      （`position: fixed; left: -10000px`）为渲染源，794px 宽（A4 @96dpi），
+      取全文（非分块所载），篇末附版权声明。**三则坑**（勿复）：
+      ① **取样时须在视口之内** —— html2canvas 对「视口外之 fixed 元素」
+         之取样，各浏览器/WebView **并不一致**（新款 Chrome 取得到，
+         旧版 WebView 或取回**空白画布** → 遂导出「空 PDF」，页数正常
+         而无一字）。故于 `onclone` 内将**克隆体**之渲染源改为
+         `position: absolute; left: 0; top: 0`（absolute 之位置取自
+         文档流之 offset，可靠）；**原页面则始终屏外**，读者不可见。
+      ② **勿以不透明遮罩盖之** —— 遮罩（`position: fixed` 之全屏层）
+         会被 html2canvas 一并合成于 fixed 层，**且盖于渲染源之上**，
+         取样反得**全白**之画布（此坑已踩）。
+      ③ **画布空白即报错** —— 取样失败则先验画布确有其墨（抽样检之），
+         无则报错（新增 i18n 键 `reader.pdfBlankCanvas`，九档齐备），
+         **勿产出空 PDF 而读者只知其空、不知其故**。
     - `renderErrata()` —— 纠错之导出格式；**两端皆有出口**
       （契约之 `exportErrata()`、Rust 之 `export_errata` 命令、
       `ErrataPanel` 之「导出纠错」钮）—— 曩者有格式而无消费者，

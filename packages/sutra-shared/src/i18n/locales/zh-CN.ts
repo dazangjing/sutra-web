@@ -366,6 +366,7 @@ export const zhCN: Record<string, string> = {
   'reader.emptyLoading': '阅',
   'reader.emptyMotto': '行到水穷处，坐看云起时',
   'reader.pdfSourceMissing': 'PDF 渲染源未能就位',
+  'reader.pdfBlankCanvas': 'PDF 取样所得之画布全白，未能取得正文 —— 请重试',
   'reader.toc': '目录',
   'reader.backToToc': '返回目录',
   'reader.backToTop': '回到顶部',

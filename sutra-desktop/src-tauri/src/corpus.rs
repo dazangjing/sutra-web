@@ -1303,6 +1303,75 @@ pub fn assets_root(corpus_root: &Path) -> PathBuf {
     corpus_root.join("assets")
 }
 
+/// 字节 → base64 字符串（标准字母表，含 `=` 补位）。
+///
+/// **何以用 base64 而非 `Vec<u8>`** —— 经 Tauri 之 IPC 传字节，
+/// `Vec<u8>` 序列为 JSON 数组（每个字节 1–3 字符加逗号），
+/// 体积约四倍于原文件；配图动辄数百 KB，故用 base64（约 1.33 倍）。
+///
+/// （不另加 base64 依赖 —— 仅为二十行编码，手写即可。）
+pub fn base64_encode(data: &[u8]) -> String {
+    const T: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            T[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            T[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// 读取语料配图之字节（自其 `asset://` URL）。
+///
+/// **何以须经主进程** —— 桌面端之配图源为 Tauri 之 `asset://` 协议，
+/// 与页面**跨源**，故：
+///   ① `fetch('asset://…')` **不被支持**（Chromium 之 fetch 不受理
+///      自定义 scheme）→ 前端取不到字节；
+///   ② 若仍以其 src 入画布，则画布**被跨源图污染**，
+///      `canvas.toDataURL()` 抛 `SecurityError` —— 导出 PDF 遂失败。
+/// 故由主进程读文件、取其字节，交前端转 dataURL（同源，不污染）。
+///
+/// **路径须在资源目录之内** —— `asset://localhost/` 之后为百分号
+/// 编码之绝对路径；解码后须确在资源根之下，否则拒绝
+/// （防路径穿越：恶意 URL 可指向包外任意文件）。
+///
+/// @param src      完整之 `asset://localhost/…` URL
+/// @param assets   资源目录（语料包之 `assets/`）
+/// @returns 字节；URL 非法、路径越界或文件不存在则回 Err
+pub fn read_asset_bytes(src: &str, assets: &Path) -> Result<Vec<u8>, String> {
+    const PREFIX: &str = "asset://localhost/";
+    let rest = src
+        .strip_prefix(PREFIX)
+        .ok_or_else(|| format!("非 asset:// 之 URL：{src}"))?;
+    let decoded = percent_encoding::percent_decode_str(rest).decode_utf8_lossy();
+    let path = PathBuf::from(decoded.as_ref());
+    // 须在资源目录之内（比较规范化之后之路径，防 `..` 穿越）
+    let assets_canon = assets
+        .canonicalize()
+        .map_err(|e| format!("资源目录不可达：{e}"))?;
+    let file_canon = path
+        .canonicalize()
+        .map_err(|e| format!("资源不存在：{e}"))?;
+    if !file_canon.starts_with(&assets_canon) {
+        return Err("资源路径越出语料资源目录，拒绝读取".into());
+    }
+    fs::read(&file_canon).map_err(|e| format!("读取资源失败：{e}"))
+}
+
 /// 资源目录 → `asset://` 绝对 URL 之前缀。
 ///
 /// Tauri 之 asset 协议取请求之 `uri.path()` 与 scope（绝对路径 glob）比对，
@@ -1575,6 +1644,72 @@ mod tests {
             .decode_utf8_lossy();
         assert!(decoded.starts_with('/'), "解码后非绝对路径：{decoded}");
         assert!(decoded.contains("阅藏.app"), "路径有误：{decoded}");
+    }
+
+    /// 读资源字节：合法 URL 得字节；越出资源目录者拒绝。
+    #[test]
+    fn test_read_asset_bytes_rejects_path_escape() {
+        let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/corpus/assets");
+        if !assets.is_dir() {
+            return; // 语料未构建，跳过
+        }
+        // 目录内之一**文件**（资源之下两层：`<类>/<子>/<名>.gif`）
+        let mut file: Option<std::path::PathBuf> = None;
+        'outer: for a in std::fs::read_dir(&assets).ok().into_iter().flatten() {
+            let a = match a {
+                Ok(e) => e.path(),
+                Err(_) => continue,
+            };
+            if !a.is_dir() {
+                continue;
+            }
+            for b in std::fs::read_dir(&a).ok().into_iter().flatten() {
+                let b = match b {
+                    Ok(e) => e.path(),
+                    Err(_) => continue,
+                };
+                if b.is_file() {
+                    file = Some(b);
+                    break 'outer;
+                }
+                if b.is_dir() {
+                    for c in std::fs::read_dir(&b).ok().into_iter().flatten() {
+                        let c = match c {
+                            Ok(e) => e.path(),
+                            Err(_) => continue,
+                        };
+                        if c.is_file() {
+                            file = Some(c);
+                            break 'outer;
+                        }
+                    }
+                }
+            }
+        }
+        let Some(file) = file else {
+            return; // 资源目录空，跳过
+        };
+        let encoded = percent_encoding::utf8_percent_encode(
+            file.to_string_lossy().as_ref(),
+            percent_encoding::NON_ALPHANUMERIC,
+        )
+        .to_string();
+        let url = format!("asset://localhost/{encoded}");
+        let bytes = read_asset_bytes(&url, &assets).expect("应读得到");
+        assert!(!bytes.is_empty(), "字节不应为空");
+
+        // 越界者（指向资源目录之外）须被拒
+        let outside = std::env::temp_dir().join("yzj-outside.bin");
+        let enc2 = percent_encoding::utf8_percent_encode(
+            outside.to_string_lossy().as_ref(),
+            percent_encoding::NON_ALPHANUMERIC,
+        )
+        .to_string();
+        let bad = format!("asset://localhost/{enc2}");
+        assert!(
+            read_asset_bytes(&bad, &assets).is_err(),
+            "越出资源目录者当被拒绝"
+        );
     }
 
     /// 取文时资源占位须换成绝对 URL，且该 URL 所指之文件确实在包内。

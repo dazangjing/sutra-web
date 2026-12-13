@@ -27,6 +27,30 @@ export interface PdfExporter {
   deliverPdf(fileName: string, bytes: Uint8Array, pages: number): Promise<string | null>;
 }
 
+/**
+ * **配图之字节读取**（导出 PDF 时之配图入画布）
+ *
+ * 桌面端之配图源为 `asset://` 协议（Tauri 之 asset 协议），
+ * 与页面**跨源**，故：
+ *   ① `fetch('asset://…')` **不被支持**（Chromium 之 fetch 不受理
+ *      自定义 scheme）→ 取不到字节；
+ *   ② 若仍以 `asset://` 之 src 入画布，则画布**被跨源图污染**，
+ *      `canvas.toDataURL()` 抛 `SecurityError` —— 整个导出遂失败。
+ *
+ * 故桌面端须经主进程读文件、取其字节，交前端转 dataURL（同源，
+ * 不污染画布）。移动端之配图**同源**（`corpus/assets/…`），
+ * `fetch` 即得，故其实现回 null 即可。
+ */
+export interface AssetByteReader {
+  /**
+   * 读取配图之字节。
+   *
+   * @param src 配图之 URL（桌面端为 `asset://localhost/…`）
+   * @returns 字节；本端取不到（或无需）则回 null
+   */
+  readAssetBytes(src: string): Promise<Uint8Array | null>;
+}
+
 /** 全屏切换 */
 export interface FullscreenToggle {
   /** 切换全屏；回传切换后之状态（true 为已全屏） */
@@ -58,7 +82,11 @@ export interface ImageSharer {
  * （见 `sutra-desktop/src/lib/reader-platform.ts`
  * 与 `sutra-app/src/lib/reader-platform.ts`）。
  */
-export interface ReaderPlatform extends PdfExporter, FullscreenToggle, ImageSharer {}
+export interface ReaderPlatform
+  extends PdfExporter,
+    FullscreenToggle,
+    ImageSharer,
+    AssetByteReader {}
 
 let current: ReaderPlatform | null = null;
 

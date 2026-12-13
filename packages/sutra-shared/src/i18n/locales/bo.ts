@@ -386,6 +386,7 @@ export const bo: Record<string, string> = {
   'reader.emptyLoading': 'བོད',
   'reader.emptyMotto': 'ཆུ་དོན་གི་མཇུག་ཏུ་ཕེབས་ན། སྤྲིན་རྗེས་འཕར་པའི་སྐབས་སྒོ་བསྟེན',
   'reader.pdfSourceMissing': 'PDF རྐྱེད་བའི་ཁུངས་སྟོང་བས',
+  'reader.pdfBlankCanvas': 'PDF ཀརྩ་ཆེན་པ་ཚོད་ཀྱིས་མེད་བསྟན་པས — ཡིག་གཟུག་མང་མི་ཐོང་ཐུབ། ཡང་བསྐྱོང་བསྟེན།',
   'reader.toc': 'སྟོན་འགྲེལ',
   'reader.backToToc': 'སྟོན་འགྲེལ་ལ་ལོག',
   'reader.backToTop': 'སྟེང་ལ་ལོག',

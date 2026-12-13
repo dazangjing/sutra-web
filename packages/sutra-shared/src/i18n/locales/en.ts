@@ -373,6 +373,7 @@ export const en: Record<string, string> = {
   'reader.emptyLoading': 'Yuezang',
   'reader.emptyMotto': 'Walk to the water’s end, and sit to watch the clouds rise',
   'reader.pdfSourceMissing': 'The PDF rendering source is not in place',
+  'reader.pdfBlankCanvas': 'The PDF canvas came out blank — the text could not be captured. Please try again',
   'reader.toc': 'Contents',
   'reader.backToToc': 'Back to contents',
   'reader.backToTop': 'Back to top',

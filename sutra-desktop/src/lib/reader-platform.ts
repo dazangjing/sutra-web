@@ -31,6 +31,26 @@ export const readerPlatform: ReaderPlatform = {
     return target;
   },
 
+  /**
+   * 读取配图之字节（经主进程）—— 桌面端之配图源为 `asset://`，
+   * `fetch` 取不到（自定义 scheme 不受 fetch 支持），且以其入画布
+   * 则画布被跨源污染。故经主进程读文件、取其字节。
+   *
+   * 取不到者回 null（调用方将移除该图，免导出失败）。
+   */
+  async readAssetBytes(src: string): Promise<Uint8Array | null> {
+    try {
+      const b64 = await api.readAssetBytes(src);
+      if (!b64) return null;
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    } catch {
+      return null;
+    }
+  },
+
   /** 全屏切换（原生窗口） */
   async toggle(): Promise<boolean> {
     try {

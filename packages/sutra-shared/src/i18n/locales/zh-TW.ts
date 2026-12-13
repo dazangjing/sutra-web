@@ -363,6 +363,7 @@ export const zhTW: Record<string, string> = {
   'reader.emptyLoading': '閱藏',
   'reader.emptyMotto': '行到水窮處，坐看雲起時',
   'reader.pdfSourceMissing': 'PDF 渲染源未能就位',
+  'reader.pdfBlankCanvas': 'PDF 取樣所得之畫布全白，未能取得正文 —— 請重試',
   'reader.toc': '目錄',
   'reader.backToToc': '返回目錄',
   'reader.backToTop': '回到頂部',

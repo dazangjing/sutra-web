@@ -381,6 +381,7 @@ export const th: Record<string, string> = {
   'reader.emptyLoading': 'อ่าน',
   'reader.emptyMotto': 'เดินไปจนสุดสายน้ำ แล้วนั่งดูเมฆลอยขึ้น',
   'reader.pdfSourceMissing': 'แหล่งข้อมูลสำหรับเรนเดอร์ PDF ไม่พร้อมใช้งาน',
+  'reader.pdfBlankCanvas': 'แคนวาส PDF ออกมาเป็นสีขาว — ไม่สามารถดึงข้อความได้ กรุณาลองอีกครั้ง',
   'reader.toc': 'สารบัญ',
   'reader.backToToc': 'ย้อนกลับไปสารบัญ',
   'reader.backToTop': 'กลับสู่ด้านบน',

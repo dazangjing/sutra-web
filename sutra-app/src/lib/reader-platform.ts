@@ -28,6 +28,14 @@ export const readerPlatform: ReaderPlatform = {
     return path;
   },
 
+  /**
+   * 读取配图之字节 —— **移动端无须**（其配图同源，`fetch` 即得，
+   * 且 `prepareSheetImages` 会先行取之）。
+   */
+  async readAssetBytes(_src: string): Promise<Uint8Array | null> {
+    return null;
+  },
+
   /** 全屏切换（Web Fullscreen API） */
   async toggle(): Promise<boolean> {
     try {

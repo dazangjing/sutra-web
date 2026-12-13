@@ -545,7 +545,30 @@ export default function Reader({
         scale: RENDER_SCALE,
         useCORS: true,
         backgroundColor: '#ffffff',
+        // ⚠ **取样时将渲染源挪入视口** —— html2canvas 对「视口外之
+        // fixed 元素」之取样，各 WebView 并不一致（新款 Chrome 可取，
+        // 旧版或取回空白画布 → 遂导出「空 PDF」）。故于**克隆体**内
+        // 改为 absolute 且置于文档左上角 —— absolute 之位置取自文档流
+        // 之 offset，可靠，各版本皆取得到。
+        // ⚠ **勿改原页面之定位** —— 原页面须始终屏外（读者不可见），
+        //    且不可加不透明遮罩（遮罩会被一并合成于 fixed 层而盖住
+        //    渲染源，取样反得全白 —— 此坑已踩，勿复）。
+        onclone: (doc) => {
+          const el = doc.querySelector('.print-sheet') as HTMLElement | null;
+          if (el) {
+            el.style.position = 'absolute';
+            el.style.left = '0px';
+            el.style.top = '0px';
+          }
+        },
       });
+      // ⚠ **画布空白即报错** —— 取样失败（某些 WebView 对屏外 fixed
+      // 之 fixed 元素取不到内容）则画布全白；曩者径切页成 PDF，
+      // 遂产出「页数正常而无一字」之空 PDF 而读者只知其空、不知其故。
+      // 故先验画布确有其墨，无则报错（并明言何以）。
+      if (!(await canvasHasInk(canvas))) {
+        throw new Error(t('reader.pdfBlankCanvas'));
+      }
       // 采集「可断之处」（段间空隙）—— 使断页不割裂文字行
       const cutPoints = collectCutPoints(sheet, RENDER_SCALE);
       const pages = sliceToA4Pages(canvas, cutPoints);
@@ -2087,7 +2110,9 @@ export default function Reader({
       )}
 
       {/* 导出渲染源：仅于导出（PDF）时渲染 —— 屏外定位（真实布局），
-          供 html2canvas 取样；取全文（非分块所载），篇末附版权声明。 */}
+          供 html2canvas 取样；取全文（非分块所载），篇末附版权声明。
+          ⚠ 取样时（`onclone`）挪入视口，俾各 WebView 皆能取到；
+          原页面则始终屏外，读者不可见。 */}
       {exportDoc && (
         <div className="print-sheet" ref={printSheetRef}>
           <header className="print-head">
@@ -2449,26 +2474,57 @@ const RENDER_SCALE = 2;
  * （`toDataURL` 受限而画布不可用），故经 fetch → blob → dataURL
  * 改写为同源。移动端配图源同源，同法无害，两端代码保持同构。
  * 超时 3 秒放行，免个别图挂起整个导出。
+ *
+ * ⚠ **取不到者即移除之** —— 桌面端 `fetch('asset://…')` **不被支持**
+ * （Chromium 之 fetch 不受理自定义 scheme），故必失败；此时若仍留
+ * 原 `asset://` 之 src，则：
+ * ① html2canvas 取样时该图**跨源**，画布遂被污染，
+ *    `canvas.toDataURL()` 抛 `SecurityError` —— **整个导出失败**；
+ * ② 且 html2canvas 或**永远等不到**该图之 `load`/`error`，
+ *    导出遂**卡住不动**。
+ * 故失败者**移除该图**（PDF 中缺此图，胜过导出不成），
+ * 并以空白位代之，不使版式塌陷。
  */
 async function prepareSheetImages(sheet: HTMLElement): Promise<void> {
   const imgs = Array.from(sheet.querySelectorAll('img'));
   const ready = imgs.map(async (img) => {
     const src = img.currentSrc || img.src;
+    let dataUrl: string | null = null;
     if (src && !src.startsWith('data:')) {
       try {
         const res = await fetch(src);
         if (res.ok) {
           const blob = await res.blob();
-          img.src = await new Promise<string>((resolve) => {
+          dataUrl = await new Promise<string | null>((resolve) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result as string);
-            reader.onerror = () => resolve(src);
+            reader.onerror = () => resolve(null);
             reader.readAsDataURL(blob);
           });
         }
       } catch {
-        // fetch 失败则保留原 src
+        // fetch 失败（如 `asset://` 之 scheme 不被支持）→ 改由主进程读
       }
+      if (!dataUrl) {
+        // ⚠ **桌面端之 `asset://` 取不到**（自定义 scheme 不受 fetch
+        // 支持）—— 故经主进程读其字节（`readAssetBytes`），转 dataURL。
+        // 移动端之实现回 null（同源，fetch 已足）。
+        try {
+          const bytes = await getReaderPlatform().readAssetBytes(src);
+          if (bytes && bytes.length > 0) {
+            dataUrl = bytesToDataUrl(bytes);
+          }
+        } catch {
+          // 取不到则移除该图（见下）
+        }
+      }
+    }
+    if (dataUrl) {
+      img.src = dataUrl;
+    } else {
+      // 取不到者：移除之，俾画布免于跨源污染、html2canvas 免于候其加载
+      img.remove();
+      return;
     }
     if (!img.complete) {
       await new Promise<void>((resolve) => {
@@ -2481,6 +2537,63 @@ async function prepareSheetImages(sheet: HTMLElement): Promise<void> {
     Promise.all(ready),
     new Promise<void>((resolve) => setTimeout(resolve, 3000)),
   ]);
+}
+
+/** 字节数组 → dataURL（**嗅探其 MIME**，俾浏览器确能解码） */
+function bytesToDataUrl(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000; // 每次 32 KB（避大文件之调用栈溢出）
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  // 语料配图多为 GIF（CBETA 之图皆 GIF），亦有 PNG/JPEG —— 故嗅探魔数
+  const mime = sniffImageMime(bytes);
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+/** 嗅探图像之 MIME（依魔数）—— 未知者作 PNG */
+function sniffImageMime(bytes: Uint8Array): string {
+  if (bytes.length >= 3 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+    return 'image/gif'; // "GIF"
+  }
+  if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+    return 'image/png'; // "\x89PNG"
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    return 'image/jpeg';
+  }
+  return 'image/png';
+}
+
+/**
+ * 画布上果有墨否 —— **抽样检之**（不逐像素遍历全幅，恐其慢）。
+ *
+ * 取「左上 400×400」与「中部一列」两块皆为白，则判为空。
+ * 文字必落于左上（标题）与正文，故此二处足以判别。
+ *
+ * @param canvas 取样所得之画布
+ * @returns 果有非白像素则 true
+ */
+async function canvasHasInk(canvas: HTMLCanvasElement): Promise<boolean> {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+  const regions: [number, number, number, number][] = [
+    [0, 0, Math.min(400, canvas.width), Math.min(400, canvas.height)],
+    [
+      0,
+      Math.floor(canvas.height / 2),
+      Math.min(400, canvas.width),
+      Math.min(400, canvas.height - Math.floor(canvas.height / 2)),
+    ],
+  ];
+  for (const [x, y, w, h] of regions) {
+    if (w <= 0 || h <= 0) continue;
+    const data = ctx.getImageData(x, y, w, h).data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245) return true;
+    }
+  }
+  return false;
 }
 
 /**

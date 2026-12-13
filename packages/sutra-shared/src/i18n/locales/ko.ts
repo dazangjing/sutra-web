@@ -374,6 +374,7 @@ export const ko: Record<string, string> = {
   'reader.emptyLoading': '열장',
   'reader.emptyMotto': '물 다한 곳에 걸어가, 구름 오르는 때 앉아 본다',
   'reader.pdfSourceMissing': 'PDF 렌더링 원본이 준비되지 않았습니다',
+  'reader.pdfBlankCanvas': 'PDF 캔버스가 비어 있습니다 — 본문을 가져오지 못했습니다. 다시 시도해 주세요',
   'reader.toc': '목차',
   'reader.backToToc': '목차로 돌아가기',
   'reader.backToTop': '맨 위로',

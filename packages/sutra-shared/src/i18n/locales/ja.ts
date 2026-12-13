@@ -375,6 +375,7 @@ export const ja: Record<string, string> = {
   'reader.emptyLoading': '閱蔵',
   'reader.emptyMotto': '水窮る処まで行き、雲の起つを坐して見る',
   'reader.pdfSourceMissing': 'PDF レンダリングの源泉が配置されていません',
+  'reader.pdfBlankCanvas': 'PDF のキャンバスが空白でした — 本文を取得できませんでした。もう一度お試しください',
   'reader.toc': '目次',
   'reader.backToToc': '目次へ戻る',
   'reader.backToTop': '先頭へ戻る',

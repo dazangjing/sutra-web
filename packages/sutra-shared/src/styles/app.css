@@ -4237,11 +4237,26 @@ button.titlebar-nav-item:hover,
 }
 
 /* ── 导出（PDF 渲染源）──────────────────────────────────────────
-   导出时取全文渲染屏外 print-sheet，由 html2canvas + jsPDF 即时
-   生成 PDF 文件（不唤起系统打印面板）。sheet 屏外定位但真实布局
+   导出时取全文渲染 print-sheet，由 html2canvas + jsPDF 即时
+   生成 PDF 文件（不唤起系统打印面板）。sheet 为真实布局
    （A4 宽 @96dpi ≈ 794px），下列版式为屏上生效之基础样式；
    篇末附共享层 exportCopyright 版权声明。
-   @media print 残留规则无害，留之。 */
+   @media print 残留规则无害，留之。
+
+   ⚠ **渲染源置于屏外，但取样时须在视口之内** ——
+   ① **原页面置屏外**（`left: -10000px`）：读者不可见，且不被
+      任何 fixed 层（如顶栏、浮动钮）压住；
+   ② **取样时（html2canvas 之 `onclone`）挪进视口** ——
+      html2canvas 对「视口外之 fixed 元素」之取样在各浏览器/
+      WebView 间并不一致：新款 Chrome 取得到（实测 1440px 视口下
+      canvas 1588×1912、内容俱在），而**旧版 WebView 可能取回
+      空白画布** —— 遂导出「空 PDF」（页数正常而无一字）。
+      故于**克隆体**内改为 `position: absolute; left: 0; top: 0`
+      （absolute 之位置取自文档流之 offset，可靠），令其必在视口内。
+
+   ⚠ **勿以不透明遮罩盖之** —— 遮罩（`position: fixed` 之全屏层）
+      会被 html2canvas 一并合成于 fixed 层，且盖于渲染源之上，
+      遂取样得**全白**之画布（此坑已踩，勿复）。 */
 .print-sheet {
   position: fixed;
   left: -10000px;

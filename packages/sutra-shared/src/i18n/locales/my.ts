@@ -387,6 +387,7 @@ export const my: Record<string, string> = {
   'reader.emptyLoading': 'ရွှေ',
   'reader.emptyMotto': 'ရေမြုန်ရာအထိ လမ်းလျှောက်လိုက်၍၊ ကြေးမှိုင်ထွန်းသောအခါ ထိုင်ကြည့်ပါ',
   'reader.pdfSourceMissing': 'PDF ရေးသားမှု အရင်းအမြစ် မပြောက်ပါ',
+  'reader.pdfBlankCanvas': 'Kanvas PDF keluar kosong — teks tidak dapat diambil. Sila cuba lagi',
   'reader.toc': 'မှတ်တမ်း',
   'reader.backToToc': 'မှတ်တမ်းသို့ ပြန်ပါ',
   'reader.backToTop': 'အထက်သို့ ပြန်ပါ',

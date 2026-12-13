@@ -629,6 +629,29 @@ fn write_pdf(path: String, data: Vec<u8>) -> Result<(), String> {
     fs::write(&path, data).map_err(|e| format!("写入失败：{e}"))
 }
 
+/// 读取语料配图之字节（自 `asset://` URL）—— 导出 PDF 时入画布之用。
+///
+/// 桌面端之配图源为 Tauri 之 `asset://` 协议，与页面跨源：
+/// 前端 `fetch` 取不到（自定义 scheme 不受 fetch 支持），
+/// 且以其入画布则画布被跨源污染、`toDataURL` 抛 `SecurityError`
+/// —— 导出遂失败。故由主进程读文件、取其字节，交前端转 dataURL。
+///
+/// 取不到者回 Ok(None)（前端将移除该图，免导出失败）。
+#[tauri::command]
+fn read_asset_bytes(
+    src: String,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    let assets = corpus::assets_root(&state.corpus.root);
+    match corpus::read_asset_bytes(&src, &assets) {
+        Ok(bytes) => Ok(Some(corpus::base64_encode(&bytes))),
+        Err(e) => {
+            eprintln!("读取配图失败（{e}）—— 该图将不入 PDF");
+            Ok(None)
+        }
+    }
+}
+
 /// 将图片字节（分享海报之 PNG）写入指定路径。
 ///
 /// 分享海报之落盘端：前端经 html2canvas 合成 PNG，
@@ -815,6 +838,7 @@ pub fn run() {
             export_errata,
             export_my,
             write_pdf,
+            read_asset_bytes,
             write_image,
         ])
         .on_menu_event(|app, event| on_menu_event(app, event))

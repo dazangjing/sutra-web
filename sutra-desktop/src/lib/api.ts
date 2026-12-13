@@ -17,6 +17,8 @@ export const api: SutraApi & {
   docSnippet: (id: string, query: string) => Promise<string>;
   writePdf: (path: string, data: Uint8Array) => Promise<void>;
   writeImage: (path: string, data: Uint8Array) => Promise<void>;
+  /** 读取语料配图之字节（base64；自 `asset://` URL；取不到则回 null） */
+  readAssetBytes: (src: string) => Promise<string | null>;
 } = {
   corpusInfo: () => invoke<CorpusInfo>('corpus_info'),
   allDocs: () => invoke<DocMeta[]>('all_docs'),
@@ -62,6 +64,15 @@ export const api: SutraApi & {
   /** 将 PDF 字节写入指定路径（前端经 html2canvas + jsPDF 生成，主进程落盘） */
   writePdf: (path: string, data: Uint8Array) =>
     invoke<void>('write_pdf', { path, data }),
+
+  /**
+   * 读取语料配图之字节 —— 桌面端之配图源为 `asset://` 协议，
+   * `fetch` 取不到（自定义 scheme 不受 fetch 支持），
+   * 且以其入画布则画布被跨源污染（`toDataURL` 抛 SecurityError）。
+   * 故经主进程读文件、取其字节。
+   */
+  readAssetBytes: (src: string) =>
+    invoke<string | null>('read_asset_bytes', { src }).catch(() => null),
   /** 将图片字节（分享海报之 PNG）写入指定路径 */
   writeImage: (path: string, data: Uint8Array) =>
     invoke<void>('write_image', { path, data }),

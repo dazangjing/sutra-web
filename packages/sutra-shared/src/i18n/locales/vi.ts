@@ -379,6 +379,7 @@ export const vi: Record<string, string> = {
   'reader.emptyLoading': 'Duyệt',
   'reader.emptyMotto': 'Đi tới tận cùng dòng nước, ngồi nhìn mây mọc',
   'reader.pdfSourceMissing': 'Nguồn dựng hình PDF chưa sẵn sàng',
+  'reader.pdfBlankCanvas': 'Canvas PDF bị trắng — không thể lấy nội dung. Vui lòng thử lại',
   'reader.toc': 'Mục lục',
   'reader.backToToc': 'Quay lại mục lục',
   'reader.backToTop': 'Lên đầu trang',
