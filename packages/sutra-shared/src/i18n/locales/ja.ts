@@ -239,7 +239,7 @@ export const ja: Record<string, string> = {
   'reader.nextDoc': '下一篇 →',
   'reader.pdfCanvasFailed': 'ページ割り付けのキャンバスを作成できません',
   'reader.meta.canon': '蔵経',
-  'reader.meta.canonName': '蔵名',
+  'reader.meta.canonNo': '蔵番号',
   'reader.meta.division': '部類',
   'reader.meta.juan': '巻数',
   'reader.meta.book': '冊次',

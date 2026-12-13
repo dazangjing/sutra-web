@@ -238,7 +238,7 @@ export const ko: Record<string, string> = {
   'reader.nextDoc': '다음 편 →',
   'reader.pdfCanvasFailed': '페이지 나눔용 캔버스를 만들지 못했습니다',
   'reader.meta.canon': '장경',
-  'reader.meta.canonName': '장경명',
+  'reader.meta.canonNo': '번호',
   'reader.meta.division': '부류',
   'reader.meta.juan': '권수',
   'reader.meta.book': '책次',

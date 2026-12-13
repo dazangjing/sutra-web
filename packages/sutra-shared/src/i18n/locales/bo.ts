@@ -250,7 +250,7 @@ export const bo: Record<string, string> = {
   'reader.nextDoc': 'རྗེས་མདོ →',
   'reader.pdfCanvasFailed': 'ཡིག་ཆ་ཀྱི་དྲང་བའི་བཤུས་དྲིལ་བ་བསྐྲུན་མ་ཐུབ',
   'reader.meta.canon': 'བཀའ་མདོ',
-  'reader.meta.canonName': 'བཀའ་མདོའི་མིང',
+  'reader.meta.canonNo': 'དཔལ་གནས་བཀའ་མདོ',
   'reader.meta.division': 'རིག་ཆའི་གཞི',
   'reader.meta.juan': 'གློག་གྲངས',
   'reader.meta.book': 'ཆེད་གཉིས',

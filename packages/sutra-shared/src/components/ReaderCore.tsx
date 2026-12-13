@@ -1478,25 +1478,31 @@ export default function Reader({
               </div>
             )}
 
+            {/* **卷首之 meta** —— 依次为 CBETA 之语序：
+                藏经（大正藏）· 编号（T0235）· 册次（第 8 册）· 部类（般若部），
+                继以卷数与字数。
+                ⚠ **标签须与其值相符** —— 曩者「藏经」之标签配的是**编号**
+                （T0235）、「藏名」配的是**藏名**（大正藏），标签与值两相错位；
+                今正之：「藏经」配藏名，「编号」配编号。 */}
             <div className="reader-meta">
-              {doc.canon && (
-                <span>
-                  {t('reader.meta.canon')} <b>{doc.canon}</b>
-                </span>
-              )}
               {doc.canonName && (
                 <span>
-                  {t('reader.meta.canonName')} <b>{doc.canonName}</b>
+                  {t('reader.meta.canon')} <b>{doc.canonName}</b>
                 </span>
               )}
-              {doc.division && (
+              {doc.canon && (
                 <span>
-                  {t('reader.meta.division')} <b>{doc.division}</b>
+                  {t('reader.meta.canonNo')} <b>{doc.canon}</b>
                 </span>
               )}
               {doc.book && (
                 <span>
                   {t('reader.meta.book')} <b>{doc.book}</b>
+                </span>
+              )}
+              {doc.division && (
+                <span>
+                  {t('reader.meta.division')} <b>{doc.division}</b>
                 </span>
               )}
               {doc.juanCount > 0 && (

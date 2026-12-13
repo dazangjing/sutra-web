@@ -245,7 +245,7 @@ export const th: Record<string, string> = {
   'reader.nextDoc': 'เรื่องถัดไป →',
   'reader.pdfCanvasFailed': 'ไม่สามารถสร้างผืนผ้าแบบแบ่งหน้าได้',
   'reader.meta.canon': 'คัมภีร์',
-  'reader.meta.canonName': 'ชื่อคัมภีร์',
+  'reader.meta.canonNo': 'เลขที่คัมภีร์',
   'reader.meta.division': 'หมวดหมู่',
   'reader.meta.juan': 'จำนวนเล่ม',
   'reader.meta.book': 'เล่ม',

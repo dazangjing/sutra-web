@@ -239,7 +239,7 @@ export const vi: Record<string, string> = {
   'reader.nextDoc': 'Sau →',
   'reader.pdfCanvasFailed': 'Không tạo được vùng vẽ phân trang',
   'reader.meta.canon': 'Kinh điển',
-  'reader.meta.canonName': 'Tên kinh điển',
+  'reader.meta.canonNo': 'Số hiệu kinh điển',
   'reader.meta.division': 'Pháp môn',
   'reader.meta.juan': 'Số quyển',
   'reader.meta.book': 'Quyển',

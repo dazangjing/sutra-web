@@ -238,7 +238,7 @@ export const en: Record<string, string> = {
   'reader.nextDoc': 'Next →',
   'reader.pdfCanvasFailed': 'Could not create the paginated canvas',
   'reader.meta.canon': 'Canon',
-  'reader.meta.canonName': 'Canon name',
+  'reader.meta.canonNo': 'Canon No.',
   'reader.meta.division': 'Division',
   'reader.meta.juan': 'Fascicles',
   'reader.meta.book': 'Volume',

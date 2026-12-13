@@ -230,7 +230,7 @@ export const zhCN: Record<string, string> = {
   'reader.nextDoc': '下一篇 →',
   'reader.pdfCanvasFailed': '无法创建分页画布',
   'reader.meta.canon': '藏经',
-  'reader.meta.canonName': '藏名',
+  'reader.meta.canonNo': '编号',
   'reader.meta.division': '部类',
   'reader.meta.juan': '卷数',
   'reader.meta.book': '册次',

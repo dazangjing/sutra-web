@@ -230,7 +230,7 @@ export const zhTW: Record<string, string> = {
   'reader.nextDoc': '下一篇 →',
   'reader.pdfCanvasFailed': '無法建立分頁畫布',
   'reader.meta.canon': '藏經',
-  'reader.meta.canonName': '藏名',
+  'reader.meta.canonNo': '編號',
   'reader.meta.division': '部類',
   'reader.meta.juan': '卷數',
   'reader.meta.book': '冊次',

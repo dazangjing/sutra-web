@@ -248,7 +248,7 @@ export const my: Record<string, string> = {
   'reader.nextDoc': 'နောက်ကျမ်း →',
   'reader.pdfCanvasFailed': 'စာမျက်နှာချထားရေး ကိန်းကလေးကို ဖန်တီး၍ မရသွားပါ',
   'reader.meta.canon': 'ပိဋကဓု',
-  'reader.meta.canonName': 'ပိဋကဓုအမည်',
+  'reader.meta.canonNo': 'ပိဋကဓုနံပါတ်',
   'reader.meta.division': 'အမျိုးအစား',
   'reader.meta.juan': 'အမှတ်များ',
   'reader.meta.book': 'အကြောင်း',
