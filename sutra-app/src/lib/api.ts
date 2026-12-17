@@ -37,6 +37,7 @@ import { renderAnnotations, renderErrata, renderMarkdown, renderText } from 'sut
 import { buildSnippet } from 'sutra-shared/lib/snippet';
 import { stripTags } from 'sutra-shared/lib/export';
 import { tokenize } from 'sutra-shared/lib/search-spec';
+import { touchRecent } from 'sutra-shared/lib/recent-reads';
 import { LruCache } from 'sutra-shared/lib/lru';
 import { searchIndex } from './search.ts';
 import { readCorpusJson } from './corpus-io.ts';
@@ -113,7 +114,15 @@ export function isOhosShell(): boolean {
 }
 
 function emptyState(): LocalState {
-  return { shelf: {}, progress: {}, hot: {}, annotations: {}, errata: {}, lastRead: null };
+  return {
+    shelf: {},
+    progress: {},
+    hot: {},
+    annotations: {},
+    errata: {},
+    lastRead: null,
+    recentReads: [],
+  };
 }
 
 let stateCache: LocalState | null = null;
@@ -391,10 +400,17 @@ export async function toggleShelf(id: string): Promise<LocalState> {
  * **只增不减** —— 读者向上翻阅时，所记进度仍守其最高处，
  * 免得回翻几页便前功尽弃。
  */
-/** 热度 +1：读者开启某篇正文时，本机阅读次数加一（fire-and-forget，不阻塞阅读）。 */
+/**
+ * 热度 +1，且**记入「最近阅读」**：读者开启某篇正文时行之
+ * （fire-and-forget，不阻塞阅读）。
+ *
+ * ⚠ **「最近阅读」之记法两端须同** —— 桌面端之 Rust 侧
+ * （`bump_hot` 之 `touch_recent`）依同一法则，故列表之序两端必同。
+ */
 export async function bumpHot(id: string): Promise<LocalState> {
   const local = { ...(await getLocal()) };
   local.hot = { ...(local.hot ?? {}), [id]: (local.hot?.[id] ?? 0) + 1 };
+  local.recentReads = touchRecent(local.recentReads, id, Date.now());
   await saveLocal(local);
   return local;
 }
@@ -704,6 +720,7 @@ export async function exportMy(): Promise<ExportResult> {
     annotations: local.annotations,
     errata: local.errata ?? {},
     lastRead: local.lastRead ?? null,
+    recentReads: local.recentReads ?? [],
   };
   const out = JSON.stringify(payload, null, 2);
   const name = `阅藏-我的数据-${new Date().toISOString().slice(0, 10)}.json`;

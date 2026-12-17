@@ -201,12 +201,16 @@ export interface Errata {
   createdAt: number;
 }
 
-/** 最后所读之篇 */
-export interface LastRead {
+/** 一条阅读记录（篇目 id 与记录时间） */
+export interface ReadRecord {
+  /** 篇目 id */
   id: string;
   /** 记录时间（毫秒时间戳） */
   at: number;
 }
+
+/** 最后所读之篇（单一锚点） */
+export type LastRead = ReadRecord;
 
 /** 本地状态（书架 / 进度 / 热度 / 批注 / 纠错） */
 export interface LocalState {
@@ -219,6 +223,14 @@ export interface LocalState {
   errata?: Record<string, Errata[]>;
   /** 最后所读之篇（启动时续读） */
   lastRead?: LastRead | null;
+  /**
+   * 最近阅读之篇（**最近者在前**；封顶 `RECENT_READS_MAX` 篇）
+   *
+   * 曩者唯记「最后所读之篇」（`lastRead`，单一锚点）——
+   * 一锚不足陈「最近阅读」之列表，故另记此表：
+   * 读者开启某篇正文即前移其位（同篇再读则移而不复记）。
+   */
+  recentReads?: ReadRecord[];
 }
 
 /** 导出结果 */
@@ -229,10 +241,19 @@ export interface ExportResult {
 }
 
 /**
+ * 「我的」之二级 tab
+ *
+ * 一级目录之「我的」项下之六目：最近阅读、大家热读、书架、批注、纠错、分享。
+ * 其序即陈列之序（`nav.ts` 之 `MINE_TABS` 与此相应）。
+ */
+export type MineTab = 'recent' | 'hot' | 'shelf' | 'notes' | 'errata' | 'share';
+
+/**
  * 内容区路由
  *
  * 内容区可呈现任意内容：首页、集合列表页、正文页、检索结果、
- * 书架、批注、关于与隐私声明。左侧一级目录择定者，即为其路由。
+ * 「我的」（其下分大家热读／书架／批注／纠错／分享五 tab）、
+ * 关于与隐私声明。左侧一级目录择定者，即为其路由。
  *
  * `suggest`（建议提交页）为**顶栏所启**之页，非左侧目录之项。
  * 其生命周期随路由而定 —— 点「建议」则入此路由而开其页，
@@ -244,11 +265,9 @@ export type Route =
   | { kind: 'collection'; slug: string }
   | { kind: 'doc'; id: string }
   | { kind: 'search' }
-  | { kind: 'shelf' }
-  | { kind: 'notes' }
-  | { kind: 'errata' }
-  | { kind: 'read' }
-  | { kind: 'hot' }
+  | { kind: 'mine'; tab: MineTab }
+  | { kind: 'masters' }
+  | { kind: 'master'; slug: string }
   | { kind: 'suggest' }
   | { kind: 'about' }
   | { kind: 'privacy' };
@@ -262,10 +281,14 @@ export type Route =
  * 故仅判种类则自「大藏经」往「入门」皆被判为「同类」而遭弃，
  * 点击遂无应（此坑已踩 —— 移动端顶栏「通览」平陈诸目录项，
  * 读者连点两个集合而后者不现，即由此而来）。
+ * 「我的」亦然 —— 五目皆为 `kind: 'mine'`，唯 `tab` 异，
+ * 故换 tab 即换页，须别之。
  */
 export function sameRoute(a: Route, b: Route): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'collection' && b.kind === 'collection') return a.slug === b.slug;
   if (a.kind === 'doc' && b.kind === 'doc') return a.id === b.id;
+  if (a.kind === 'mine' && b.kind === 'mine') return a.tab === b.tab;
+  if (a.kind === 'master' && b.kind === 'master') return a.slug === b.slug;
   return true;
 }

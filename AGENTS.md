@@ -248,6 +248,15 @@ dist/               打包产物，按平台分目录
   **勿凭档名判断「已签名」**：验其含 CodeSignBlock
   （魔数 `cdfc8953c6c846e0`，非 zip 条目）。
   今 `build-ohos.mjs` 归集前**必验**此，无则拒绝归集并报缺失材料。
+- `keys/amap-web.key` 与 `keys/amap-security.code` —— **高德地图**
+  「Web 端（JS API）」之 Key 与安全密钥，**仅用于构建期渲染「传灯」行迹图**
+  （`sutra_lib_tool/scripts/render-journey-maps.py`）。
+  ⚠ **不入版本库**（`keys/` 已在 `.gitignore` 之列）；
+  ⚠ **不入安装包** —— 应用内所携者为**构建期渲染成之静态图**
+  （`public/images/journey-maps/<slug>.webp`，36 张合计 3.7 MB），
+  **运行期不联网、不发任何对外请求**（守「完全离线」之约；
+  鸿蒙端未声明 `INTERNET` 权限，联网即失败）。
+  底图署名「底图 © 高德地图（AMap）AutoNavi」**不可除**（高德授权之要求）。
 - `keys/github-issue-public-token.txt` —— **建议功能**之 GitHub 令牌
   （个人访问令牌，**名称 `yuezang-public`**，细粒度 PAT；仓库
   `dazangjing/sutra-web` 之 Issues 读写权限，有效期一年）；
@@ -433,15 +442,61 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
 
 ## 分类层级
 
-一级分类有二，皆为顶层（见 `packages/sutra-shared/src/config/collections.ts` 之
+一级目录有二类，皆为顶层（见 `packages/sutra-shared/src/config/collections.ts` 之
 `Collection.kind`）：
 
-- **固定分类**（`kind: 'category'`）：大藏经 / 禅宗。
-- **专辑**（`kind: 'album'`）：按宗派、门类的跨部类读本集合，15 个。
+- **固定分类**（`kind: 'category'`）：**今唯「大藏经」**（曩者另有「禅宗」，
+  已并入宗门之「禅宗」，见下）。
+- **专辑**（`kind: 'album'`）：按宗派、门类的跨部类读本集合，15 个
+  （今名「宗门」）。
   —— **与固定分类同为一级**，非其下从属。
 
-故：导航中专辑以「专辑」下拉收纳（每一专辑皆为一等条目），
-首页专辑与两大固定分类平级陈列，页脚、统计页、专辑页皆依此措辞。
+- **「传灯」之行迹图标生／卒** —— **金方＝出生之地**、**赭圆＝圆寂之地**、
+  紫圆＝一生所经之地（标注徽标：生／卒用「生」「卒」单字，余者用序号；
+  图之左下出图例）。数据之别在 `MasterStop.kind`；
+  **生／卒皆据传记核实**，无可稽者则不标（宁缺勿滥）。
+  ⚠ **据史传与著述补其阙漏**（检索工具
+  `packages/sutra-shared/scripts/scan-master-places.py`）——
+  **机器所检之候选须核其主语**（误报屡见，如「年三十游黄梅忍大师坐下」
+  实为法持、「后诣长安，诞敷禅法」实为灵著），不可径改数据。
+  ⚠ **「返回传灯」须回列表页**（`{kind:'masters'}`）——
+  曩者调 `onOpenMaster('')` 而路由至 `{kind:'master', slug:''}`，
+  遂落「未得其祖」之空页；今 `onNavigate` 改为**必传**。
+
+- **关于页之群聊二维码** —— 公众号（「阅藏经」）之下载
+  「赛博阅藏-读者群」之群聊二维码（`wechat-group.webp`，555×673，61 KB）。
+  ⚠ **文件名用 ASCII** —— 桌面端以 `asset://` 协议取之，
+  非 ASCII 之名须经 URL 编码，易生意外。
+  ⚠ **二维码 7 天有效期（至 12 月 21 日）** —— 过期须换新图
+  （换名覆写即可；`build-corpus.py` 与两端之 `public/images/` 三处须同步）。
+
+- **「传灯」之著作可入大藏经** —— 各祖师之著作，其中**四十一种见于本藏**，
+  其名可点，径入该篇；链接旁附藏经号（如 `t1733`）。
+  映射为**生成物**（`packages/sutra-shared/src/config/master-works.ts`），
+  由 `packages/sutra-shared/scripts/build-master-works.py` 生成
+  （取 `config/masters.ts` 之著作名，自语料索引匹配；繁简转换后全等者取之，
+  题名有异者依**人工核定之别名表** —— **勿凭模糊匹配自动决定**）。
+  ⚠ **doc id 皆小写**（藏经号 `canon` 乃大写，如「X1333」／「t2010」）。
+  凡本藏确无者不列（宁缺勿滥）。
+
+⚠ **一级目录今为七项** —— 首页、大藏经、我的、入门、**传灯**、**宗门**、关于。
+其中：
+- **「入门」** 自专辑组提出而列于一级（佛学入门指南专辑）；
+- ⚠ **一级之「禅宗」已删**（2026-12-17）—— 曩者一级目录有「禅宗」（固定分类，
+  其内容即语料之「诸宗部」680 篇）；今其内容**并入宗门之「禅宗」**
+  （`chan-masters`，596 → **862 部**，生成器
+  `sutra_lib_tool/scripts/build-albums.py` 之 `merge_chan_division()`
+  自动并入「诸宗部」全部档号，另成一节「十、诸宗部其余诸篇」）；
+  故一级目录不再别立「禅宗」；
+- **「传灯」** 为**祖师之档案**（生卒、师承、开悟、行迹），
+  **非语料之专辑**（专辑皆以档号为准），数据居共享层
+  `config/masters.ts`；亦自专辑组提出而列于一级（居「入门」之后）；
+- **「宗门」组者，旧名「专辑」** —— 专辑皆按宗派、门类所分之读本集合
+  （净土宗、华严宗、天台宗……），故组名改曰「宗门」；
+  首页之专辑段与集合类别之称亦随之改。
+
+故：导航中专辑以「宗门」下拉收纳（每一专辑皆为一等条目），
+首页宗门与大藏经平级陈列，页脚、统计页、专辑页皆依此措辞。
 
 专辑之篇目以**档号**为准（专题档 `sutra_subject/recipe/`，见 `config/albums.ts`），
 不依题名关键词猜测。`topics` 为 `albums` 之旧称别名，存旧以兼容既有引用。
@@ -644,7 +699,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     若日后改为组织主体，须补 `duns` 并重办大陆诸资质。
   - 详见 `sutra_lib_tool/AGENTS.md` 与 `docs/发布规划.md`。
 - **界面国际化（i18n）** —— 文案之**唯一真源**居
-  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，341 键；
+  `packages/sutra-shared/src/i18n/`（`zh-CN` 为键之基准，394 键；
   余八档 `zh-TW`／`en`／`ja`／`ko`／`th`／`my`／`vi`／`bo`
   须键集与占位符全同，由 `scripts/check-i18n.py` 校验，
   另由 `src/i18n/i18n.test.ts` 金标准测试把关）。

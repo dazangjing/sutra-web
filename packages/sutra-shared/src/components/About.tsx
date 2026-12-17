@@ -21,6 +21,12 @@ export default function About({ assetPrefix = '', onOpenPrivacy }: Props) {
   const wechatSrc = assetPrefix
     ? `${assetPrefix}site/wechat.png`
     : '/images/wechat.png';
+  // 读者群之二维码 —— 置于公众号之下
+  // ⚠ **文件名皆用 ASCII** —— 桌面端以 `asset://` 协议取之，
+  //   非 ASCII 之名须经 URL 编码，易生意外（故不用中文名）。
+  const groupSrc = assetPrefix
+    ? `${assetPrefix}site/wechat-group.webp`
+    : '/images/wechat-group.webp';
 
   return (
     <div className="page-scroll">
@@ -47,6 +53,19 @@ export default function About({ assetPrefix = '', onOpenPrivacy }: Props) {
               decoding="async"
             />
             <figcaption>{t('about.wechatDesc')}</figcaption>
+          </figure>
+          {/* 读者群 —— 置于公众号之下：公众号为「阅藏经」，
+              群聊则供读者相与讨论、切磋。 */}
+          <figure className="about-wechat about-wechat-group">
+            <img
+              src={groupSrc}
+              alt={t('about.groupAlt')}
+              width={555}
+              height={673}
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>{t('about.groupDesc')}</figcaption>
           </figure>
         </section>
 

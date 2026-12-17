@@ -174,6 +174,7 @@ export function renderLocalState(local: LocalState, app: string): string {
       annotations: local.annotations ?? {},
       errata: local.errata ?? {},
       lastRead: local.lastRead ?? null,
+      recentReads: local.recentReads ?? [],
     },
     null,
     2,

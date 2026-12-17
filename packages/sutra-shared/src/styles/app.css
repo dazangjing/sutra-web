@@ -2198,6 +2198,975 @@
 }
 
 /* ══════════════════════════════════════════════════════════════
+   内容区：「祖师图谱」（专辑组内之一项）
+   ──────────────────────────────────────────────────────────────
+   列表页按**宗门**分节，详情页陈祖师之生平、著作、师承、
+   开悟、法门，并绘**上下游法脉**与**一生行迹**二图。
+
+   ⚠ **二图皆为示意** —— 法脉图示师徒之向（节点为真实之祖）；
+   行迹图之轮廓为中国之**粗略示意**（非测绘之精），
+   而节点依其真实经纬度定位，故节点相对之位置为准确者。
+   ══════════════════════════════════════════════════════════════ */
+.masters-intro {
+  max-width: 46rem;
+  margin: 0 0 22px;
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--yzj-ink-2);
+}
+
+.masters-school {
+  margin-bottom: 34px;
+}
+
+.masters-school-head {
+  position: relative;
+  margin-bottom: 12px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--yzj-line-2);
+}
+
+.masters-school-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-family: var(--yzj-serif);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--yzj-ink);
+}
+
+.masters-school-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--yzj-line-2);
+  border-radius: 50%;
+  font-family: var(--yzj-serif);
+  font-size: 15px;
+  color: var(--yzj-violet);
+}
+
+.masters-school-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--yzj-ink-3);
+}
+
+.masters-school-count {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  font-size: 12px;
+  color: var(--yzj-ink-3);
+}
+
+.masters-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+
+.masters-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--yzj-line);
+  border-radius: 10px;
+  background: var(--yzj-panel);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s var(--yzj-ease), transform 0.2s var(--yzj-ease);
+}
+
+.masters-item:hover {
+  border-color: var(--yzj-violet);
+  transform: translateY(-1px);
+}
+
+.masters-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.masters-item-name {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-family: var(--yzj-serif);
+  font-size: 16px;
+  color: var(--yzj-ink);
+}
+
+.masters-item-flag {
+  padding: 1px 6px;
+  border: 1px solid var(--yzj-line-2);
+  border-radius: 999px;
+  font-family: var(--yzj-sans);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--yzj-ink-3);
+}
+
+.masters-item-meta {
+  font-size: 11.5px;
+  color: var(--yzj-ink-3);
+}
+
+.masters-item-summary {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--yzj-ink-3);
+}
+
+.masters-item-arrow {
+  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--yzj-ink-3);
+}
+
+.masters-school-more {
+  margin-top: 10px;
+  padding: 6px 0;
+  background: none;
+  border: none;
+  font-size: 12.5px;
+  color: var(--yzj-violet);
+  cursor: pointer;
+}
+
+.masters-school-more:hover {
+  text-decoration: underline;
+}
+
+/* ── 详情页 ───────────────────────────────────────────────────── */
+.master-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.master-back {
+  align-self: flex-start;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  font-size: 12.5px;
+  color: var(--yzj-ink-3);
+  cursor: pointer;
+}
+
+.master-back:hover {
+  color: var(--yzj-jade);
+}
+
+.master-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.master-name {
+  margin: 0;
+  font-family: var(--yzj-serif);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--yzj-ink);
+}
+
+.master-epithet {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--yzj-violet);
+}
+
+.master-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--yzj-ink-3);
+}
+
+.master-meta > span + span::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--yzj-line-2);
+}
+
+.master-school {
+  padding: 1px 10px;
+  border: 1px solid var(--yzj-violet);
+  border-radius: 999px;
+  background: none;
+  font-size: 11.5px;
+  color: var(--yzj-violet);
+  cursor: pointer;
+}
+
+.master-school:hover {
+  background: var(--yzj-violet);
+  color: var(--yzj-surface);
+}
+
+.master-sec {
+  margin-bottom: 26px;
+}
+
+.master-sec-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--yzj-line-2);
+  font-family: var(--yzj-serif);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--yzj-ink);
+}
+
+.master-sec-count {
+  font-family: var(--yzj-sans);
+  font-size: 11.5px;
+  color: var(--yzj-ink-3);
+}
+
+.master-sec-body {
+  margin: 0;
+  max-width: 46rem;
+  font-size: 14px;
+  line-height: 1.95;
+  color: var(--yzj-ink-2);
+}
+
+.master-sec-accent {
+  padding: 14px 18px;
+  border-left: 2px solid var(--yzj-jade);
+  border-radius: 0 8px 8px 0;
+  background: var(--yzj-panel);
+}
+
+.master-sec-source .master-sec-body {
+  font-size: 12.5px;
+  color: var(--yzj-ink-3);
+}
+
+/* 祖师之肖像 —— 居生平简介之上 */
+.master-portrait {
+  margin: 0 0 18px;
+  max-width: 20rem;
+}
+
+/* ⚠ **限高** —— 祖师像多作立轴（高远深），若任其满宽则高逾屏；
+ *   故限其高，宽度随之（`width:auto`），居中而陈。 */
+.master-portrait img {
+  display: block;
+  max-height: 340px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 8px;
+  border: 1px solid var(--yzj-line-2);
+  background: var(--yzj-surface-2, #f7f9fb);
+}
+
+.master-portrait figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 7px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--yzj-ink-3);
+}
+
+.master-portrait-title {
+  font-family: var(--yzj-serif);
+  font-size: 13px;
+  color: var(--yzj-ink-2);
+}
+
+.master-portrait-note {
+  color: var(--yzj-ink-3);
+}
+
+.master-portrait-license {
+  font-size: 10.5px;
+  color: var(--yzj-ink-3);
+  opacity: 0.85;
+}
+
+.master-works {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.master-work {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--yzj-line);
+  border-radius: 8px;
+}
+
+.master-work-title {
+  font-family: var(--yzj-serif);
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--yzj-ink);
+}
+
+/* 著作之链接 —— 见于本藏者，其名可点，径入该篇 */
+.master-work-link {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.master-work-link:focus-visible {
+  outline: 2px solid var(--yzj-accent);
+  outline-offset: 2px;
+}
+
+.master-work-title.is-link {
+  color: var(--yzj-accent);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.master-work-link:hover .master-work-title.is-link {
+  text-decoration-style: solid;
+}
+
+.master-work-badge {
+  flex: none;
+  font-family: 'SF Mono', 'JetBrains Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--yzj-ink-3);
+  padding: 1px 5px;
+  border: 1px solid var(--yzj-line);
+  border-radius: 4px;
+}
+
+.master-work-note {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--yzj-ink-3);
+}
+
+.master-teachers {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.master-lineage-col {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.master-lineage-label {
+  font-size: 12.5px;
+  letter-spacing: 0.1em;
+  color: var(--yzj-ink-3);
+}
+
+.master-chip {
+  padding: 3px 11px;
+  border: 1px solid var(--yzj-line-2);
+  border-radius: 999px;
+  background: var(--yzj-panel);
+  font-size: 13px;
+  color: var(--yzj-ink-2);
+  cursor: pointer;
+}
+
+.master-chip:hover {
+  border-color: var(--yzj-jade);
+  color: var(--yzj-jade);
+}
+
+.master-none {
+  font-size: 12.5px;
+  color: var(--yzj-ink-3);
+}
+
+/* ── 法脉图 ───────────────────────────────────────────────────── */
+.lineage-head {
+  margin-bottom: 12px;
+}
+
+.lineage-title {
+  margin: 0 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--yzj-line-2);
+  font-family: var(--yzj-serif);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--yzj-ink);
+}
+
+.lineage-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--yzj-ink-3);
+}
+
+.lineage-empty {
+  padding: 20px;
+  border: 1px dashed var(--yzj-line-2);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--yzj-ink-3);
+}
+
+.lineage-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 0 10px;
+}
+
+.lineage-svg {
+  display: block;
+}
+
+.lineage-edge {
+  stroke: var(--yzj-line-2);
+  stroke-width: 1.2;
+}
+
+/* 上游（师承）之线 */
+.lineage-edge.is-up {
+  stroke: var(--yzj-violet);
+  opacity: 0.5;
+}
+
+/* 下游（徒承）之线 */
+.lineage-edge.is-down {
+  stroke: var(--yzj-jade);
+  opacity: 0.6;
+}
+
+.lineage-node {
+  cursor: pointer;
+}
+
+.lineage-node-ring {
+  fill: var(--yzj-panel);
+  stroke: var(--yzj-line-2);
+  stroke-width: 1.2;
+}
+
+.lineage-node:hover .lineage-node-ring {
+  stroke: var(--yzj-jade);
+  stroke-width: 1.8;
+}
+
+.lineage-node.is-self .lineage-node-ring {
+  fill: var(--yzj-jade);
+  stroke: var(--yzj-jade);
+  stroke-width: 1.6;
+}
+
+.lineage-node-text {
+  fill: var(--yzj-ink-2);
+  font-size: 13px;
+  font-family: var(--yzj-serif);
+}
+
+.lineage-node.is-self .lineage-node-text {
+  fill: var(--yzj-surface);
+}
+
+.lineage-node-name {
+  fill: var(--yzj-ink-3);
+  font-size: 11px;
+}
+
+.lineage-node.is-self .lineage-node-name {
+  fill: var(--yzj-jade);
+}
+
+.lineage-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--yzj-ink-3);
+}
+
+.lineage-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lineage-swatch {
+  width: 18px;
+  height: 2px;
+  background: var(--yzj-line-2);
+}
+
+.lineage-swatch.is-up {
+  background: var(--yzj-violet);
+}
+
+.lineage-swatch.is-down {
+  background: var(--yzj-jade);
+}
+
+.lineage-swatch.is-self {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--yzj-jade);
+}
+
+/* ── 行迹图 ───────────────────────────────────────────────────── */
+/* 行迹之图 —— **高德地图渲染之静态图**（随包而携，全离线） */
+.journey-figure {
+  margin-bottom: 16px;
+}
+
+.journey-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--yzj-line);
+  border-radius: 10px;
+  background: var(--yzj-panel);
+}
+
+.journey-credit {
+  margin: 6px 2px 0;
+  font-size: 11px;
+  color: var(--yzj-ink-3);
+}
+
+.journey-hint { display: none; }   /* 唯窄屏之图可滑动，故唯窄屏示此提示 */
+
+/* 窄屏：图幅太广，缩至屏宽则其上之标注不可读 ——
+ * 故令图以较宽之幅呈现，可**横向滑动**查看（容器内滚动，
+ * 主内容区不横向溢出）。 */
+@media (max-width: 760px) {
+  .journey-figure {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .journey-image {
+    width: 720px;
+    max-width: none;
+  }
+  .journey-hint {
+    display: block;
+    margin: 6px 2px 0;
+    font-size: 11px;
+    color: var(--yzj-ink-3);
+  }
+}
+
+.journey-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.journey-item {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--yzj-line);
+  cursor: pointer;
+}
+
+.journey-item:focus-visible {
+  outline: 2px solid var(--yzj-accent);
+  outline-offset: -2px;
+}
+
+.journey-item-no {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--yzj-accent);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* 生／卒之徽标 —— 与图内之点相应（金方＝生，赭圆＝卒） */
+.journey-item-no.is-birth {
+  background: #c8891b;
+  color: #fff;
+  border-radius: 4px;
+}
+
+.journey-item-no.is-death {
+  background: #b4472e;
+  color: #fff;
+}
+
+.journey-item-body { min-width: 0; }
+
+.journey-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.journey-item:hover,
+.journey-item.is-active {
+  background: var(--yzj-panel);
+}
+
+.journey-item-year {
+  font-size: 11.5px;
+  color: var(--yzj-ink-3);
+}
+
+.journey-item-place {
+  font-family: var(--yzj-serif);
+  font-size: 14px;
+  color: var(--yzj-ink);
+}
+
+.journey-item-note {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--yzj-ink-2);
+}
+
+.journey-detail {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--yzj-violet);
+  border-radius: 0 8px 8px 0;
+  background: var(--yzj-panel);
+}
+
+.journey-detail b {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--yzj-serif);
+  font-size: 14px;
+  color: var(--yzj-ink);
+}
+
+.journey-detail p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--yzj-ink-2);
+}
+
+@media (max-width: 560px) {
+  .journey-item {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .masters-list {
+    grid-template-columns: 1fr;
+  }
+
+  .master-name {
+    font-size: 25px;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   内容区：「我的」（一级目录之一项，其下分六目）
+   ──────────────────────────────────────────────────────────────
+   一级目录之「我的」可展为二级（侧栏与窄屏顶栏皆然），
+   而内容区又以**页内之 tab 条**陈其六目 —— 读者于窄屏
+   （无左栏）亦可径见诸目，且当前所在一目一目了然。
+   ══════════════════════════════════════════════════════════════ */
+.mine {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--yzj-surface);
+}
+
+/* ── tab 条 ─────────────────────────────────────────────────── */
+.mine-tabs {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--yzj-line-2);
+  background: var(--yzj-surface);
+  /* 窄屏：五目或逾其宽，故令其横向可滚（不折行，免增高） */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mine-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.mine-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 11px 13px 9px;
+  border-bottom: 2px solid transparent;
+  color: var(--yzj-ink-3);
+  font-size: 14px;
+  white-space: nowrap;
+  transition: color 0.18s;
+}
+
+.mine-tab:hover {
+  color: var(--yzj-ink);
+}
+
+.mine-tab.is-active {
+  color: var(--yzj-ink);
+  border-bottom-color: var(--yzj-jade);
+}
+
+.mine-tab-count {
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  color: var(--yzj-ink-3);
+  background: var(--yzj-panel);
+  border-radius: 8px;
+  padding: 0 5px;
+  line-height: 1.5;
+}
+
+/* ── tab 之内容（承其下之面板）─────────────────────────────── */
+.mine-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ⚠ **勿以 `.mine-body > * { flex: 1 }` 一概撑满** ——
+   诸面板皆为**片段**（`panel-head` ＋ `panel-scroll` 二兄弟），
+   一概撑满则标题亦得半屏之高，正文遂被挤至下半（此坑已踩）。
+   故片段式者自依其内之 `panel-head`（`flex-shrink: 0`）
+   与 `panel-scroll`（`flex: 1`）而处；
+   唯**单根**之「书架」两栏须撑满（其规则自带 `flex: 1`）。 */
+
+/* ── 书架：收藏／已读两栏，横向分隔 ────────────────────────── */
+.mine-shelf {
+  display: grid;
+  /* 两栏并列，以竖线分隔（横向分隔之义） */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.mine-shelf-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 右栏之左缘以竖线分隔（免两栏之文相混） */
+.mine-shelf-col + .mine-shelf-col {
+  border-left: 1px solid var(--yzj-line-2);
+}
+
+.mine-shelf-head {
+  flex-shrink: 0;
+  padding: 14px 16px 10px;
+}
+
+.mine-shelf-title {
+  font-family: 'Songti SC', 'STSong', serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--yzj-ink);
+}
+
+.mine-shelf-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--yzj-ink-3);
+}
+
+.mine-shelf-actions {
+  margin-top: 9px;
+}
+
+.mine-shelf-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 20px;
+}
+
+/* ── 分享 ───────────────────────────────────────────────────── */
+.share-card {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  padding: 6px 4px;
+  flex-wrap: wrap;
+}
+
+.share-qr {
+  flex-shrink: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.share-qr img {
+  display: block;
+  width: 171px;
+  height: 171px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.share-qr figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--yzj-ink-3);
+}
+
+.share-info {
+  flex: 1;
+  min-width: 220px;
+}
+
+.share-wechat,
+.share-site {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--yzj-line-2);
+}
+
+.share-wechat-label,
+.share-site-label {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--yzj-ink-3);
+}
+
+.share-wechat-name {
+  font-size: 16px;
+  color: var(--yzj-jade);
+  letter-spacing: 0.06em;
+}
+
+.share-site-url {
+  font-size: 13px;
+  color: var(--yzj-ink-2);
+}
+
+.share-actions {
+  margin-top: 14px;
+}
+
+.share-hint {
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--yzj-ink-3);
+}
+
+/* ── 窄屏：「我的」之微调 ─────────────────────────────────────
+   两栏（收藏／已读）**恒并列**（横向分隔之义），
+   然手机之窄，故收其内边距与字号，俾题名之折行不致过甚。 */
+@media (max-width: 560px) {
+  .mine-tabs {
+    padding: 0 6px;
+  }
+
+  .mine-tab {
+    padding: 11px 10px 9px;
+    font-size: 13.5px;
+  }
+
+  .mine-shelf-head {
+    padding: 12px 10px 8px;
+  }
+
+  .mine-shelf-list {
+    padding: 0 3px 16px;
+  }
+
+  .mine-shelf-list .doc-card {
+    padding: 9px 8px;
+    gap: 8px;
+  }
+
+  .mine-shelf-list .doc-card-meta {
+    font-size: 11px;
+  }
+
+  .share-card {
+    gap: 16px;
+  }
+
+  .share-qr img {
+    width: 140px;
+    height: 140px;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
    顶栏：检索与工具
    ══════════════════════════════════════════════════════════════ */
 /* 检索框：**透明**（无底色）—— 顶栏本无面板之分，搜索框另起一块
@@ -2354,7 +3323,7 @@ button.titlebar-nav-item:hover,
    置于视口之内（`top:0;left:0`）而非视口外 —— 免被「无横向溢出」
    之检视判为溢出之元素；然 `visibility: hidden` 且不纳于流，故无碍。
    ⚠ **须 `overflow: hidden` 且宽不过视口** —— 否则此容器自身之宽
-   （英文界面之六项约 430px）逾窄屏之视口（320–390px），
+   （英文界面之七项约 465px）逾窄屏之视口（320–390px），
    遂使文档之 scrollWidth 大于 clientWidth（横向溢出之误报；
    AGC 机器检测即以此判「布局异常」）。
    容器既裁之，其溢出便不外泄；而诸项 `flex-shrink: 0`，
@@ -2422,7 +3391,7 @@ button.titlebar-nav-item:hover,
 /* ══════════════════════════════════════════════════════════════
    顶栏「更多」下拉（窄屏专用）
    ──────────────────────────────────────────────────────────────
-   手机之宽不足以陈顶栏之六工具与一级目录之六项，故二者皆并入
+   手机之宽不足以陈顶栏之六工具与一级目录之七项，故二者皆并入
    此下拉（`TitleBar` 之 `compact` 模式）：
      · 上为**目录** —— 自左侧菜单移来（六项，专辑为可展之组）；
      · 下为**功能** —— 自顶栏工具组移来（热读／书架／已读／批注／
@@ -2835,6 +3804,17 @@ button.titlebar-nav-item:hover,
   text-align: center;
 }
 
+/* 读者群之二维码 —— 居中而略窄（竖式），置于公众号之下 */
+.about-wechat-group {
+  max-width: 20rem;
+  margin: 22px auto 0;
+  text-align: center;
+}
+
+.about-wechat-group img {
+  border-radius: 8px;
+}
+
 .tech-list {
   display: grid;
   gap: 1px;
@@ -3166,6 +4146,32 @@ button.titlebar-nav-item:hover,
   border-color: var(--yzj-line-2);
   color: var(--yzj-jade);
   box-shadow: 0 0 0 1px var(--yzj-line), 0 0 34px -10px var(--yzj-jade);
+}
+
+/* 「续读」之钮 —— 陈读者最近阅读之 TOP1（篇名） */
+.home-action.is-resume {
+  gap: 8px;
+  max-width: 100%;
+  /* 题名长者截断（全文见其 title 属性），免撑破 HERO */
+  padding-right: 20px;
+}
+
+.home-resume-label {
+  flex-shrink: 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--yzj-jade);
+  opacity: 0.9;
+}
+
+.home-resume-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--yzj-ink);
+  font-size: 14px;
+  letter-spacing: 0.02em;
 }
 
 .home-action.is-primary {
@@ -3574,6 +4580,49 @@ button.titlebar-nav-item:hover,
   /* min(320px, 100%)：容器窄于 320px 时轨道随容器，不横向溢出 */
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 20px;
+}
+
+/* ⚠ **一级分类今唯「大藏经」一卡**（曩者另有「禅宗」，已并入宗门之禅宗）——
+   故其不与他卡并列，而横贯全幅（否则右侧空一大片，孤零零一张卡）。
+   其内之简介与篇目示例则并列而行，省其高度。 */
+.home-cat-grid.is-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home-cat-grid.is-solo .home-cat {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-areas:
+    'top   docs'
+    'name  docs'
+    'en    docs'
+    'desc  docs'
+    'enter docs';
+  column-gap: 40px;
+  align-content: start;
+}
+
+.home-cat-grid.is-solo .home-cat-top { grid-area: top; }
+.home-cat-grid.is-solo .home-cat-name { grid-area: name; }
+.home-cat-grid.is-solo .home-cat-en { grid-area: en; }
+.home-cat-grid.is-solo .home-cat-desc { grid-area: desc; }
+.home-cat-grid.is-solo .home-cat-docs { grid-area: docs; align-self: start; margin-bottom: 0; }
+.home-cat-grid.is-solo .home-cat-enter { grid-area: enter; margin-top: 0; align-self: end; }
+
+@media (max-width: 760px) {
+  /* 窄屏则复归纵列（两栏则过窄） */
+  .home-cat-grid.is-solo .home-cat {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'top'
+      'name'
+      'en'
+      'desc'
+      'docs'
+      'enter';
+    row-gap: 0;
+  }
+  .home-cat-grid.is-solo .home-cat-docs { margin-bottom: 20px; }
 }
 
 .home-cat {

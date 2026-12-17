@@ -20,11 +20,9 @@ import type {
 import Reader from './components/Reader';
 import DocList from 'sutra-shared/components/DocList';
 import SearchPanel from 'sutra-shared/components/SearchPanel';
-import ShelfPanel from 'sutra-shared/components/ShelfPanel';
-import ReadPanel from 'sutra-shared/components/ReadPanel';
-import HotPanel from 'sutra-shared/components/HotPanel';
-import NotesPanel from 'sutra-shared/components/NotesPanel';
-import ErrataPanel from 'sutra-shared/components/ErrataPanel';
+import MinePanel from 'sutra-shared/components/MinePanel';
+import MastersPanel from 'sutra-shared/components/MastersPanel';
+import MasterDetail from 'sutra-shared/components/MasterDetail';
 import TitleBar from 'sutra-shared/components/TitleBar';
 import type { TitleBarNavItem } from 'sutra-shared/components/TitleBar';
 import StatusBar from 'sutra-shared/components/StatusBar';
@@ -119,11 +117,20 @@ export default function App() {
   /** 当前所读之篇（正文分块装载，见下） */
   const currentId = route.kind === 'doc' ? route.id : null;
 
-  // ── 热度：开启某篇正文时，本机阅读次数 +1 ──────────────
+  // ── 热度：开启某篇正文时，本机阅读次数 +1；且记入「最近阅读」──
   // 依「当前篇目 id 变化」记之（fire-and-forget，不阻塞阅读）。
+  //
+  // ⚠ **只取其「最近阅读」一项入 state** —— 返归者乃全量状态，
+  // 若整体覆之，则并发之批注／纠错写入或被陈旧者所掩
+  // （故仅取所需之一项，余者仍旧）。
   useEffect(() => {
     if (!currentId) return;
-    api.bumpHot(currentId).catch(() => {});
+    api
+      .bumpHot(currentId)
+      .then((next) =>
+        setLocal((prev) => ({ ...prev, recentReads: next.recentReads ?? [] })),
+      )
+      .catch(() => {});
   }, [currentId]);
 
   // ── 检索 ────────────────────────────────────────────────────
@@ -236,6 +243,8 @@ export default function App() {
 
   /** 分享之忙闲（海报生成约一至二秒，防重复触发） */
   const shareBusyRef = useRef(false);
+  /** 分享之忙闲（供「我的 · 分享」之钮禁用之） */
+  const [shareBusy, setShareBusy] = useState(false);
 
   /**
    * 分享整个应用 —— 先归首页而截图（分享毕仍归原页）。
@@ -246,6 +255,7 @@ export default function App() {
   const onShareApp = useCallback(async () => {
     if (shareBusyRef.current) return;
     shareBusyRef.current = true;
+    setShareBusy(true);
     const wasHome = route.kind === 'home';
     try {
       if (!wasHome) {
@@ -260,6 +270,7 @@ export default function App() {
       alert(t('reader.shareFail', { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       shareBusyRef.current = false;
+      setShareBusy(false);
       if (!wasHome) back();
     }
   }, [route.kind, navigate, back, t]);
@@ -492,8 +503,6 @@ export default function App() {
         map.set(c.slug, n);
       } else if (c.slug === 'tripitaka') {
         map.set(c.slug, docs.length);
-      } else if (c.slug === 'chan') {
-        map.set(c.slug, docs.filter((d) => d.division === '诸宗部').length);
       } else {
         map.set(
           c.slug,
@@ -517,7 +526,6 @@ export default function App() {
         .filter((d): d is DocMeta => Boolean(d));
     }
     if (col.slug === 'tripitaka') return docs;
-    if (col.slug === 'chan') return docs.filter((d) => d.division === '诸宗部');
     // 「近代著作」栏目已删（其成员 YP／TX 两藏因版权原因整体移除）
     return [];
   }, [route, docs]);
@@ -527,11 +535,6 @@ export default function App() {
     return slug ? collectionBySlug(slug) : undefined;
   }, [route, lastCollection]);
 
-  const shelfCount = Object.keys(local.shelf).length;
-  /** 已读之篇数（进度大于 0 者） */
-  const readCount = Object.values(local.progress).filter((p) => p > 0).length;
-  const notesCount = Object.values(local.annotations).reduce((n, l) => n + l.length, 0);
-  const errataCount = Object.values(local.errata ?? {}).reduce((n, l) => n + l.length, 0);
 
   /**
    * 一级目录（自左侧菜单移至顶栏「更多」下拉）。
@@ -643,19 +646,9 @@ export default function App() {
         onQueryChange={onQueryChange}
         onFocusSearch={focusSearch}
         onSubmitSearch={onSubmitSearch}
-        onOpenShelf={() => navigate({ kind: 'shelf' })}
-        onOpenRead={() => navigate({ kind: 'read' })}
-        onOpenHot={() => navigate({ kind: 'hot' })}
-        onOpenNotes={() => navigate({ kind: 'notes' })}
-        onOpenErrata={() => navigate({ kind: 'errata' })}
-        onShare={onShareApp}
         onOpenSuggest={() => navigate({ kind: 'suggest' })}
         /* 鸿蒙端无「建议」入口；基本功能服务之下亦不提供（其须联网） */
         showSuggest={!IS_OHOS && serviceMode === 'full'}
-        shelfCount={shelfCount}
-        readCount={readCount}
-        notesCount={notesCount}
-        errataCount={errataCount}
         onExportMy={onExportMy}
         onCheckUpdate={() => {
           /* 「版本与更新」已改为**离线**（不请求网络，只列当前版本
@@ -677,6 +670,7 @@ export default function App() {
         nav={navItems}
         onNavigate={navigate}
         routeKind={route.kind}
+        route={route}
         activeSlug={route.kind === 'collection' ? route.slug : lastCollection}
         openMoreSignal={morePulse}
       />
@@ -691,8 +685,22 @@ export default function App() {
               corpus={corpus}
               docs={docs}
               counts={counts}
+              local={local}
               onNavigate={navigate}
               onExpandAlbums={expandAlbums}
+            />
+          )}
+
+{route.kind === 'masters' && (
+            <MastersPanel onOpenMaster={(slug) => navigate({ kind: 'master', slug })} onNavigate={navigate} />
+          )}
+
+          {route.kind === 'master' && (
+            <MasterDetail
+              slug={route.slug}
+              onOpenMaster={(slug) => navigate({ kind: 'master', slug })}
+              onNavigate={navigate}
+              onOpenDoc={openDoc}
             />
           )}
 
@@ -769,54 +777,36 @@ export default function App() {
             />
           )}
 
-          {route.kind === 'shelf' && (
-            <ShelfPanel
+          {route.kind === 'mine' && (
+            <MinePanel
+              tab={route.tab}
+              onTabChange={(tab) => navigate({ kind: 'mine', tab })}
               docs={docs}
               local={local}
               onOpenDoc={openDoc}
-              onRemove={toggleShelf}
-              onExport={async (ids: string[]) => {
+              onOpenDocAt={openDocAt}
+              onRemoveShelf={toggleShelf}
+              onExportShelf={async (ids: string[]) => {
                 // 移动端无桌面端之「另存为」对话框，故导出后经
                 // 系统分享面板交予用户
                 const res = await api.exportMarkdown(ids, '', '阅藏 · 书架导出');
                 await shareText(`阅藏 · 书架导出（${res.docs} 篇）`, res.path);
               }}
-            />
-          )}
-
-          {route.kind === 'read' && (
-            <ReadPanel docs={docs} local={local} onOpenDoc={openDoc} />
-          )}
-
-          {route.kind === 'hot' && (
-            <HotPanel docs={docs} onOpenDoc={openDoc} />
-          )}
-
-          {route.kind === 'notes' && (
-            <NotesPanel
-              docs={docs}
-              local={local}
-              onOpenDoc={openDoc}
-              onRemove={removeAnnotation}
-              onExport={async () => {
+              onRemoveAnnotation={removeAnnotation}
+              onExportNotes={async () => {
                 const res = await api.exportAnnotations('');
                 await shareText(`阅藏 · 批注导出（${res.docs} 条）`, res.path);
               }}
-            />
-          )}
-
-          {route.kind === 'errata' && (
-            <ErrataPanel
-              local={local}
-              onOpenDoc={openDocAt}
-              onRemove={removeErrata}
-              onExport={async () => {
+              onRemoveErrata={removeErrata}
+              onExportErrata={async () => {
                 const res = await api.exportErrata('');
                 await shareText(
                   `阅藏 · 纠错导出（${res.docs} 条）`,
                   res.path,
                 );
               }}
+              onShare={onShareApp}
+              shareBusy={shareBusy}
             />
           )}
 

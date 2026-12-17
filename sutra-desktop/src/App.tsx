@@ -21,11 +21,9 @@ import Sidebar from 'sutra-shared/components/Sidebar';
 import Reader from './components/Reader';
 import DocList from 'sutra-shared/components/DocList';
 import SearchPanel from 'sutra-shared/components/SearchPanel';
-import ShelfPanel from 'sutra-shared/components/ShelfPanel';
-import ReadPanel from 'sutra-shared/components/ReadPanel';
-import HotPanel from 'sutra-shared/components/HotPanel';
-import NotesPanel from 'sutra-shared/components/NotesPanel';
-import ErrataPanel from 'sutra-shared/components/ErrataPanel';
+import MinePanel from 'sutra-shared/components/MinePanel';
+import MastersPanel from 'sutra-shared/components/MastersPanel';
+import MasterDetail from 'sutra-shared/components/MasterDetail';
 import TitleBar from 'sutra-shared/components/TitleBar';
 import StatusBar from 'sutra-shared/components/StatusBar';
 import UpdateDialog from 'sutra-shared/components/UpdateDialog';
@@ -111,11 +109,20 @@ export default function App() {
   /** 当前所读之篇（正文分块装载，见下） */
   const currentId = route.kind === 'doc' ? route.id : null;
 
-  // ── 热度：开启某篇正文时，本机阅读次数 +1 ──────────────
+  // ── 热度：开启某篇正文时，本机阅读次数 +1；且记入「最近阅读」──
   // 依「当前篇目 id 变化」记之（fire-and-forget，不阻塞阅读）。
+  //
+  // ⚠ **只取其「最近阅读」一项入 state** —— 返归者乃 Rust 侧之全量状态，
+  // 若整体覆之，则并发之批注／纠错写入或被陈旧者所掩
+  // （故仅取所需之一项，余者仍旧）。
   useEffect(() => {
     if (!currentId) return;
-    api.bumpHot(currentId).catch(() => {});
+    api
+      .bumpHot(currentId)
+      .then((next) =>
+        setLocal((prev) => ({ ...prev, recentReads: next.recentReads ?? [] })),
+      )
+      .catch(() => {});
   }, [currentId]);
 
   // ── 检索 ────────────────────────────────────────────────────
@@ -265,6 +272,8 @@ export default function App() {
 
   /** 分享之忙闲（海报生成约一至二秒，防重复触发） */
   const shareBusyRef = useRef(false);
+  /** 分享之忙闲（供「我的 · 分享」之钮禁用之） */
+  const [shareBusy, setShareBusy] = useState(false);
 
   /**
    * 分享整个应用 —— 先归首页而截图（分享毕仍归原页）。
@@ -275,6 +284,7 @@ export default function App() {
   const onShareApp = useCallback(async () => {
     if (shareBusyRef.current) return;
     shareBusyRef.current = true;
+    setShareBusy(true);
     const wasHome = route.kind === 'home';
     try {
       if (!wasHome) {
@@ -289,6 +299,7 @@ export default function App() {
       alert(t('reader.shareFail', { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       shareBusyRef.current = false;
+      setShareBusy(false);
       if (!wasHome) back();
     }
   }, [route.kind, navigate, back, t]);
@@ -527,8 +538,6 @@ export default function App() {
         map.set(c.slug, n);
       } else if (c.slug === 'tripitaka') {
         map.set(c.slug, docs.length);
-      } else if (c.slug === 'chan') {
-        map.set(c.slug, docs.filter((d) => d.division === '诸宗部').length);
       } else {
         map.set(
           c.slug,
@@ -552,7 +561,6 @@ export default function App() {
         .filter((d): d is DocMeta => Boolean(d));
     }
     if (col.slug === 'tripitaka') return docs;
-    if (col.slug === 'chan') return docs.filter((d) => d.division === '诸宗部');
     // 「近代著作」栏目已删（其成员 YP／TX 两藏因版权原因整体移除）
     return [];
   }, [route, docs]);
@@ -562,11 +570,6 @@ export default function App() {
     return slug ? collectionBySlug(slug) : undefined;
   }, [route, lastCollection]);
 
-  const shelfCount = Object.keys(local.shelf).length;
-  /** 已读之篇数（进度大于 0 者） */
-  const readCount = Object.values(local.progress).filter((p) => p > 0).length;
-  const notesCount = Object.values(local.annotations).reduce((n, l) => n + l.length, 0);
-  const errataCount = Object.values(local.errata ?? {}).reduce((n, l) => n + l.length, 0);
 
   if (!ready) {
     return (
@@ -637,19 +640,9 @@ export default function App() {
         onQueryChange={onQueryChange}
         onFocusSearch={focusSearch}
         onSubmitSearch={onSubmitSearch}
-        onOpenShelf={() => navigate({ kind: 'shelf' })}
-        onOpenRead={() => navigate({ kind: 'read' })}
-        onOpenHot={() => navigate({ kind: 'hot' })}
-        onOpenNotes={() => navigate({ kind: 'notes' })}
-        onOpenErrata={() => navigate({ kind: 'errata' })}
-        onShare={onShareApp}
         onOpenSuggest={() => navigate({ kind: 'suggest' })}
         /* 基本功能服务之下不提供「建议提交」（其须联网） */
         showSuggest={serviceMode === 'full'}
-        shelfCount={shelfCount}
-        readCount={readCount}
-        notesCount={notesCount}
-        errataCount={errataCount}
         onExportMy={onExportMy}
         onCheckUpdate={() => {
           /* 「版本与更新」已改为**离线**（不请求网络，只列当前版本
@@ -684,8 +677,22 @@ export default function App() {
               corpus={corpus}
               docs={docs}
               counts={counts}
+              local={local}
               onNavigate={navigate}
               onExpandAlbums={expandAlbums}
+            />
+          )}
+
+{route.kind === 'masters' && (
+            <MastersPanel onOpenMaster={(slug) => navigate({ kind: 'master', slug })} onNavigate={navigate} />
+          )}
+
+          {route.kind === 'master' && (
+            <MasterDetail
+              slug={route.slug}
+              onOpenMaster={(slug) => navigate({ kind: 'master', slug })}
+              onNavigate={navigate}
+              onOpenDoc={openDoc}
             />
           )}
 
@@ -762,13 +769,16 @@ export default function App() {
             />
           )}
 
-          {route.kind === 'shelf' && (
-            <ShelfPanel
+          {route.kind === 'mine' && (
+            <MinePanel
+              tab={route.tab}
+              onTabChange={(tab) => navigate({ kind: 'mine', tab })}
               docs={docs}
               local={local}
               onOpenDoc={openDoc}
-              onRemove={toggleShelf}
-              onExport={async (ids: string[]) => {
+              onOpenDocAt={openDocAt}
+              onRemoveShelf={toggleShelf}
+              onExportShelf={async (ids: string[]) => {
                 const { save } = await import('@tauri-apps/plugin-dialog');
                 const path = await save({
                   filters: [{ name: 'Markdown', extensions: ['md'] }],
@@ -783,24 +793,8 @@ export default function App() {
                   }),
                 );
               }}
-            />
-          )}
-
-          {route.kind === 'read' && (
-            <ReadPanel docs={docs} local={local} onOpenDoc={openDoc} />
-          )}
-
-          {route.kind === 'hot' && (
-            <HotPanel docs={docs} onOpenDoc={openDoc} />
-          )}
-
-          {route.kind === 'notes' && (
-            <NotesPanel
-              docs={docs}
-              local={local}
-              onOpenDoc={openDoc}
-              onRemove={removeAnnotation}
-              onExport={async () => {
+              onRemoveAnnotation={removeAnnotation}
+              onExportNotes={async () => {
                 const { save } = await import('@tauri-apps/plugin-dialog');
                 const path = await save({
                   filters: [{ name: 'Markdown', extensions: ['md'] }],
@@ -809,15 +803,8 @@ export default function App() {
                 const res = await api.exportAnnotations(path);
                 alert(t('export.done.notes', { n: res.docs, path: res.path }));
               }}
-            />
-          )}
-
-          {route.kind === 'errata' && (
-            <ErrataPanel
-              local={local}
-              onOpenDoc={openDocAt}
-              onRemove={removeErrata}
-              onExport={async () => {
+              onRemoveErrata={removeErrata}
+              onExportErrata={async () => {
                 const { save } = await import('@tauri-apps/plugin-dialog');
                 const path = await save({
                   filters: [{ name: 'Markdown', extensions: ['md'] }],
@@ -826,6 +813,8 @@ export default function App() {
                 const res = await api.exportErrata(path);
                 alert(t('export.done.errata', { n: res.docs, path: res.path }));
               }}
+              onShare={onShareApp}
+              shareBusy={shareBusy}
             />
           )}
 

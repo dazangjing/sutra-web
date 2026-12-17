@@ -54,6 +54,9 @@ const PY_CHECKS = [
   // 曩者 Python 侧无任何断言，而其恰为**写索引者** —— 漂移若发生在
   // 此侧，读者所见即「检索不出某些词」，而另两端之测试皆绿。
   'packages/sutra-shared/scripts/test_tokenize.py',
+  // **祖师图谱之法脉校验** —— A 之 disciples 含 B，则 B 之 teachers
+  // 须含 A（反之亦然）；否则法脉之图有断线（师徒单向，不可通）。
+  'packages/sutra-shared/scripts/check-masters.py',
 ];
 
 let failed = 0;

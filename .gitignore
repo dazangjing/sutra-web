@@ -104,3 +104,10 @@ github-token.txt
 # 可由 CBETA 源重新生成，体积数 MB，入库无益。
 sutra_lib_tool/outputs/
 sutra_lib_tool/_analysis/*.json
+
+# 构建期之缓存（高德渲染、自然地球下载等；皆可重取，不入库）
+.cache/
+
+# 行迹图之 PNG 原图（构建期产物，33 MB；应用内所用之 WebP 则入库）
+docs/journey-maps/
+docs/journey-maps.zip

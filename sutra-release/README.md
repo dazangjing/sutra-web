@@ -7,19 +7,30 @@
 <https://www.yuezangjing.com>；站点依浏览器信息自动识别本机系统，直呈相应安装包。
 本 README 内容与站点「全部安装包」「大藏经概要」各节保持一致 —— 改其一须改其二。
 
-## 一、下载地址（当前版本 v1.0.3）
+## 一、下载地址（当前版本 v1.0.4）
 
 **首选：百度网盘** —— 全量安装包（文件名 `yuezang_dist`，提取码 `dywe`）：
 
 <https://pan.baidu.com/s/1ojfNYdX7Zm1vaUSOplV_cQ?pwd=dywe>
 
-亦可自 [GitHub Release](https://github.com/dazangjing/sutra-web/releases) 取各平台直链；
-站点清单由 `pages.yml` 自该源动态生成，线上以站点为准。发布新版本时同步更新本节。
+亦可直接下载 v1.0.4 安装包：
+
+| 平台 | GitHub 下载地址 |
+| --- | --- |
+| macOS | [sutra-macos-arm64-jk-v1.0.4.dmg](https://github.com/dazangjing/sutra-web/releases/download/v1.0.4/sutra-macos-arm64-jk-v1.0.4.dmg) |
+| Windows | [sutra-windows-x64-jk-v1.0.4.exe](https://github.com/dazangjing/sutra-web/releases/download/v1.0.4/sutra-windows-x64-jk-v1.0.4.exe) |
+| Android | [sutra-android-universal-jk-v1.0.4.apk](https://github.com/dazangjing/sutra-web/releases/download/v1.0.4/sutra-android-universal-jk-v1.0.4.apk) |
+| iOS | [sutra-ios-arm64-jk-v1.0.4.ipa](https://github.com/dazangjing/sutra-web/releases/download/v1.0.4/sutra-ios-arm64-jk-v1.0.4.ipa) |
+| 鸿蒙 | [sutra-ohos-universal-jk-v1.0.4.app.zip](https://github.com/dazangjing/sutra-web/releases/download/v1.0.4/sutra-ohos-universal-jk-v1.0.4.app.zip) |
+
+发布站清单由 `pages.yml` 自 GitHub Release 动态生成，线上以站点为准。
 
 ⚠ **体积单位为十进制 MB（SI，1 MB = 1,000,000 字节）** —— 与 F-Droid
 官方仓库之 `repo/index.xml` 同口径（其 1494.8 MB 亦然），故可直接比。
 
-⚠ **本节之包名、体积与 SHA-256 皆取自已发布之 Release**（`v1.0.3`，
+### v1.0.3 已发布资产记录
+
+⚠ **下列包名、体积与 SHA-256 皆取自已发布之 Release**（`v1.0.3`，
 发布于 2026-12-11）—— 即读者**实际下载到**之物；
 本地产物（`dist/`）每次重建皆有微差（签名与打包时间戳），
 故不可用本地之哈希充数。
@@ -85,14 +96,14 @@ SHA-256 校验（**取自 GitHub Release 资产之 `digest` 字段**，
 
 - **繁简三钮** —— 工具条「简体／繁體／对照」直选，默认简体；对照为简繁双栏并排。
 - **离线全文检索** —— 单字级倒排索引（`index.bin`），长词主导、字段加权，毫秒级。
-- **分类与专辑** —— 两大固定分类（大藏经／禅宗）与 15 个专辑，同为一级。
+- **分类与专辑** —— 大藏经（全藏）与 15 个专辑（宗门），同为一级。
 - **阅读工具** —— 书架、进度续读、批注摘录、划线、纠错，皆存本地。
 - **双主题** —— 墨夜 ↔ 素白，正文对比 15.6:1（WCAG AAA）。
 - **全文导出** —— 渲染打印版存为 PDF（篇末附版权声明）；移动端经系统分享。
 
 ![首页预览](preview-home.jpg)
 
-*首页 —— 两大固定分类与专辑平级陈列*
+*首页 —— 全藏与宗门平级陈列*
 
 ![阅读页预览](preview-reading.jpg)
 

@@ -1948,12 +1948,15 @@ def main() -> int:
 
     # ── 站点图片（关于页之微信二维码）─────────────────────────
     # 非正文资源，故不在 assets_dir / wanted 之内，另行复制。
-    site_img = root / "sutra-desktop" / "public" / "images" / "wechat.png"
-    if site_img.is_file():
-        dst = out_dir / "assets" / "site" / "wechat.png"
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(site_img, dst)
-        print("站点图片：已复制 assets/site/wechat.png")
+    # ⚠ **两端之文件名皆用 ASCII** —— 桌面端以 `asset://` 协议取之，
+    #   非 ASCII 之名须经 URL 编码，易生意外（故不用中文名）。
+    for site_name in ("wechat.png", "wechat-group.webp"):
+        site_img = root / "sutra-desktop" / "public" / "images" / site_name
+        if site_img.is_file():
+            dst = out_dir / "assets" / "site" / site_name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(site_img, dst)
+            print(f"站点图片：已复制 assets/site/{site_name}")
 
     # ── manifest ─────────────────────────────────────────────
     #

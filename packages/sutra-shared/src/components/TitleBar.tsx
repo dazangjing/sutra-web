@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { ACCENT_VAR } from '../lib/collections.ts';
 import { LOCALES, setLocale, useLocale, useT } from '../i18n/index.ts';
 import type { Locale } from '../i18n/index.ts';
-import type { Route } from '../lib/types.ts';
+import { sameRoute, type Route } from '../lib/types.ts';
 import { useIsNarrow } from '../lib/use-media-query.ts';
 import type { ServiceMode } from '../lib/service-mode.ts';
 
@@ -55,22 +55,13 @@ interface Props {
    * 故两端皆传之（移动端尤须 —— 软键盘之「搜索」键即由此）。
    */
   onSubmitSearch?: (q: string) => void;
-  onOpenShelf: () => void;
-  /** 开启「已读」通览 */
-  onOpenRead: () => void;
-  /** 开启「大家热读」通览 */
-  onOpenHot: () => void;
-  onOpenNotes: () => void;
-  /** 开启纠错通览 */
-  onOpenErrata: () => void;
   /**
-   * 分享整个应用（首页实景 + 公众号二维码 + 网址）
+   * 开启建议提交页
    *
-   * 父组件司其实现（须先回首页而截图，故涉路由）——
-   * 共享层只置其钮。
+   * ⚠ **顶栏之工具组唯余此钮** —— 大家热读／书架／已读／批注／纠错／
+   * 分享六者之入口在**「我的」**（一级目录，其下分六 tab），
+   * 故此处不传其回调（共享层亦无其钮）。
    */
-  onShare: () => void;
-  /** 开启建议提交页 */
   onOpenSuggest: () => void;
   /**
    * 是否显示「建议」入口（缺省显之）。
@@ -96,12 +87,6 @@ interface Props {
   onServiceModeChange?: (m: ServiceMode) => void;
   /** 「隐私声明」（设置下拉菜单项；不传则不陈此项） */
   onOpenPrivacy?: () => void;
-  shelfCount: number;
-  /** 已读之篇数 */
-  readCount: number;
-  notesCount: number;
-  /** 纠错总数 */
-  errataCount: number;
   /** 检索输入框（供 ⌘K 聚焦） */
   inputRef: RefObject<HTMLInputElement>;
   /**
@@ -134,6 +119,14 @@ interface Props {
    * 取 `route.kind` 即可 —— 文档页时改由 `activeSlug` 判所属集合。
    */
   routeKind?: Route['kind'];
+  /**
+   * **当前路由之全**（用于「我的」五目之精确高亮）。
+   *
+   * `routeKind` 不足以辨「我的」之五目 —— 彼五者皆为 `kind: 'mine'`，
+   * 唯 `tab` 异，故须以 `sameRoute` 比之（传 `route` 即得此能）。
+   * 不传则退化为「同 kind 即高亮」（旧法）。
+   */
+  route?: Route;
   /** 正文页所承之集合（回溯其一级目录之高亮） */
   activeSlug?: string | null;
   /**
@@ -185,12 +178,6 @@ export default function TitleBar({
   onQueryChange,
   onFocusSearch,
   onSubmitSearch,
-  onOpenShelf,
-  onOpenRead,
-  onOpenHot,
-  onOpenNotes,
-  onOpenErrata,
-  onShare,
   onOpenSuggest,
   showSuggest = true,
   onExportMy,
@@ -199,10 +186,6 @@ export default function TitleBar({
   serviceMode = 'full',
   onServiceModeChange,
   onOpenPrivacy,
-  shelfCount,
-  readCount,
-  notesCount,
-  errataCount,
   inputRef,
   toc = [],
   onTocSelect,
@@ -210,6 +193,7 @@ export default function TitleBar({
   onNavigate,
   compact = false,
   routeKind = 'home',
+  route,
   activeSlug = null,
   openMoreSignal = 0,
 }: Props) {
@@ -490,6 +474,9 @@ export default function TitleBar({
    *
    * 文档页时无法自路由直知所属集合，故以 `activeSlug` 判 ——
    * 与左侧菜单（`Sidebar`）同一判法。
+   *
+   * ⚠ **「我的」之五目须比其 `tab`** —— 彼五者同为 `kind: 'mine'`，
+   * 若仅比 kind，则五目皆显 active。故有 `route` 时以 `sameRoute` 判之。
    */
   const isNavActive = (r: Route) => {
     if (r.kind === 'collection') {
@@ -499,13 +486,22 @@ export default function TitleBar({
       if (routeKind !== 'collection' && routeKind !== 'doc') return false;
       return activeSlug === r.slug;
     }
+    if (route) return sameRoute(r, route);
     return r.kind === routeKind;
   };
 
   /**
+   * 当前路由是否落在某组之内（组之题亦随之高亮）。
+   *
+   * 「我的」与「专辑」皆组 —— 读者身在其中时，组之题当示其在焉。
+   */
+  const groupHolds = (item: TitleBarNavItem): boolean =>
+    item.kind === 'group' && item.children.some((c) => isNavActive(c.route));
+
+  /**
    * 窄屏（移动端）「更多」下拉之构成。
    *
-   * 手机之宽不足以陈顶栏之六工具与一级目录之六项，故二者皆并入此：
+   * 手机之宽不足以陈顶栏之六工具与一级目录之七项，故二者皆并入此：
    * 上为**一级目录**（自左侧菜单移来），下为**功能**（顶栏工具）。
    *
    * 目录中可含可展开之组（专辑）—— 组本身不可点（盖其非一集合），
@@ -671,6 +667,7 @@ export default function TitleBar({
           label: item.label,
           glyph: item.glyph,
           group: item,
+          active: groupHolds(item),
           expanded: moreExpanded[item.key] ?? false,
           onClick: () =>
             setMoreExpanded((prev) => ({ ...prev, [item.key]: !prev[item.key] })),
@@ -693,16 +690,14 @@ export default function TitleBar({
   /**
    * 窄屏「更多」下拉中之功能项（自顶栏工具组移来）。
    *
-   * 与宽屏之工具组同序、同名、同计数，俾两端语义一致。
+   * ⚠ **大家热读／书架／已读／批注／纠错／分享不在此处** ——
+   * 六者之入口在**「我的」**（一级目录，其下分六 tab）；
+   * 顶栏既陈一级目录之通览，复陈此六之快捷钮则冗，
+   * 且挤占顶栏之地（窄屏尤甚）。
+   * 今此组唯余「建议」（提交建议，与本地之记录无涉，故仍在顶栏）。
    * 「建议」一项可由 `showSuggest` 隐去（鸿蒙端不显）。
    */
   const moreTools: { key: string; label: string; count?: number; onClick: () => void }[] = [
-    { key: 'hot', label: t('titlebar.hot'), onClick: onOpenHot },
-    { key: 'shelf', label: t('titlebar.shelf'), count: shelfCount, onClick: onOpenShelf },
-    { key: 'read', label: t('titlebar.read'), count: readCount, onClick: onOpenRead },
-    { key: 'notes', label: t('titlebar.notes'), count: notesCount, onClick: onOpenNotes },
-    { key: 'errata', label: t('titlebar.errata'), count: errataCount, onClick: onOpenErrata },
-    { key: 'share', label: t('titlebar.share'), onClick: onShare },
     { key: 'suggest', label: t('titlebar.suggest'), onClick: onOpenSuggest },
   ].filter((it) => showSuggest || it.key !== 'suggest');
 
@@ -766,7 +761,12 @@ export default function TitleBar({
   );
 
   /**
-   * 顶栏之工具组（大家热读／书架／已读／批注／纠错／建议）。
+   * 顶栏之工具组（**建议**与**卷品目录**）。
+   *
+   * ⚠ **大家热读／书架／已读／批注／纠错／分享不在此处** ——
+   * 六者之入口在**「我的」**（一级目录，其下分六 tab）。
+   * 顶栏既陈一级目录之通览（左栏或窄屏之通览条），
+   * 复陈此六之快捷钮则冗，且挤占顶栏之地。
    *
    * **平板而顶栏之地不足者，折入「更多」** —— 此时本组移置于
    * **量测容器**之内（脱流而裁剪，不碍版面），以量其自然宽：
@@ -776,39 +776,6 @@ export default function TitleBar({
    */
   const toolsNode = (
     <div className="titlebar-tools" ref={toolsRef}>
-      <button
-        type="button"
-        className="titlebar-tool"
-        onClick={onOpenHot}
-        title={t('titlebar.hot.title')}
-      >
-        <span className="serif">{t('titlebar.hot')}</span>
-      </button>
-      <button type="button" className="titlebar-tool" onClick={onOpenShelf} title={t('titlebar.shelf')}>
-        <span className="serif">{t('titlebar.shelf')}</span>
-        {shelfCount > 0 && <span className="titlebar-tool-count">({shelfCount})</span>}
-      </button>
-      <button
-        type="button"
-        className="titlebar-tool"
-        onClick={onOpenRead}
-        title={t('titlebar.read.title')}
-      >
-        <span className="serif">{t('titlebar.read')}</span>
-        {readCount > 0 && <span className="titlebar-tool-count">({readCount})</span>}
-      </button>
-      <button type="button" className="titlebar-tool" onClick={onOpenNotes} title={t('titlebar.notes')}>
-        <span className="serif">{t('titlebar.notes')}</span>
-        {notesCount > 0 && <span className="titlebar-tool-count">({notesCount})</span>}
-      </button>
-      <button type="button" className="titlebar-tool" onClick={onOpenErrata} title={t('titlebar.errata')}>
-        <span className="serif">{t('titlebar.errata')}</span>
-        {errataCount > 0 && <span className="titlebar-tool-count">({errataCount})</span>}
-      </button>
-      {/* 分享：分享整个应用（首页实景 + 公众号二维码 + 网址） */}
-      <button type="button" className="titlebar-tool" onClick={onShare} title={t('titlebar.share.title')}>
-        <span className="serif">{t('titlebar.share')}</span>
-      </button>
       {showSuggest && (
         <button
           type="button"
@@ -922,7 +889,7 @@ export default function TitleBar({
       </div>
 
       {/* 窄屏：顶栏「通览」—— 一级目录自左至右平陈
-          （首页、大藏经、入门、禅宗、专辑、关于），
+          （首页、大藏经、我的、入门、禅宗、专辑、关于），
           宽度不足者折入右侧之「更多」下拉。
 
           ⚠ **须在品牌之后、工具组之前** —— 一级目录乃读者之主干，
@@ -962,14 +929,20 @@ export default function TitleBar({
                   <span className="serif">{item.label}</span>
                 </button>
               ) : (
-                /* 组（专辑）：点之展其下拉，列诸专辑 */
+                /* 组（专辑／我的）：点之展其下拉，列其下诸项 */
                 <div key={item.key} ref={inlineGroupRef} className="titlebar-nav-group">
                   <button
                     type="button"
-                    className={`titlebar-nav-item${inlineGroupOpen ? ' is-open' : ''}`}
+                    className={`titlebar-nav-item${inlineGroupOpen ? ' is-open' : ''}${
+                      groupHolds(item) ? ' is-active' : ''
+                    }`}
                     onClick={() => setInlineGroupOpen((v) => !v)}
                     aria-expanded={inlineGroupOpen}
-                    title={t('titlebar.albumGroup', { label: item.label })}
+                    title={
+                      item.key === 'mine'
+                        ? t('titlebar.mineGroup', { label: item.label })
+                        : t('titlebar.albumGroup', { label: item.label })
+                    }
                   >
                     <span className="serif">{item.label}</span>
                     <svg viewBox="0 0 10 6" width="8" height="5" aria-hidden="true">
@@ -1132,11 +1105,10 @@ export default function TitleBar({
 
               {/* 功能（自顶栏工具组移来）—— 平板上工具平陈于顶栏，故不复陈于此；
                   唯平板而顶栏实不容之者（`toolsInline` 为假）方陈于此。
-                  ⚠ **此组置于「外观与语言」之上** —— 工具（书架／热读／已读）
-                  之用频于主题与语种，且下拉之高度有限（`max-height` 所限），
-                  置于其下则「书架」落于折叠线之下而不可达
-                  （AGC 机器检测曾报「平板上『收藏』按钮无法正常工作」）。 */}
-              {!toolsInline && (
+                  ⚠ **此组置于「外观与语言」之上** —— 俾其项在一眼可及之处。
+                  ⚠ **组为空者不陈**（鸿蒙端无「建议」，则此组全空）——
+                  空组之标题（「功能」）孤悬，反成瑕疵。 */}
+              {!toolsInline && moreTools.length > 0 && (
               <div className="more-menu-group">
                 <div className="more-menu-title">{t('titlebar.nav.func')}</div>
                 {moreTools.map((it) => (

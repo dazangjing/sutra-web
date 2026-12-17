@@ -226,7 +226,7 @@ export function t(key: string, vars?: Record<string, string | number>): string {
  * 故可作 `useMemo` 之依赖 —— 如导航项之类须依语言重算者，
  * 以 `[t]` 为依赖即得。
  *
- * 用法：`const t = useT();`　而后 `t('titlebar.shelf')`。
+ * 用法：`const t = useT();`　而后 `t('nav.home')`。
  */
 export function useT(): (key: string, vars?: Record<string, string | number>) => string {
   const version = useSyncExternalStore(subscribe, getVersion, getVersion);

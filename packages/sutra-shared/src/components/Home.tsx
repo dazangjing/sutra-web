@@ -3,13 +3,15 @@ import { useT } from '../i18n/index.ts';
 import { collections } from '../lib/collections.ts';
 import { useSpacePaging } from '../lib/space-paging.ts';
 import { computeDivisionRows, computeGroupStats, GROUP_I18N_KEY } from '../lib/stats.ts';
-import type { CorpusInfo, DocMeta, Route } from '../lib/types.ts';
+import type { CorpusInfo, DocMeta, LocalState, Route } from '../lib/types.ts';
 import ImageMark from './ImageMark';
 
 interface Props {
   corpus: CorpusInfo | null;
   docs: DocMeta[];
   counts: Map<string, number>;
+  /** 本地状态（取「最近阅读」，以显续读之篇） */
+  local: LocalState;
   onNavigate: (r: Route) => void;
   /** 展开侧栏之专辑组 */
   onExpandAlbums: () => void;
@@ -28,10 +30,17 @@ interface Props {
  * 文案皆取自共享层之 i18n，故随界面语言而变；
  * 「引文」（VERSE）则为**经文引用**，不作国际化（保留原文）。
  */
+/**
+ * HERO 之诸钮
+ *
+ * ⚠ **「检索目录」之钮已删** —— 曩者其三钮（开始阅读／藏经统计／检索目录），
+ * 然「检索」之功已由**顶栏之检索框**任之（读者于任何页皆可检索），
+ * 首页复设一钮乃重复。今以其位**易为「续读」**——
+ * 陈读者**最近阅读之 TOP1**（点之即续读该篇）。
+ */
 const HERO_ACTIONS: { labelKey: string; kind: 'primary' | 'ghost'; route?: Route }[] = [
   { labelKey: 'home.cta.read', kind: 'primary', route: { kind: 'collection', slug: 'tripitaka' } },
   { labelKey: 'home.cta.stats', kind: 'ghost' },
-  { labelKey: 'home.cta.search', kind: 'ghost' },
 ];
 
 /** 引文：经文原文，不作国际化 */
@@ -47,7 +56,14 @@ const ACCENT: Record<string, string> = {
   slate: 'var(--yzj-ink-3)',
 };
 
-export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums }: Props) {
+export default function Home({
+  corpus,
+  docs,
+  counts,
+  local,
+  onNavigate,
+  onExpandAlbums,
+}: Props) {
   const t = useT();
   const pageRef = useRef<HTMLDivElement>(null);
   // 空格＝首页向下翻一页（一屏），Shift+空格 向上（见 space-paging.ts）
@@ -67,6 +83,24 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
     () => docs.filter((d) => d.guide).slice(0, 8),
     [docs],
   );
+
+  /**
+   * **续读之篇** —— 读者最近阅读之 TOP1。
+   *
+   * 「最近阅读」之表由近及远（读者开启某篇即前移其位），
+   * 故其首一篇即 TOP1；语料中已无者（版本更迭而删其篇）则跳过。
+   *
+   * 点之即续读该篇（正文自动复其已读之位，见 `ReaderCore` 之
+   * 「篇目切换：滚回上次读到的位置」）。
+   */
+  const resumeDoc = useMemo(() => {
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    for (const r of local.recentReads ?? []) {
+      const d = byId.get(r.id);
+      if (d) return d;
+    }
+    return null;
+  }, [docs, local.recentReads]);
 
   /**
    * 归类名之译文 —— 归类（经／律／论…）在 `DIVISION_GROUP` 中为中文，
@@ -132,8 +166,6 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                         behavior: 'smooth',
                         block: 'start',
                       });
-                    } else if (a.labelKey === 'home.cta.search') {
-                      onNavigate({ kind: 'search' });
                     }
                   }}
                 >
@@ -152,6 +184,23 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
                   )}
                 </button>
               ))}
+
+              {/*
+                「续读」——**最近阅读之 TOP1**。
+                点之即续读该篇（正文自动复其已读之位）。
+                无阅读记录者则不显此钮（免一不能点之钮）。
+              */}
+              {resumeDoc && (
+                <button
+                  type="button"
+                  className="home-action is-resume"
+                  onClick={() => onNavigate({ kind: 'doc', id: resumeDoc.id })}
+                  title={resumeDoc.title}
+                >
+                  <span className="home-resume-label">{t('home.cta.resume')}</span>
+                  <span className="home-resume-title">{resumeDoc.title}</span>
+                </button>
+              )}
             </div>
 
             <ul className="home-stats">
@@ -378,16 +427,17 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
             <span className="home-section-meta mono">{t('home.cats.legend')}</span>
           </div>
 
-          <div className="home-cat-grid">
+          {/* ⚠ **一级分类今唯「大藏经」一卡**（「禅宗」已并入宗门之禅宗）——
+              故令其横贯全幅，勿孤零零占一隅 */}
+          <div className={`home-cat-grid${fixed.length === 1 ? ' is-solo' : ''}`}>
             {fixed.map((col) => {
               const accent = ACCENT[col.accent] ?? ACCENT.jade;
               const count = counts.get(col.slug) ?? 0;
+              // ⚠ **一级分类今唯「大藏经」** —— 「禅宗」已并入宗门之禅宗
               const first = docs.filter((d) =>
                 col.slug === 'tripitaka'
                   ? true
-                  : col.slug === 'chan'
-                    ? d.division === '诸宗部'
-                    : d.canon.startsWith('YP') || d.canon.startsWith('TX'),
+                  : d.canon.startsWith('YP') || d.canon.startsWith('TX'),
               );
               return (
                 <article
@@ -436,7 +486,7 @@ export default function Home({ corpus, docs, counts, onNavigate, onExpandAlbums 
             })}
           </div>
 
-          {/* 专辑：与两大固定分类同为一级，故另起一段，同等分量陈之 */}
+          {/* 专辑（宗门）：与大藏经同为一级，故另起一段，同等分量陈之 */}
           <div className="home-albums">
             <div className="home-section-head home-section-head-sub">
               <h3>{t('home.albumsTitle')}</h3>

@@ -44,6 +44,32 @@ pub struct LocalState {
     /// 最后所读之篇（启动默认开首页，续读经侧栏「已读」）
     #[serde(default)]
     pub last_read: Option<LastRead>,
+    /// 最近阅读之篇（**最近者在前**；封顶 `RECENT_READS_MAX` 篇）
+    ///
+    /// 曩者唯记「最后所读之篇」（`last_read`，单一锚点）——
+    /// 一锚不足陈「最近阅读」之列表，故另记此表。
+    #[serde(default)]
+    pub recent_reads: Vec<LastRead>,
+}
+
+/// 「最近阅读」之表之封顶（保留最近之若干篇，余者弃之）。
+///
+/// ⚠ **须与前端之 `RECENT_READS_MAX` 同值**
+/// （`packages/sutra-shared/src/lib/recent-reads.ts`）——
+/// 桌面端之列表由本侧之表而来，两端同封顶方无参差。
+const RECENT_READS_MAX: usize = 50;
+
+/// 记入「最近阅读」——**最近者在前**。
+///
+/// 同篇再读则**移至其首而不复记**；表满则弃其末（最旧者）。
+///
+/// ⚠ **两端须同此一实现** —— 移动端之 JS 侧
+/// （`sutra-app/src/lib/api.ts` 之 `bumpHot`）依共享层之
+/// `touchRecent`，故列表之序两端必同。
+fn touch_recent(recent: &mut Vec<LastRead>, id: &str, now: i64) {
+    recent.retain(|r| r.id != id);
+    recent.insert(0, LastRead { id: id.to_string(), at: now });
+    recent.truncate(RECENT_READS_MAX);
 }
 
 /// 纠错：读者所指出之正文讹误。
@@ -278,7 +304,14 @@ fn toggle_shelf(id: String, state: State<'_, AppState>) -> Result<LocalState, St
 fn bump_hot(id: String, state: State<'_, AppState>) -> Result<LocalState, String> {
     {
         let mut local = corpus::lock(&state.local);
-        *local.hot.entry(id).or_insert(0) += 1;
+        *local.hot.entry(id.clone()).or_insert(0) += 1;
+        // **开篇即记入「最近阅读」** —— 读者开启某篇正文，
+        // 即其「最近阅读」也（与移动端同，见 `touch_recent`）。
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        touch_recent(&mut local.recent_reads, &id, now);
     }
     state.save_local()?;
     Ok(corpus::lock(&state.local).clone())
@@ -561,6 +594,8 @@ struct MyExport {
     annotations: HashMap<String, Vec<Annotation>>,
     errata: HashMap<String, Vec<Errata>>,
     last_read: Option<LastRead>,
+    /// 最近阅读之篇（最近者在前）—— 与前端 `renderLocalState` 同字段名
+    recent_reads: Vec<LastRead>,
 }
 
 /// Unix 秒 → ISO 8601（UTC，如 `2026-11-29T14:22:33Z`）。
@@ -607,6 +642,7 @@ fn export_my(path: String, state: State<'_, AppState>) -> Result<ExportResult, S
         annotations: local.annotations.clone(),
         errata: local.errata.clone(),
         last_read: local.last_read.clone(),
+        recent_reads: local.recent_reads.clone(),
     };
     let out = serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?;
     let bytes = out.len();

@@ -155,6 +155,75 @@ def keywords_of(sections: list[dict]) -> list[str]:
     return out
 
 
+#: 禅宗专辑所并入之部类（**旧一级「禅宗」分类之内容** —— 语料中凡属「诸宗部」者）
+CHAN_DIVISION = '诸宗部'
+#: 禅宗专辑中承载「诸宗部其余诸篇」之节题
+CHAN_EXTRA_SECTION = '十、诸宗部其余诸篇'
+
+
+def _corpus_index() -> pathlib.Path | None:
+    """简体语料之索引档（`sutra_md/index.json`）—— 定位经共享层。"""
+    try:
+        sys.path.insert(
+            0,
+            str(pathlib.Path(__file__).resolve().parents[2]
+                / 'packages' / 'sutra-shared' / 'scripts'),
+        )
+        from corpus_paths import resolve_corpus_root
+        root = resolve_corpus_root('sutra_md_zh')
+    except Exception:
+        return None
+    p = pathlib.Path(root) / 'sutra_md' / 'index.json'
+    return p if p.is_file() else None
+
+
+def chan_division_codes() -> list[str]:
+    """取语料中「诸宗部」之全部档号。
+
+    ⚠ **何以并入** —— 曩者一级目录有「禅宗」（固定分类），
+      其内容即「诸宗部」；今一级「禅宗」已删而并入宗门之「禅宗」，
+      故此部类之全部篇目须在禅宗专辑中见之 —— 否则读者有文而不得其门。
+    """
+    p = _corpus_index()
+    if p is None:
+        print('  · 语料索引不在，禅宗专辑不并「诸宗部」', file=sys.stderr)
+        return []
+    try:
+        d = json.loads(p.read_text(encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        print(f'  · 语料索引读不出（{e}），禅宗专辑不并「诸宗部」', file=sys.stderr)
+        return []
+    out: list[str] = []
+    for e in d.get('directories', []):
+        if CHAN_DIVISION not in str(e.get('dir', '')):
+            continue
+        for w in e.get('works', []):
+            iid = w.get('item_id')
+            if iid:
+                out.append(str(iid))
+    return out
+
+
+def merge_chan_division(a: dict) -> dict:
+    """禅宗专辑并入「诸宗部」之全部篇号
+
+    - **专题档所列者**仍在其原节（保其编次）；
+    - **诸宗部其余篇目**另成一节（`十、诸宗部其余诸篇`），
+      免其散入「其他」而失其序。
+    """
+    extra = chan_division_codes()
+    if not extra:
+        return a
+    have = set(a['codes'])
+    rest = [c for c in extra if c not in have]
+    if rest:
+        a['sections'] = list(a['sections']) + [
+            {'title': CHAN_EXTRA_SECTION, 'codes': rest},
+        ]
+        a['codes'] = list(a['codes']) + rest
+    return a
+
+
 def ts_string(s: str) -> str:
     """转为 TypeScript 字符串字面量。"""
     return json.dumps(s, ensure_ascii=False)
@@ -242,6 +311,13 @@ def main(argv=None) -> int:
             continue
         a = parse_album(f)
         a.update(meta)
+        if a['slug'] == 'chan-masters':
+            # 禅宗专辑并入「诸宗部」之全部（旧一级「禅宗」分类之内容）
+            before = len(a['codes'])
+            a = merge_chan_division(a)
+            if len(a['codes']) > before:
+                print(f'    ↳ 并「{CHAN_DIVISION}」{len(a["codes"]) - before} 部',
+                      file=sys.stderr)
         albums.append(a)
         print(f'  · {name:10s} {len(a["codes"]):4d} 部　{len(a["sections"])} 节')
 

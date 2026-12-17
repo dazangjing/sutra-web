@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '../i18n/index.ts';
 import { ACCENT_VAR } from '../lib/collections.ts';
-import { buildNav } from '../lib/nav.ts';
-import type { Route } from '../lib/types.ts';
+import { buildNav, type NavItem } from '../lib/nav.ts';
+import { sameRoute, type Route } from '../lib/types.ts';
 
 interface Props {
   route: Route;
@@ -18,8 +18,8 @@ interface Props {
 /**
  * 左侧一级目录
  *
- * 六项：首页、大藏经、入门、禅宗、专辑、关于。
- * 「专辑」可展开为二级；其余直达内容区。
+ * 七项：首页、大藏经、我的、入门、禅宗、专辑、关于。
+ * 「我的」与「专辑」可展开为二级；其余直达内容区。
  *
  * 可折叠：收起时仅余一窄条（字形与图标），鼠标移入即展开 ——
  * 如抽屉然，暂收而不失其用。
@@ -38,9 +38,11 @@ export default function Sidebar({
   const [collapsed, setCollapsed] = useState(false);
 
   // 当前路由落在某组之内时，展开该组
+  // （组内之项皆以 `sameRoute` 判之 —— 集合比其 slug，「我的」比其 tab）
   useEffect(() => {
-    if (route.kind !== 'collection') return;
-    const group = nav.find((n) => n.kind === 'group' && n.children.some((c) => c.route.kind === 'collection' && c.route.slug === route.slug));
+    const group = nav.find(
+      (n) => n.kind === 'group' && n.children.some((c) => sameRoute(c.route, route)),
+    );
     if (group && group.kind === 'group') {
       setExpanded((prev) => (prev[group.key] === false ? prev : { ...prev, [group.key]: true }));
     }
@@ -68,6 +70,10 @@ export default function Sidebar({
     if (route.kind === 'doc') return kind === 'collection' && slug === activeSlug;
     return route.kind === kind;
   };
+
+  /** 当前路由是否落在某组之内（组之题亦随之高亮） */
+  const groupHolds = (item: NavItem): boolean =>
+    item.kind === 'group' && item.children.some((c) => sameRoute(c.route, route));
 
   return (
     <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`}>
@@ -140,7 +146,7 @@ export default function Sidebar({
                   type="button"
                   className={`nav-item nav-group-toggle${
                     expanded[item.key] ? ' is-expanded' : ''
-                  }`}
+                  }${groupHolds(item) ? ' is-active' : ''}`}
                   onClick={() =>
                     setExpanded((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
                   }
@@ -158,7 +164,9 @@ export default function Sidebar({
                   <div className="nav-children">
                     {item.children.map((child) => {
                       const slug = child.route.kind === 'collection' ? child.route.slug : '';
-                      const active = isActive('collection', slug);
+                      /* 二级项之高亮：以 `sameRoute` 判之 ——
+                         集合比其 slug，「我的」之五目比其 tab。 */
+                      const active = sameRoute(child.route, route);
                       return (
                         <button
                           key={child.key}
@@ -170,9 +178,11 @@ export default function Sidebar({
                         >
                           <span className="sidebar-glyph">{child.glyph}</span>
                           <span className="sidebar-label">{child.label}</span>
-                          <span className="sidebar-count">
-                            {(counts.get(slug) ?? 0).toLocaleString('en-US')}
-                          </span>
+                          {child.route.kind === 'collection' && (
+                            <span className="sidebar-count">
+                              {(counts.get(slug) ?? 0).toLocaleString('en-US')}
+                            </span>
+                          )}
                         </button>
                       );
                     })}

@@ -1,0 +1,550 @@
+{
+  "damo": {
+    "name": "菩提达摩",
+    "expect": "达摩像 —— 少林寺「初祖」塑像照，或敦煌壁画「达摩渡江图」",
+    "authenticity": "后世想象之标准像（初祖无传写真容）",
+    "terms": [
+      "Bodhidharma portrait",
+      "達磨 肖像",
+      "Bodhidharma statue"
+    ],
+    "file": null,
+    "categories": [
+      "Bodhidharma",
+      "Daruma (Zen)"
+    ]
+  },
+  "huke": {
+    "name": "慧可",
+    "expect": "二祖慧可像 —— 少林寺二祖殿塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Hui Ke Chinese Buddhist monk",
+      "Second Patriarch Huike"
+    ],
+    "file": null,
+    "categories": [
+      "Huike (Buddhist monk)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "sengcan": {
+    "name": "僧璨",
+    "expect": "三祖僧璨像 —— 少林寺三祖殿塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Sengcan",
+      "Third Patriarch Sengcan"
+    ],
+    "file": null,
+    "categories": [
+      "Sengcan",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "daoxin": {
+    "name": "道信",
+    "expect": "四祖道信像 —— 少林寺四祖殿塑像；或黄梅四祖寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Daoxin",
+      "Fourth Patriarch Daoxin"
+    ],
+    "file": null,
+    "categories": [
+      "Daoxin (Buddhist monk)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "hongren": {
+    "name": "弘忍",
+    "expect": "五祖弘忍像 —— 黄梅五祖寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Hongren",
+      "Fifth Patriarch Hongren"
+    ],
+    "file": null,
+    "categories": [
+      "Hongren (Buddhist monk)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "huineng": {
+    "name": "惠能",
+    "expect": "六祖惠能像 —— 日本兴圣寺藏「六祖像」；或曹溪本《六祖坛经》扉页；或黄梅五祖寺塑像",
+    "authenticity": "后世想象之标准像（六祖之真容已不传）",
+    "terms": [
+      "Huineng",
+      "Sixth Patriarch Huineng",
+      "六祖 慧能"
+    ],
+    "file": null,
+    "categories": [
+      "Huineng",
+      "Sixth Patriarch"
+    ]
+  },
+  "shenxiu": {
+    "name": "神秀",
+    "expect": "神秀像 —— 少林寺藏「神秀禅师像」；或香山寺像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Shenxiu",
+      "神秀"
+    ],
+    "file": null,
+    "categories": [
+      "Shenxiu",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "deshan": {
+    "name": "德山宣鉴",
+    "expect": "德山宣鉴像 —— 澧州德山寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Deshan",
+      "徳山"
+    ],
+    "file": null,
+    "categories": [
+      "Deshan",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "longtan": {
+    "name": "龙潭崇信",
+    "expect": "龙潭崇信像 —— 京都龙潭寺（清凉寺）像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Longtan",
+      "龍潭"
+    ],
+    "file": null,
+    "categories": [
+      "Longtan (Chan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "mazu": {
+    "name": "马祖道一",
+    "expect": "马祖道一像 —— 江西洪州马祖岩（江西马祖岩道场）塑像；或京都ellow寺传",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Mazu Daoyi",
+      "馬祖 道一"
+    ],
+    "file": null,
+    "categories": [
+      "Mazu (Chan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "huairang": {
+    "name": "怀让",
+    "expect": "怀让像 —— 南岳怀让塑像；或日本黄檗山系之像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Huai Rang",
+      "懐譲"
+    ],
+    "file": null,
+    "categories": [
+      "Huai Rang",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "guishan": {
+    "name": "圭峰宗密",
+    "expect": "圭峰宗密像 —— 草堂寺（终南）塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Guishan",
+      "圭峰 宗密"
+    ],
+    "file": null,
+    "categories": [
+      "Guishan (Chan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "xuefeng": {
+    "name": "雪峰义存",
+    "expect": "雪峰义存像 —— 福州雪峰崇圣禅寺塑像；或《雪峰志》所载之图",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Xuefeng",
+      "雪峰 義存"
+    ],
+    "file": null,
+    "categories": [
+      "Xuefeng Yicun",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "xuan sha": {
+    "name": "玄沙师备",
+    "expect": "玄沙师备像 —— 福州玄沙寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Xuosha",
+      "玄沙 師備"
+    ],
+    "file": null,
+    "categories": [
+      "Xuosha",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "luohan": {
+    "name": "罗汉桂琛",
+    "expect": "（待定）",
+    "authenticity": "（待核）",
+    "terms": [
+      "罗汉桂琛"
+    ],
+    "file": null,
+    "categories": []
+  },
+  "fayan": {
+    "name": "法眼文益",
+    "expect": "法眼文益像 —— 杭州永明寺（径山）塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Fayan",
+      "法眼 文益"
+    ],
+    "file": null,
+    "categories": [
+      "Fayan Wenyi",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "yunmen": {
+    "name": "云门文偃",
+    "expect": "云门文偃像 —— 云门山千佛塔／云门寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Yunmen",
+      "雲門 文偃"
+    ],
+    "file": null,
+    "categories": [
+      "Yunmen Wenyan",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "gushan": {
+    "name": "鼓山神晏",
+    "expect": "鼓山神晏像 —— 福州鼓山涌泉寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Gushan",
+      "鼓山 神晏"
+    ],
+    "file": null,
+    "categories": [
+      "Gushan (Chan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "shizhao": {
+    "name": "招庆慧棱",
+    "expect": "招庆慧棱像 —— 泉州招庆寺（承天寺）塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Zhaoqing Huiling"
+    ],
+    "file": null,
+    "categories": [
+      "Zhaoqing",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "dongyan": {
+    "name": "洞岩可休",
+    "expect": "洞岩可休像 —— 越州洞岩寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Dongyan",
+      "洞岩"
+    ],
+    "file": null,
+    "categories": [
+      "Dongyan",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "ehu": {
+    "name": "鹅湖智孚",
+    "expect": "鹅湖智孚像 —— 铅山鹅湖寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Ehu",
+      "鵝湖 智孚"
+    ],
+    "file": null,
+    "categories": [
+      "Ehu (Chan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "baoji": {
+    "name": "宝彻",
+    "expect": "宝彻像 —— 韶州宝华山寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Baoche",
+      "寶徹"
+    ],
+    "file": null,
+    "categories": [
+      "Baoche",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "tianyi": {
+    "name": "天衣义怀",
+    "expect": "天衣义怀像 —— 杭州天衣寺（灵隐）塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Tianyi Yihuai",
+      "天衣 義懷"
+    ],
+    "file": null,
+    "categories": [
+      "Tianyi (Chan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "zhiyi": {
+    "name": "智顗",
+    "expect": "智顗像 —— 天台国清寺「智者大师」塑像；或日本天台宗之像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Zhiyi",
+      "智者 大師",
+      "智顗"
+    ],
+    "file": null,
+    "categories": [
+      "Zhiyi (538–597)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "huisi": {
+    "name": "慧思",
+    "expect": "慧思像 —— 南岳思大禅师像（湖南南岳）",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Huisi",
+      "思大禪師",
+      "慧思"
+    ],
+    "file": null,
+    "categories": [
+      "Huisi",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "guanding": {
+    "name": "灌顶",
+    "expect": "灌顶（章安）像 —— 国清寺塑像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Guanding",
+      "章安 灌頂"
+    ],
+    "file": null,
+    "categories": [
+      "Guanding",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "fali": {
+    "name": "法砺",
+    "expect": "法砺像 —— 洛阳法砺像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Fali",
+      "法砺"
+    ],
+    "file": null,
+    "categories": [
+      "Fali (monk)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "fazang": {
+    "name": "法藏",
+    "expect": "法藏像 —— 西安法界寺（终南）塑像；或《大唐西域记》所载西域像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Fazang",
+      "法藏 華嚴"
+    ],
+    "file": null,
+    "categories": [
+      "Fazang (Huayan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "chengguan": {
+    "name": "澄观",
+    "expect": "澄观像 —— 五台山显通寺／菩萨顶像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Chengguan",
+      "澄觀 華嚴"
+    ],
+    "file": null,
+    "categories": [
+      "Chengguan (Huayan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "zhiyan": {
+    "name": "智俨",
+    "expect": "智俨像 —— 终南山至相寺像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Zhiyan",
+      "智儼"
+    ],
+    "file": null,
+    "categories": [
+      "Zhiyan (Huayan)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "xuanzang": {
+    "name": "玄奘",
+    "expect": "玄奘像 —— 西安大慈恩寺玄奘像；或日本兴教寺（西安）玄奘像；或敦煌《玄奘西游记》图",
+    "authenticity": "**或为较可信之像**（玄奘有同时代供养像与墓塔之制）",
+    "terms": [
+      "Xuanzang",
+      "玄奘 画像",
+      "Xuanzang statue"
+    ],
+    "file": null,
+    "categories": [
+      "Xuanzang",
+      "Xuanzang portraits"
+    ]
+  },
+  "kuiji": {
+    "name": "窥基",
+    "expect": "窥基像 —— 西安大慈恩寺窥基像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Kuiji",
+      "窺基"
+    ],
+    "file": null,
+    "categories": [
+      "Kuiji",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "hanji": {
+    "name": "法冲",
+    "expect": "（待定）",
+    "authenticity": "（待核）",
+    "terms": [
+      "法冲"
+    ],
+    "file": null,
+    "categories": []
+  },
+  "jizang": {
+    "name": "吉藏",
+    "expect": "吉藏像 —— 西安实际寺／草堂寺像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Jizang",
+      "吉藏"
+    ],
+    "file": null,
+    "categories": [
+      "Jizang",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "falang": {
+    "name": "法朗",
+    "expect": "（待定）",
+    "authenticity": "（待核）",
+    "terms": [
+      "法朗"
+    ],
+    "file": null,
+    "categories": []
+  },
+  "huiyuan": {
+    "name": "慧远",
+    "expect": "慧远像 —— 庐山东林寺像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Huiyuan",
+      "慧遠 廬山"
+    ],
+    "file": null,
+    "categories": [
+      "Huiyuan (monk)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "daoxuan": {
+    "name": "道宣",
+    "expect": "道宣像 —— 西安净业寺道宣律师像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Daoxuan",
+      "道宣"
+    ],
+    "file": null,
+    "categories": [
+      "Daoxuan",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "yixing": {
+    "name": "一行",
+    "expect": "一行像 —— 长安大善寺一行像；或天台山国清寺像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Yixing",
+      "一行"
+    ],
+    "file": null,
+    "categories": [
+      "Yixing (monk)",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "shanwuyou": {
+    "name": "善无畏",
+    "expect": "善无畏像 —— 长安大兴善寺像；或印度乌荼／行教之地之像",
+    "authenticity": "后世想象之标准像",
+    "terms": [
+      "Shanwuyou",
+      "善無畏"
+    ],
+    "file": null,
+    "categories": [
+      "Shanwuyou",
+      "Chinese Buddhist monks"
+    ]
+  },
+  "puxian": {
+    "name": "普寂",
+    "expect": "（待定）",
+    "authenticity": "（待核）",
+    "terms": [
+      "普寂"
+    ],
+    "file": null,
+    "categories": []
+  }
+}
