@@ -159,7 +159,7 @@ jobs:
       # 故打包之前必验「读得出正文」。
       - name: Verify corpus readability
         working-directory: sutra-desktop/src-tauri
-        run: cargo test --release --test corpus_read
+        run: cargo test --release --test corpus_read_test
 
       # 只出 NSIS（.exe）—— MSI 走 WiX 单 CAB，上限 65535 文件，
       # 而语料包约 11.7 万文件，LGHT0306 必败（详见根 AGENTS.md「打包产物之规范」）
