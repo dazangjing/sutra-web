@@ -2,64 +2,31 @@
   app: {
     signingConfigs: [
       {
-        // 上架（AppGallery）之签名配置 —— **release 型**。
-        //
-        // **勿令其 `material` 之路径失效**，否则 hvigor 构建即报
-        // 「签名材料不存在」而中断。
-        //
-        // 材料之由来与安置：见仓库根 `keys/ohos/README.md`
-        // （自 AppGallery Connect 之「签名配置」下载之
-        //   release 密钥库 `.p12` 与发布证书 `.cer`，
-        //   连同 release profile `.p7b`，置于 `keys/ohos/`）。
-        //
-        // **版本须与 profile 一致**：profile 载 `version-name`，
-        // 与 `AppScope/app.json5` 之 `versionName` 不符者，
-        // 上架时报错 993「Profile文件非法」—— 此坑已踩，勿复。
-        //
-        // **材料之三件（2026-12-07 更新）**：
-        //   · `keys/ohos/yuezang_release_v1.p12` —— 本地生成之发布密钥库
-        //     （ECDSA P-256；别名 `yuezang`；口令见 `keys/keygen.md`：
-        //     默认 `yuezang_123`）—— 其 CSR 为 `keys/ohos/yuezang_harmony.csr`
-        //     （公钥已核与 p12 同源），上传 AGC 换取**发布证书**；
-        //   · `keys/ohos/yuezang_harmony.cer` —— 发布证书链（根＋中间＋叶，
-        //     须与 p12 之公钥配对）；
-        //   · `keys/ohos/harmony_1.0_Release.p7b` —— release profile
-        //     （其 `version-name` 须为 `1.0.1`，与包内一致）。
-        // **路径由 `build-ohos.mjs` 于构建时注入实际文件**（档名可自定），
-        // 故此处所填仅作默认值。
-        name: 'release',
-        type: 'HarmonyOS',
-        material: {
-          certpath: '../../keys/ohos/yuezang_harmony_v1.cer',
-          // 密钥库：`keys/ohos/yuezang_release_v1.p12`
-          // （发布证书正由此库之 CSR 签发，公钥已核一致）：
-          // 别名 `yuezang`，口令见 `keys/keygen.md`。
-          keyAlias: 'yuezang',
-          keyPassword: '0000001b3966380e270d9d17d4605d0fc5e26c336b9fc615022eea5050cd11bc918b7b23dea6aac9a10079',
-          profile: '../../keys/ohos/harmony_1.0_Release.p7b',
-          signAlg: 'SHA256withECDSA',
-          storeFile: '../../keys/ohos/yuezang_release_v1.p12',
-          storePassword: '0000001b3966380e270d9d17d4605d0fc5e26c336b9fc615022eea5050cd11bc918b7b23dea6aac9a10079',
-        },
+        "name": "release",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "/Users/jk/.ohos/config/release_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B88D237AD4EF85931822CF8062FBDF3E483145E387C979CF9580B916B4BF7DC2BBA28F24D134918",
+          "profile": "/Users/jk/.ohos/config/release_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/Users/jk/.ohos/config/release_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p12",
+          "storePassword": "0000001B2AFC2A945F5FA0C9518EEA4ADA329F0B818AD7FB74DDCB4C9591EC6492B9B97F98C2E00587B4DD"
+        }
       },
       {
-        // 本地调试之签名配置 —— **debug 型**（带 UDID 白名单）。
-        //
-        // 由 DevEco Studio 自动生成于 `~/.ohos/config/`，
-        // 供 `hdc install` 侧载调试；**不可用于上架**
-        // （AppGallery 拒收 debug 型 profile，报错 993）。
-        name: 'default',
-        type: 'HarmonyOS',
-        material: {
-          certpath: '/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.cer',
-          keyAlias: 'debugKey',
-          keyPassword: '0000001acceeeff4a1e7782f1c611420130cf423e92c89a4568cfd5092fb44eec344553a82710e381cbd',
-          profile: '/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p7b',
-          signAlg: 'SHA256withECDSA',
-          storeFile: '/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p12',
-          storePassword: '0000001acceeeff4a1e7782f1c611420130cf423e92c89a4568cfd5092fb44eec344553a82710e381cbd',
-        },
-      },
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001BD000820C8DC75D0A519B5AD3513DB00145D6BA9A830CB1E30C1539F0454D554A9A35ED193CB6BD",
+          "profile": "/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p12",
+          "storePassword": "0000001BB5627C9918145B639795A9470B145AE75BC8510EC404F33E0101692C88718FAE96BA48C9980F8E"
+        }
+      }
     ],
     products: [
       {
