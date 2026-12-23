@@ -72,6 +72,14 @@ jobs:
             libglib2.0-dev \
             libgtk-3-dev
 
+      # ⚠ **语料目录须存在（空可）** —— Tauri 之 codegen 于编译期校验
+      # `tauri.conf.json` 所列 `resources/corpus` 存在，缺则构建脚本即报
+      # 「resource path `resources/corpus` doesn't exist」而编译失败。
+      # 而语料为**生成物、不入库**（1.5 GB，见 .gitignore），故 CI 无之；
+      # 惟单元测试（`--lib`）本不依赖语料，故建空目录以过此校验即可。
+      - name: Create empty corpus resource dir
+        run: mkdir -p sutra-desktop/src-tauri/resources/corpus
+
       - name: Rust unit tests
         working-directory: sutra-desktop/src-tauri
         run: cargo test --release --lib

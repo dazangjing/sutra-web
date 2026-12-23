@@ -7,11 +7,11 @@
         "material": {
           "certpath": "/Users/jk/.ohos/config/release_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001B1F8E5BBE8E1A3C1FCB4C339F9F6BFB65D53952992D9287A68D895EB6488B293CE9B1ECA33B7ADB",
+          "keyPassword": "0000001BE064435F6D1A33C9DFB96CE68C5F757A737971DB09CE81F7709ABD92D9391A77C758A51E448C89",
           "profile": "/Users/jk/.ohos/config/release_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p7b",
           "signAlg": "SHA256withECDSA",
           "storeFile": "/Users/jk/.ohos/config/release_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p12",
-          "storePassword": "0000001B963EB9BC4014F6EABFCE14DD7D9316D910391BC7728BC81B7874E1BD0794257773E2B6017147B2"
+          "storePassword": "0000001B38DE593561247BA76E045027080CD940A555AC1402C074E226003AD1A3CEADD1C09B148CC068D1"
         }
       },
       {
@@ -20,11 +20,11 @@
         "material": {
           "certpath": "/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001B46B535FF92064A969AFAC74005F1F8567EAE0751F2D274F02177DB6D9F3E2EEF434BF7D561C43B",
+          "keyPassword": "0000001B84B65AB07AE3C3D8D5AD5FAB223793E125AFA68FFB3EC8CE1DB39C89E481172BC9EB063D4BF165",
           "profile": "/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p7b",
           "signAlg": "SHA256withECDSA",
           "storeFile": "/Users/jk/.ohos/config/default_ohos_U7xUujKZoHWHXle3ky7VGKYTVWkpU3tioxyPS2V86AA=.p12",
-          "storePassword": "0000001BAD542171996564397ADAC032A34859491440B847D62A5BCEEC43FE1F17EDF84B906603D97A0EEB"
+          "storePassword": "0000001BBA1A1044888195E5C36530A77B98A674C0C37CB82927EB9074D06218D78ADFA21C456ABFC816AC"
         }
       }
     ],
