@@ -56,6 +56,22 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # ⚠ **Tauri 之 Linux 依赖链必装** —— `cargo test --lib` 虽不启窗，
+      # 然 crate 依赖链含 `glib-sys`／`gobject-sys`（经 wry／tao），
+      # 其构建脚本须以 pkg-config 找系统库；runner 缺之即编译失败
+      # （`Package 'glib-2.0' not found` / `gobject-2.0` —— 实测 v1.0.4 起
+      # CI 连败七次皆此因，与代码无关）。
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libglib2.0-dev \
+            libgtk-3-dev
+
       - name: Rust unit tests
         working-directory: sutra-desktop/src-tauri
         run: cargo test --release --lib
