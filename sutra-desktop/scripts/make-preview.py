@@ -20,8 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "sutra-desktop" / "src-tauri" / "resources" / "corpus"
 OUT = ROOT / "sutra-desktop" / "public" / "preview"
 
-N_DOCS = 400
-N_BODIES = 40
+# 篇目元数据：**全量**（预览图上之「4,745 篇」须为真数，不可抽样）
+N_DOCS = 0  # 0 = 全量
+# 正文：指定之若干篇（预览图之阅读页须择可读之经典，勿取密教陀罗尼）
+DEFAULT_BODIES = ["t0235", "t1563", "t0857"]
 
 
 def main() -> int:
@@ -34,17 +36,19 @@ def main() -> int:
 
     OUT.mkdir(parents=True, exist_ok=True)
 
-    # 抽样：均匀取样，使各部类皆有份 —— 若取前 N 篇，则尽为档号靠前者
-    # （密教部等），部类计数遂失真，走查时误以为语料有偏。
-    step = max(1, len(docs) // N_DOCS)
-    sampled = docs[::step][:N_DOCS]
+    # 元数据取全量（预览图与走查所见之篇数须与真实语料相符）
+    sampled = docs if N_DOCS <= 0 else docs[:N_DOCS]
     # 正文亦取其中之含图者若干，以便走查图片。
     # 分块存储（`sutra/<lang>/<id>/head.json` + `<n>.json`）—— 简繁两式
     # 皆取（繁简切换／对照之走查需繁体）。
-    body_pool = sampled
+    by_id = {d["id"]: d for d in docs}
     bodies = {}
     bodies_tw = {}
-    for d in body_pool:
+    for doc_id in DEFAULT_BODIES:
+        if doc_id not in by_id:
+            print(f"跳过（语料无此篇）：{doc_id}")
+            continue
+        d = by_id[doc_id]
         for lang, out in (("zh", bodies), ("tw", bodies_tw)):
             head_p = CORPUS / "sutra" / lang / d["id"] / "head.json"
             if not head_p.is_file():
@@ -55,8 +59,6 @@ def main() -> int:
             for n in range(head.get("chunks", 0)):
                 paragraphs.extend(json.loads((doc_dir / f"{n}.json").read_text(encoding="utf-8")))
             out[d["id"]] = {**head, "paragraphs": paragraphs}
-        if len(bodies) >= N_BODIES:
-            break
 
     # 篇目元数据
     (OUT / "manifest.json").write_text(
@@ -180,7 +182,7 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    print(f"预览数据已生成：{OUT}（元数据 {N_DOCS} 篇、正文 {N_BODIES} 篇）")
+    print(f"预览数据已生成：{OUT}（元数据 {len(sampled)} 篇、正文 {len(bodies)} 篇）")
     return 0
 
 
