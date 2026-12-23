@@ -264,7 +264,11 @@ jobs:
             release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
               -F draft=false -F prerelease=false \
-              -f "name=阅藏 $TAG" \
-              -f "body=阅藏 $TAG。安装包内置全量语料，可离线阅读与检索。"
+              -f "name=阅藏 $TAG"
+            # ⚠ **正文不于此覆写** —— 本地 release.mjs 已按 CHANGELOG 之
+            # 版本段写入详目（v1.0.4 之 release 正文本即其详）；
+            # 曩者此处以一句硬编码短句覆之，遂使读者于 release 页
+            # 只见「安装包内置全量语料」而不得其变更之详。
+            # 故此处仅定稿（draft=false）而不动其正文。
           fi
           # Pages 由本地 release.mjs 在 CI 成功后以用户凭据触发；GITHUB_TOKEN 无权派发另一工作流。

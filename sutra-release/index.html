@@ -23,7 +23,9 @@
     <nav class="site-nav">
       <a href="#install">为当前系统安装</a>
       <a href="#packages">全部安装包</a>
+      <a href="#markets">应用市场</a>
       <a href="#canon">大藏经概要</a>
+      <a href="#changes">版本变化</a>
       <a href="copyright.html">许可与授权</a>
       <a href="privacy.html">隐私政策</a>
     </nav>
@@ -90,7 +92,45 @@
     <p id="pkg-note" class="pkg-note"></p>
   </section>
 
-  <!-- ═══ 第三部分：大藏经概要 ═══ -->
+  <!-- ═══ 第三部分：应用市场 ═══ -->
+  <section id="markets" class="section">
+    <div class="section-head">
+      <p class="eyebrow">APP STORES</p>
+      <h2>应用市场</h2>
+      <p class="lede">阅藏亦见于下列应用市场 —— 皆为同一安装包（<code>com.yuezangjing.read</code>），签名与体积一致，可任择其一下载。</p>
+    </div>
+
+    <div class="market-list">
+      <div class="market">
+        <div class="market-main">
+          <p class="market-title">ApkPure</p>
+          <p class="market-desc">第三方 APK 站 —— 阅藏之应用组（含各版本之安装包与更新记录）。</p>
+          <p class="market-url">https://apkpure.com/group/com.yuezangjing.read</p>
+        </div>
+        <div class="market-act">
+          <a class="btn-ghost" href="https://apkpure.com/group/com.yuezangjing.read" target="_blank" rel="noopener">打开应用组</a>
+        </div>
+      </div>
+
+      <div class="market">
+        <div class="market-main">
+          <p class="market-title">华为应用市场 · 海外版</p>
+          <p class="market-desc">于华为应用市场<strong>海外版本</strong>中搜索「阅藏」即得 —— <strong>不含中国大陆版</strong>（中国大陆区之应用商店上架须企业主体与相应资质，本应用不设此途）。</p>
+          <p class="market-url">https://appgallery.huawei.com/</p>
+        </div>
+        <div class="market-act">
+          <a class="btn-ghost" href="https://appgallery.huawei.com/search/%E9%98%85%E8%97%8F" target="_blank" rel="noopener">搜索「阅藏」</a>
+        </div>
+      </div>
+    </div>
+
+    <p class="sys-alt">
+      应用市场之包与本页「全部安装包」所列者同源（同一版本、同一签名）；
+      惟商店审核与上架有先后，故市场内之版本或稍迟于本版本。
+    </p>
+  </section>
+
+  <!-- ═══ 第四部分：大藏经概要 ═══ -->
   <section id="canon" class="section">
     <div class="section-head">
       <p class="eyebrow">THE CANON · OVERVIEW</p>
@@ -155,6 +195,64 @@
       <img src="sutra-lineage.webp" alt="CBETA 藏经来源脉络图" loading="lazy">
       <figcaption>藏经来源脉络 —— 实线为文本承袭与底本来源，虚线为增补与汇入，框内小字为本库实算之档数与卷数</figcaption>
     </figure>
+  </section>
+
+  <!-- ═══ 附录：版本变化（v1.0.2 → v1.0.4）═══ -->
+  <section id="changes" class="section">
+    <div class="section-head">
+      <p class="eyebrow">WHAT CHANGED · v1.0.2 → v1.0.4</p>
+      <h2>版本变化</h2>
+      <p class="lede">自 v1.0.2 至此两版之要者 —— 详目见 <a href="https://github.com/dazangjing/sutra-web/blob/main/CHANGELOG.md">变更记录</a>。</p>
+    </div>
+
+    <div class="change-list">
+      <div class="change">
+        <h3>一级目录重整</h3>
+        <ul>
+          <li><strong>新增「传灯」</strong>（一级目录之一项）—— 历代祖师之档案：生卒、师承、开悟、行迹，兼绘一生行迹之图（真地图，标方向、地点与年月），前六祖之像出大理国《梵像卷》；其著作见于本藏者四十一种，点其名即读其书。</li>
+          <li><strong>新增「我的」</strong>（一级目录之一项）—— 下分最近阅读／大家热读／书架／批注／纠错／分享；顶栏旧有诸钮皆收入此。</li>
+          <li><strong>一级目录由八项减为七项</strong> —— 一级之「禅宗」并入宗门之「禅宗」（596 → 862 部，语料之「诸宗部」680 篇无一篇遗漏）；「专辑」改称「宗门」。</li>
+        </ul>
+      </div>
+
+      <div class="change">
+        <h3>阅读与导出</h3>
+        <ul>
+          <li><strong>正文铺满纸面</strong> —— 去行宽之限（曩者宽屏上右侧空大片），两端同。</li>
+          <li><strong>导出 PDF</strong> —— 修其「空」（取样移入视口、配图经主进程取字节、空白即报错），并于<strong>卷首增「来源」行</strong>（出自何种藏经、藏之第几册）；正文页之 meta 标签与值之错位亦正（藏经／编号／册次／部类）。</li>
+          <li><strong>正文之下拉式章节目录</strong> —— 依古制章节法（序文／品／分／章／节／卷／跋）。</li>
+        </ul>
+      </div>
+
+      <div class="change">
+        <h3>分享与隐私</h3>
+        <ul>
+          <li><strong>分享功能</strong> —— 顶栏分享整个应用（首页实景为图），正文页分享本篇首屏（题、署与 meta 俱全）。</li>
+          <li><strong>隐私声明与服务模式</strong> —— 新增应用内「隐私声明」页；新增「服务模式」之择（基本功能服务／全量功能服务）；发布站隐私政策改为自 Markdown 真源整页生成。</li>
+          <li><strong>关于页增读者群二维码</strong>，置于公众号之下。</li>
+        </ul>
+      </div>
+
+      <div class="change">
+        <h3>兼容与修复</h3>
+        <ul>
+          <li><strong>修复 Windows 版安装后「所有正文皆空」</strong> —— 桌面端取文改为依包自述而辨语料之档式，两式皆可读；且装载即自检，读不出即明言其故。</li>
+          <li><strong>Windows 安装器改中文界面</strong> —— 旧版 Windows（7／8／8.1）上以中文说明原委而中止，毋令读者见天书般的系统报错框（该版桌面端须 Windows 10 1803 及以上）。</li>
+          <li><strong>安卓包名统一为 <code>com.yuezangjing.read</code></strong> —— 三端标识归一，闪退亦修。</li>
+          <li><strong>移动版五处修复</strong> —— 一级菜单居左、检索回车即出结果、下拉框不为正文所遮、正文内检索命中高亮、返回键退页。</li>
+          <li><strong>「检查更新」改为离线</strong>（不请求网络）；<strong>多语言折叠菜单</strong>；<strong>系统返回手势接通</strong>（鸿蒙提审之机器检测项）。</li>
+        </ul>
+      </div>
+
+      <div class="change">
+        <h3>性能与语料</h3>
+        <ul>
+          <li><strong>首包减半</strong> —— 界面文案改按需载入（实测 821,667 → 411,180 B，gzip 233,638 → 130,585 B）。</li>
+          <li><strong>语料构建提速六倍</strong> —— 全库 510 秒 → 130 秒。</li>
+          <li><strong>语料数字更正</strong> —— 篇数 4,747 → <strong>4,745</strong>，正文配图 4,137 → <strong>4,135</strong> 幅。</li>
+        </ul>
+      </div>
+    </div>
   </section>
 </main>
 

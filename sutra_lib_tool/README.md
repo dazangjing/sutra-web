@@ -603,13 +603,14 @@ python3 sutra_lib_tool/scripts/publish.py [版本] [--stage all|preflight|build|
 - **分发**：自动渠道（GitHub Releases、发布站）实发；人工渠道只备材料。
 
 **分级**：`--tier required`（默认，现阶段可发表）／`optional`
-（不满足发表条件：App Store 中国区／华为／国内安卓商店 —— 资质所限；
+（不满足发表条件：App Store 中国区／华为应用市场**中国大陆区**／国内安卓商店 —— 资质所限；
 Mac App Store／Microsoft Store —— 工程所限）／`all`（两者俱备料）。
 **显式点名之平台不受此过滤**。平台登记表与闸门之单一真源为
 `sutra/release/platforms.py`；**发布手册（应用 meta、平台、发布者、
 命令与管线）见 [`docs/publish-platforms.md`](../docs/publish-platforms.md)**。
 已知平台：`github`、`site`、`f-droid`、
-`apk-archive`、`google-play`、`app-store`、`app-store-cn`、`huawei`、
+`apk-archive`、`google-play`、`app-store`、`app-store-cn`、
+`huawei-global`（华为应用市场海外版，不含中国大陆）、`huawei`（中国大陆区）、
 `cn-android-stores`、`mac-app-store`、`microsoft`。
 
 **产物默认不复制**（APK 逾 800 MB、鸿蒙 `.app` 近 2 GB，清单只记源路径），

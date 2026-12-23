@@ -324,7 +324,7 @@ PLATFORMS: tuple[Platform, ...] = (
         ext="apk",
         dist_dir="sutra-android",
         channel="manual",
-        store_url="https://apkpure.com/",
+        store_url="https://apkpure.com/group/com.yuezangjing.read",
         gates=(),
         notes="门槛极低（多为自动扫描签名与恶意代码）；宗教内容尺度宽松；"
         "惟须以自有签名发布，勿上传他人重打包之包",
@@ -407,7 +407,7 @@ PLATFORMS: tuple[Platform, ...] = (
     ),
     Platform(
         id="huawei",
-        name="华为应用市场 AppGallery（含鸿蒙）",
+        name="华为应用市场 AppGallery（**中国大陆区**，含鸿蒙）",
         tier="optional",
         blocked_by="【个人主体不可】APP 备案（工信部）＋宗教主管部门审核同意文件"
         "（须境内依法设立之法人／非法人组织），且商店要求企业开发者账号",
@@ -433,6 +433,28 @@ PLATFORMS: tuple[Platform, ...] = (
         notes="鸿蒙须以 `.app`（多模块聚合包）上架，非 `.hap`；"
         "签名须 release 型 profile 且 profile 之 version-name 与应用一致（此坑已踩）；"
         "compileSdkVersion 须显式指定 release 线之 API（此坑已踩）",
+    ),
+    Platform(
+        id="huawei-global",
+        name="华为应用市场 AppGallery（**海外版**，不含中国大陆）",
+        tier="required",
+        region="global",
+        kind="mobile",
+        ext="apk",
+        dist_dir="sutra-android",
+        channel="manual",
+        store_url="https://appgallery.huawei.com/",
+        gates=(
+            GATE_CONTENT_RATING,
+            GATE_DATA_SAFETY,
+            GATE_IP_PROOF,
+        ),
+        notes="**海外版之商店页面搜「阅藏」即得** —— 与中国大陆区之 AppGallery "
+        "为两套体系（后者须企业主体＋APP 备案＋宗教主管部门审核同意文件，"
+        "个人不可申请，故另列 `huawei` 条且为「可选」）。"
+        "海外版上架 APK 即可（`.app` 为鸿蒙专用，不入此途）；"
+        "开发者账号见 https://developer.huawei.com/consumer/en/agconnect/ ；"
+        "⚠ 上架后商店侧之审核与索引有先后，故市场内之版本或稍迟于本站所列。",
     ),
     Platform(
         id="cn-android-stores",

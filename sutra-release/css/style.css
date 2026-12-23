@@ -471,6 +471,80 @@ code {
   text-align: center;
 }
 
+/* ── 应用市场 ──────────────────────────────────────────── */
+
+.market-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.market {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  padding: 18px 20px;
+}
+.market-main { min-width: 0; }
+.market-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.market-desc { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; }
+.market-url {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  word-break: break-all;
+}
+.market-act { display: flex; gap: 10px; }
+.market-act a { text-decoration: none; }
+
+/* ── 版本变化（附录）───────────────────────────────────── */
+
+.change-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+.change {
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  padding: 18px 20px;
+}
+.change h3 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.change ul { margin: 0; padding-left: 20px; }
+.change li {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.change li:last-child { margin-bottom: 0; }
+.change li strong { color: var(--ink); font-weight: 600; }
+.change code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+}
+
 /* ── 页脚 ─────────────────────────────────────────────── */
 
 .site-footer {
@@ -571,6 +645,8 @@ code {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .feature-list { grid-template-columns: repeat(2, 1fr); }
   .preview-grid { grid-template-columns: 1fr; }
+  .market-list { grid-template-columns: 1fr; }
+  .change-list { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {

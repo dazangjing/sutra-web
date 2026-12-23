@@ -52,23 +52,24 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 
 ## 二、平台信息
 
-### 2.1 当前版本可发表之平台（tier = required，6 个）
+### 2.1 当前版本可发表之平台（tier = required，7 个）
 
 | 平台 | 渠道 | 产物 | 商店／入口 | 现状 |
 | --- | --- | --- | --- | --- |
 | `github` —— GitHub Releases | **自动**（管线实发） | dmg／apk／ipa／.app.zip／exe（Windows 由云端 CI 出 NSIS） | <https://github.com/dazangjing/sutra-web/releases> | `release.mjs` 全流程自动化；**v1.0.3 已发**（五件资产） |
 | `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 触发 `pages.yml` 部署；**v1.0.3 已部署** |
 | `f-droid` —— F-Droid | 人工（材料已备） | apk（F-Droid 自源码构建） | <https://f-droid.org/> | 材料居 `sutra-release/fdroid/`；向 fdroiddata 提 PR 即收录 |
-| `apk-archive` —— 第三方 APK 站（APKPure／Uptodown／Aptoide） | 人工（材料已备） | apk | <https://apkpure.com/> 等 | 照 `dist/publish/apk-archive/UPLOAD.md` 提交 |
+| `apk-archive` —— 第三方 APK 站（APKPure／Uptodown／Aptoide） | 人工（材料已备） | apk | <https://apkpure.com/group/com.yuezangjing.read> 等 | 照 `dist/publish/apk-archive/UPLOAD.md` 提交 |
 | `google-play` —— Google Play | 人工（材料已备） | **aab**（`--aab` 出） | [Play Console](https://play.google.com/console) | 待开发者账号（$25）；**体积须先解**（apk 723 MB 逾 Play 单包 150 MB 上限 —— 须 Play Asset Delivery 或精简版，产品决策） |
 | `app-store` —— App Store（海外区） | 人工（材料已备） | ipa | [App Store Connect](https://developer.apple.com/app-store/) | 待开发者账号（$99／年）；须以正式证书重签（CI 所出 ipa 未签名） |
+| `huawei-global` —— 华为应用市场（**海外版**，不含中国大陆） | 人工（材料已备） | apk | <https://appgallery.huawei.com/>（搜「阅藏」） | 与大陆区为两套体系（[AGC 海外](https://developer.huawei.com/consumer/en/agconnect/)）；**无中国大陆之资质门槛**（APP 备案／宗教审核／软著皆为大陆区所要求） |
 
 ### 2.2 不满足发表条件之平台（tier = optional，5 个）
 
 | 平台 | 产物 | 阻塞之因 |
 | --- | --- | --- |
 | `app-store-cn` —— App Store（中国大陆区） | ipa | **【个人主体不可】**《互联网宗教信息服务许可证》＋NPPA 许可＋ICP 备案 —— 皆须境内法人／非法人组织申请（《互联网宗教信息服务管理办法》第六条） |
-| `huawei` —— 华为 AppGallery（含鸿蒙） | .app | **【个人主体不可】**APP 备案＋宗教主管部门审核同意文件；商店要求企业开发者账号（[AGC](https://developer.huawei.com/consumer/cn/agconnect/)） |
+| `huawei` —— 华为应用市场 AppGallery（**中国大陆区**，含鸿蒙） | .app | **【个人主体不可】**APP 备案＋宗教主管部门审核同意文件；商店要求企业开发者账号（[AGC 中国](https://developer.huawei.com/consumer/cn/agconnect/)） |
 | `cn-android-stores` —— 国内安卓商店（小米／OPPO／vivo／应用宝／360） | apk | **【个人主体不可】**同上；商店要求企业开发者账号 |
 | `mac-app-store` —— Mac App Store | pkg | **工程**：Tauri 应用须沙箱化重出 `.pkg`（本工程暂不产出） |
 | `microsoft` —— Microsoft Store | msix | **工程**：现产物为 NSIS exe，须改出 MSIX |
@@ -116,6 +117,7 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 | `site` | 随 `github` 自动触发；或 `gh workflow run pages.yml --ref main` | 发布站部署（`pages.yml`） |
 | `f-droid` | 备料后向 [fdroiddata](https://gitlab.com/fdroid/fdroiddata) 提 PR | 元数据 `sutra-release/fdroid/metadata/com.yuezangjing.read.yml`；构建脚本 `sutra-release/fdroid/build.sh`；语料快照 tag 须为 `corpus-v<版本>` 且**公开非 draft** |
 | `apk-archive` | 照 `dist/publish/apk-archive/UPLOAD.md` 逐站提交 | 人工；apk 即 GitHub 同件 |
+| `huawei-global` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms huawei-global` → AGC 海外站上传 apk | 人工；搜「阅藏」即见；**不含中国大陆区** |
 | `google-play` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms google-play --aab` → Play Console 上传 aab | 待账号；体积闸门未解前不可传 |
 | `app-store` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms app-store` → 正式证书重签 → App Store Connect 上传 ipa | 待账号；ipa 须重签 |
 | 其余可选 5 平台 | 同管线备料（`--tier all` 或点名），**闸门未齐不上架** | 材料见 `dist/publish/<平台>/UPLOAD.md`；资质齐后登记 `docs/publish-gates.json` 即转必选 |
