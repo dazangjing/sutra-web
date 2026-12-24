@@ -526,9 +526,59 @@ export default function TitleBar({
   const navMeasureRef = useRef<HTMLDivElement>(null);
   /** 平陈于顶栏之目录项数（其余折入「更多」） */
   const [inlineCount, setInlineCount] = useState<number>(Number.POSITIVE_INFINITY);
-  /** 「专辑」组之展开（平陈于顶栏时） */
-  const [inlineGroupOpen, setInlineGroupOpen] = useState(false);
+  /**
+   * **平陈于顶栏之组之下拉**（「我的」／「宗门」）—— 展开者。
+   *
+   * ⚠ **以 key 记展开之组，非一布尔** —— 曩者 `inlineGroupOpen` 为
+   * 单一布尔，故点「我的」时**「宗门」之面板亦同展**（两个面板并存，
+   * 读者见两列浮层交叠 —— 实测 820px 平板即此）。
+   * 今记展开者之 key，一时刻唯开一组。
+   */
+  const [inlineOpenKey, setInlineOpenKey] = useState<string | null>(null);
+  /**
+   * 面板之**视口坐标**（`position: fixed` 之 `left`／`top`）。
+   *
+   * ⚠ **面板须为 `fixed`，不可为 `absolute`** ——
+   * `.titlebar-nav` 有 `overflow: hidden`（裁通览条以免横向溢出），
+   * 绝对定位之面板溢出其父，遂**被裁而不可见**：
+   * DOM 中有（实测 390px：`x=167 y=51 150×198`），
+   * 而 `elementFromPoint` 命中者为 `H1.home-title` —— 读者只当「无下拉」。
+   * `fixed` 不受祖先 `overflow` 之裁，故改之。
+   */
+  const [inlinePanelPos, setInlinePanelPos] = useState<{ left: number; top: number } | null>(null);
   const inlineGroupRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * 平陈于顶栏之组下拉（「我的」／「宗门」）—— 点外部或按 Escape 时收起。
+   *
+   * ⚠ 面板为 `position: fixed`，**不在 `.titlebar-nav` 内**，
+   * 故不可用 `navStripRef` 之内含判定；改为：
+   * 点在面板或触发之钮之外者，收起。
+   */
+  useEffect(() => {
+    if (!inlineOpenKey) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      // 点在组钮之上者，**勿在此收起** —— 否则「点同一钮以收起」会
+      // 先收起（mousedown）再展开（click），遂收而不敛。
+      if ((t as Element)?.closest?.('.titlebar-nav-group')) return;
+      if (document.querySelector('.titlebar-nav-group-panel')?.contains(t)) return;
+      setInlineOpenKey(null);
+      setInlinePanelPos(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setInlineOpenKey(null);
+        setInlinePanelPos(null);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [inlineOpenKey]);
 
   /**
    * 量测并定折叠之界。
@@ -929,15 +979,31 @@ export default function TitleBar({
                   <span className="serif">{item.label}</span>
                 </button>
               ) : (
-                /* 组（专辑／我的）：点之展其下拉，列其下诸项 */
+                /* 组（宗门／我的）：点之展其下拉，列其下诸项 */
                 <div key={item.key} ref={inlineGroupRef} className="titlebar-nav-group">
                   <button
                     type="button"
-                    className={`titlebar-nav-item${inlineGroupOpen ? ' is-open' : ''}${
+                    className={`titlebar-nav-item${inlineOpenKey === item.key ? ' is-open' : ''}${
                       groupHolds(item) ? ' is-active' : ''
                     }`}
-                    onClick={() => setInlineGroupOpen((v) => !v)}
-                    aria-expanded={inlineGroupOpen}
+                    onClick={(e) => {
+                      // 同组则收起，异组则开之（并收起前一组）
+                      if (inlineOpenKey === item.key) {
+                        setInlineOpenKey(null);
+                        setInlinePanelPos(null);
+                        return;
+                      }
+                      // 面板定位：取本钮之实位（fixed，故相对视口）
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const w = 240;
+                      const margin = 12;
+                      setInlinePanelPos({
+                        left: Math.max(margin, Math.min(r.left, window.innerWidth - w - margin)),
+                        top: r.bottom + 6,
+                      });
+                      setInlineOpenKey(item.key);
+                    }}
+                    aria-expanded={inlineOpenKey === item.key}
                     title={
                       item.key === 'mine'
                         ? t('titlebar.mineGroup', { label: item.label })
@@ -957,8 +1023,12 @@ export default function TitleBar({
                     </svg>
                   </button>
 
-                  {inlineGroupOpen && (
-                    <div className="titlebar-nav-group-panel" role="menu">
+                  {inlineOpenKey === item.key && inlinePanelPos && (
+                    <div
+                      className="titlebar-nav-group-panel"
+                      role="menu"
+                      style={{ left: inlinePanelPos.left, top: inlinePanelPos.top }}
+                    >
                       {item.children.map((c) => (
                         <button
                           key={c.key}
@@ -973,7 +1043,8 @@ export default function TitleBar({
                               : undefined
                           }
                           onClick={() => {
-                            setInlineGroupOpen(false);
+                            setInlineOpenKey(null);
+                            setInlinePanelPos(null);
                             onNavigate?.(c.route);
                           }}
                         >

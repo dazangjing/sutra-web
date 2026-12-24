@@ -387,8 +387,6 @@ export const bo: Record<string, string> = {
   'home.motto': 'ཆུ་དོན་གི་མཇུག་ཏུ་ཕེབས་ན། སྤྲིན་རྗེས་འཕར་པའི་སྐབས་སྒོ་བསྟེན',
   'home.albumsTitle': 'ཆོས་བརྒྱུད',
   'home.allAlbums': 'སྒྲ་གསུམ་ཁང་ཧ་ཅང་དེ་ལ་ →',
-  'home.cta.read': 'བསྟན་འགྲོ་གསོང་བ',
-  'home.cta.stats': 'མདོའི་བརྟག་ཐོ།',
   'home.cta.resume': 'མཛད་པར་བཟུང',
   'home.stats.title': 'བོད་སྡེའི་མདོའི་བརྟག་ཐོ',
   'home.stat.works': 'མདོ་གསུམ་དུ་སྡོང',

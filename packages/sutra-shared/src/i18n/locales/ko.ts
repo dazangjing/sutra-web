@@ -375,8 +375,6 @@ export const ko: Record<string, string> = {
   'home.motto': '물 다한 곳에 걸어가, 구름 오르는 때 앉아 본다',
   'home.albumsTitle': '종파',
   'home.allAlbums': '전체 컬렉션 →',
-  'home.cta.read': '읽기 시작',
-  'home.cta.stats': '장경 통계',
   'home.cta.resume': '이어 읽기',
   'home.stats.title': '대장경 통계',
   'home.stat.works': '수록 편수',

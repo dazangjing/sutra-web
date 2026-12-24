@@ -368,8 +368,6 @@ export const zhTW: Record<string, string> = {
   'home.motto': '行到水窮處，坐看雲起時',
   'home.albumsTitle': '宗門',
   'home.allAlbums': '全部專輯 →',
-  'home.cta.read': '開始閱讀',
-  'home.cta.stats': '藏經統計',
   'home.cta.resume': '續讀',
   'home.stats.title': '大藏經統計',
   'home.stat.works': '篇入庫',

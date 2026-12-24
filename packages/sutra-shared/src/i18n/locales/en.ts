@@ -378,8 +378,6 @@ export const en: Record<string, string> = {
   'home.motto': 'Walk to the water’s end, and sit to watch the clouds rise',
   'home.albumsTitle': 'Schools',
   'home.allAlbums': 'All collections →',
-  'home.cta.read': 'Start Reading',
-  'home.cta.stats': 'Canon Statistics',
   'home.cta.resume': 'Resume',
   'home.stats.title': 'Buddhist Canon Statistics',
   'home.stat.works': 'Works included',

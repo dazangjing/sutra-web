@@ -380,8 +380,6 @@ export const vi: Record<string, string> = {
   'home.motto': 'Đi tới tận cùng dòng nước, ngồi nhìn mây mọc',
   'home.albumsTitle': 'Tông phái',
   'home.allAlbums': 'Tất cả tuyển tập →',
-  'home.cta.read': 'Bắt đầu đọc',
-  'home.cta.stats': 'Thống kê kinh điển',
   'home.cta.resume': 'Đọc tiếp',
   'home.stats.title': 'Thống kê kinh điển',
   'home.stat.works': 'Tác phẩm đã nhập',

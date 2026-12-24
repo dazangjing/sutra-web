@@ -367,8 +367,6 @@ export const zhCN: Record<string, string> = {
   'home.motto': '行到水穷处，坐看云起时',
   'home.albumsTitle': '宗门',
   'home.allAlbums': '全部专辑 →',
-  'home.cta.read': '开始阅读',
-  'home.cta.stats': '藏经统计',
   'home.cta.resume': '续读',
   'home.stats.title': '大藏经统计',
   'home.stat.works': '篇入库',

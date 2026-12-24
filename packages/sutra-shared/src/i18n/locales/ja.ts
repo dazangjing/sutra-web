@@ -376,8 +376,6 @@ export const ja: Record<string, string> = {
   'home.motto': '水窮る処まで行き、雲の起つを坐して見る',
   'home.albumsTitle': '宗派',
   'home.allAlbums': 'すべてのコレクション →',
-  'home.cta.read': '読解を始める',
-  'home.cta.stats': '蔵経統計',
   'home.cta.resume': '続きを読む',
   'home.stats.title': '大蔵経統計',
   'home.stat.works': '収録篇数',

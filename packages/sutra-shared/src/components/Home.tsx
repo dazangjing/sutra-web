@@ -31,17 +31,19 @@ interface Props {
  * 「引文」（VERSE）则为**经文引用**，不作国际化（保留原文）。
  */
 /**
- * HERO 之诸钮
+ * HERO 之诸钮 —— **今唯「续读」一钮**
  *
- * ⚠ **「检索目录」之钮已删** —— 曩者其三钮（开始阅读／藏经统计／检索目录），
- * 然「检索」之功已由**顶栏之检索框**任之（读者于任何页皆可检索），
- * 首页复设一钮乃重复。今以其位**易为「续读」**——
- * 陈读者**最近阅读之 TOP1**（点之即续读该篇）。
+ * ⚠ **「开始阅读」／「藏经统计」二钮已删**（2026-12-23）——
+ * 二者皆为**重复之途**，读者于首页不必经按钮方达其文：
+ * ① **「开始阅读」**（入全藏）—— 一级目录之「大藏经」、
+ *    首页「一级分类」之全藏卡（`.home-cat-enter`）皆可入，
+ *    首页复设一钮乃歧；
+ * ② **「藏经统计」**（滚至统计段）—— 统计段紧接 HERO 之下，
+ *    读者下滑即见，无须一钮之导。
+ * 曩者「检索目录」亦早删（「检索」之功已由**顶栏之检索框**任之）。
+ * 故 HERO 诸钮今**唯余「续读」**（读者最近阅读之 TOP1，
+ * 点之即续读该篇；无阅读记录者则不显此钮）。
  */
-const HERO_ACTIONS: { labelKey: string; kind: 'primary' | 'ghost'; route?: Route }[] = [
-  { labelKey: 'home.cta.read', kind: 'primary', route: { kind: 'collection', slug: 'tripitaka' } },
-  { labelKey: 'home.cta.stats', kind: 'ghost' },
-];
 
 /** 引文：经文原文，不作国际化 */
 const VERSE = ['自性本来是佛，恁麽事却要修。', '本自天真，不假修成。'];
@@ -153,44 +155,16 @@ export default function Home({
 
             <p className="home-lead">{t('home.heroLead')}</p>
 
-            <div className="home-actions">
-              {HERO_ACTIONS.map((a) => (
-                <button
-                  key={a.labelKey}
-                  type="button"
-                  className={`home-action${a.kind === 'primary' ? ' is-primary' : ''}`}
-                  onClick={() => {
-                    if (a.route) onNavigate(a.route);
-                    else if (a.labelKey === 'home.cta.stats') {
-                      document.getElementById('home-statistics')?.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start',
-                      });
-                    }
-                  }}
-                >
-                  {t(a.labelKey)}
-                  {a.kind === 'primary' && (
-                    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-                      <path
-                        d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  )}
-                </button>
-              ))}
-
-              {/*
-                「续读」——**最近阅读之 TOP1**。
-                点之即续读该篇（正文自动复其已读之位）。
-                无阅读记录者则不显此钮（免一不能点之钮）。
-              */}
-              {resumeDoc && (
+            {/*
+              「续读」——**最近阅读之 TOP1**。
+              点之即续读该篇（正文自动复其已读之位）。
+              无阅读记录者则不显此钮（免一不能点之钮）。
+              ⚠ HERO 之「开始阅读」／「藏经统计」二钮已删（见上），
+              故此区今唯余此一钮；无之则**整个容器亦不渲染**
+              （免留一空 div 与其 34px 之顶距）。
+            */}
+            {resumeDoc && (
+              <div className="home-actions">
                 <button
                   type="button"
                   className="home-action is-resume"
@@ -200,8 +174,8 @@ export default function Home({
                   <span className="home-resume-label">{t('home.cta.resume')}</span>
                   <span className="home-resume-title">{resumeDoc.title}</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             <ul className="home-stats">
               {[

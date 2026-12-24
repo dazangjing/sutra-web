@@ -388,8 +388,6 @@ export const my: Record<string, string> = {
   'home.motto': 'ရေမြုန်ရာအထိ လမ်းလျှောက်လိုက်၍၊ ကြေးမှိုင်ထွန်းသောအခါ ထိုင်ကြည့်ပါ',
   'home.albumsTitle': 'သာသနာ',
   'home.allAlbums': 'အစ်အမ်းစုဆောင်းအားလုံး →',
-  'home.cta.read': 'ဖတ်ရေးကို စတင်ပါ',
-  'home.cta.stats': 'ပိဋကဓု စာရင်းအင်းအနှုန်း',
   'home.cta.resume': 'ဆက်ဖတ်ရန်',
   'home.stats.title': 'ပိဋကဓု စာရင်းအင်းအနှုန်း',
   'home.stat.works': 'ကျမ်းများ ထည့်သွင်းခြင်း',

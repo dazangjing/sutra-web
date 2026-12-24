@@ -382,8 +382,6 @@ export const th: Record<string, string> = {
   'home.motto': 'เดินไปจนสุดสายน้ำ แล้วนั่งดูเมฆลอยขึ้น',
   'home.albumsTitle': 'สำนัก',
   'home.allAlbums': 'ชุดสังคมทั้งหมด →',
-  'home.cta.read': 'เริ่มอ่าน',
-  'home.cta.stats': 'สถิติไตรปิฎก',
   'home.cta.resume': 'อ่านต่อ',
   'home.stats.title': 'สถิติพระไตรปิฎก',
   'home.stat.works': 'เรื่องที่รวบรวมไว้',
