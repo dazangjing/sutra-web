@@ -170,7 +170,7 @@ GitHub Release（公开）之 sutra-md.zip
 
 ```bash
 # 令牌须有「仓库权限 → Contents → Read and write」
-SUTRA_FDROID_TOKEN=<PAT> bash ../yuezang-site/fdroid/publish-snapshot.sh
+SUTRA_FDROID_TOKEN=<PAT> bash f-droid/publish-snapshot.sh
 ```
 
 该脚本会：建 release `corpus-v1.0.1`（**公开且非 draft**）→
@@ -195,7 +195,7 @@ SUTRA_FDROID_TOKEN=<PAT> bash ../yuezang-site/fdroid/publish-snapshot.sh
 
 ### 4.2 填实 metadata 之三个占位
 
-编辑 `../yuezang-site/fdroid/metadata/com.yuezangjing.read.yml`：
+编辑 `f-droid/metadata/com.yuezangjing.read.yml`：
 
 | 字段 | 现值 | 状态 |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ SUTRA_FDROID_TOKEN=<PAT> bash ../yuezang-site/fdroid/publish-snapshot.sh
 （`README.md`／`CHANGELOG.md`），构建时一并并入篇目集，故**虚增二篇**；
 今构建期排除之（`build-corpus.py` 之 `iter_corpus_md`），
 真值为 **4,745 篇**。故下次发布语料快照时：
-① 重出（`../yuezang-site/fdroid/publish-snapshot.sh --version <版本>`）；
+① 重出（`f-droid/publish-snapshot.sh --version <版本>`）；
 ② 更新此表之体积／SHA-256／源指纹；
 ③ 同步 `metadata/com.yuezangjing.read.yml` 之
 `SUTRA_FDROID_CORPUS_SHA256` 与 `SUTRA_FDROID_CORPUS_TAG`；
@@ -259,9 +259,9 @@ git push origin HEAD
 
 | 位置 | 内容 |
 | --- | --- |
-| `../yuezang-site/fdroid/build.sh` | 构建机所执行之脚本（取 Node → 取 pnpm → 装依赖 → 取语料快照 → 构建 APK） |
-| `../yuezang-site/fdroid/metadata/com.yuezangjing.read.yml` | 提交至 fdroiddata 之元数据 |
-| `../yuezang-site/fdroid/README.md` | 提交者须知（本文之操作向版本） |
+| `f-droid/build.sh` | 构建机所执行之脚本（取 Node → 取 pnpm → 装依赖 → 取语料快照 → 构建 APK） |
+| `f-droid/metadata/com.yuezangjing.read.yml` | 提交至 fdroiddata 之元数据 |
+| `f-droid/README.md` | 提交者须知（本文之操作向版本） |
 | `fastlane/metadata/android/en-US/` | 英文之应用标题、短描述、长描述、图标、三张手机截图、变更日志 |
 | `fastlane/metadata/android/zh-CN/` | 简体中文之同上 |
 

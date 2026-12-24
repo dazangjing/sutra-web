@@ -656,7 +656,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     取对应版本之 Release 资产 → 校验／发行包／文案，可续跑分发）。
   - **F-Droid 收录** —— 非商店上传，乃**自源码构建**（F-Droid 构建机自行
     clone、装依赖、跑构建、由 F-Droid 自签），材料居
-    `../yuezang-site/fdroid/`（构建脚本＋metadata＋说明；发布站仓库）、
+    `f-droid/`（构建脚本＋metadata＋说明）、
     `fastlane/metadata/android/`（上游文案与图标截图）、
     `docs/f-droid.md`（正式说明）。
     ⚠ **三条硬约束**：
@@ -674,7 +674,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     Release `corpus-v<版本>`（**版本号与应用之 release 版本相同**，
     如应用 v1.0.0 → 快照 corpus-v1.0.0），资产为**单个 zip** `sutra-md.zip`
     （内含移动端语料包 `sutra-app/public/corpus/`）＋ `sutra-md.zip.sha256`。
-    发布脚本：`../yuezang-site/fdroid/publish-snapshot.sh`
+    发布脚本：`f-droid/publish-snapshot.sh`
     （令牌须有**仓库权限 → Contents → Read and write** —— GitHub 官方
     文档明定「Create a release」「Upload a release asset」皆须此权限；
     ⚠ 随包分发之公开令牌（`keys/github-issue-public-token.txt`）
@@ -682,7 +682,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     `Resource not accessible by personal access token`；
     **发布专用令牌**居 `keys/github-release-token.txt`，用法：
     `SUTRA_FDROID_TOKEN=$(cat keys/github-release-token.txt) \
-      bash ../yuezang-site/fdroid/publish-snapshot.sh --version 1.0.1`）。
+      bash f-droid/publish-snapshot.sh --version 1.0.1`）。
     ⚠ **release 须公开且非 draft** —— F-Droid 之构建机**无 GitHub 令牌**，
     只能直取公开 URL（draft 取不到）。
     另：`.github/workflows/publish-corpus-snapshot.yml` 可由 CI 自动重建
@@ -778,7 +778,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
 - **shell 脚本中 `$var` 紧接全角标点者，须写 `${var}`** —— bash 在 UTF-8
   locale 下会把全角括号（如 `（`）并入变量名，故 `$checksum（` 报
   「unbound variable」。此坑**已踩四处**
-  （`../yuezang-site/fdroid/build.sh`、`../yuezang-site/fdroid/publish-snapshot.sh`、
+  （`f-droid/build.sh`、`f-droid/publish-snapshot.sh`、
   `sutra_lib_tool/scripts/release-desktop.sh`、
   `keys/desktop/导入证书.sh`），皆已改。
   ⚠ **改后必跑** `python3 sutra_lib_tool/scripts/check-shell-var.py .`
