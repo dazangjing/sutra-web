@@ -248,6 +248,25 @@ dist/               打包产物，按平台分目录
   **勿凭档名判断「已签名」**：验其含 CodeSignBlock
   （魔数 `cdfc8953c6c846e0`，非 zip 条目）。
   今 `build-ohos.mjs` 归集前**必验**此，无则拒绝归集并报缺失材料。
+  ⚠ **`.cer` 与 `.p12` 须同源** —— 叶证书之公钥须与密钥库内私钥之
+  公钥全等（签名以私钥、验以证书，不同源则签名必败）。实测 2026-12-24：
+  本机 `keys/ohos/` 之 `.cer`（公钥 `9c7731c3…`）与 `.p12`
+  （公钥 `e7ab132a…`）**不同源**；`~/.ohos/config` 下两组材料亦然
+  （三个 p12 之公钥互异，而三个 `.cer` 皆同）⇒ SignHap 报 00303242
+  「Signature material verification failed, as: Unsupported state or
+  unable to authenticate data」。**今 `build-ohos.mjs` 早核之并报明因**
+  （`--check-sign` 亦然），勿待 hvigor 报「无法认证数据」而莫辨。
+  修复之法：**以同一把私钥重走 AGC 换证**（上传与该私钥配对之 CSR
+  —— `keys/ohos/yuezang_harmony.csr` 即由 `yuezang_release_v1.p12` 生成，
+  其公钥 `e7ab132a…` 与私钥相符）。
+  ⚠ **签名口令之密文须与材料同源** —— hvigor 自 **p12 所在目录**推导
+  `material/` 并以其派生密钥解密 `keyPassword`／`storePassword`
+  （AES-128-GCM）；故注入 `keys/ohos/` 之材料时，口令亦须以
+  **`keys/ohos/material`** 加密（`ohos-dev-cipher.mjs encrypt`）。
+  曩者沿用 `build-profile.json5` 内之旧密文（配 DevEco 的
+  `~/.ohos/config/material`）⇒ 解密必败（**此坑已踩 2026-12-24**）。
+  今 `build-ohos.mjs` 于注入材料路径时**一并注入配套之密文口令**
+  （明文取 `OHOS_STORE_PASSWORD`，默认 `yuezang_123`）。
 - `keys/amap-web.key` 与 `keys/amap-security.code` —— **高德地图**
   「Web 端（JS API）」之 Key 与安全密钥，**仅用于构建期渲染「传灯」行迹图**
   （`sutra_lib_tool/scripts/render-journey-maps.py`）。

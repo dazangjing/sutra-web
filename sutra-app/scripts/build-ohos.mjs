@@ -52,9 +52,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import JSON5 from 'json5';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -214,6 +215,64 @@ function listProfiles() {
  *
  * @returns {{ok: boolean, problems: string[], notes: string[], files: object}}
  */
+/**
+ * 取 `.p12` 内证书之公钥指纹（SHA-256 前 16 位）—— 用以核其与 `.cer`
+ * 是否同源。口令取自环境变量 `OHOS_STORE_PASSWORD`，默认 `yuezang_123`
+ * （见 `keys/keygen.md`）。
+ *
+ * 无 openssl 或解析失败者返回 `null`（**不阻断** —— 校验乃辅，
+ * 真正之拦阻在 hvigor）。
+ */
+function publicKeyOfP12(p12Path) {
+  const pwd = process.env.OHOS_STORE_PASSWORD || 'yuezang_123';
+  const r = spawnSync(
+    'openssl',
+    ['pkcs12', '-in', p12Path, '-nokeys', '-clcerts', '-passin', `pass:${pwd}`],
+    { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+  );
+  if (r.status !== 0 || !r.stdout) return null;
+  const p = spawnSync('openssl', ['x509', '-pubkey', '-noout'], {
+    input: r.stdout,
+    encoding: 'utf8',
+  });
+  if (p.status !== 0 || !p.stdout) return null;
+  return createHash('sha256').update(p.stdout).digest('hex').slice(0, 16);
+}
+
+/** 取 `.cer` 之公钥指纹（同上，十六位十六进制串） */
+function publicKeyOfCer(cerPath) {
+  const p = spawnSync('openssl', ['x509', '-in', cerPath, '-pubkey', '-noout'], {
+    encoding: 'utf8',
+  });
+  if (p.status !== 0 || !p.stdout) return null;
+  return createHash('sha256').update(p.stdout).digest('hex').slice(0, 16);
+}
+
+/**
+ * 密钥库（`.p12`）之**明文口令** —— 自环境变量 `OHOS_STORE_PASSWORD` 取，
+ * 默认 `yuezang_123`（见 `keys/keygen.md`）。
+ */
+function storePasswordPlain() {
+  return process.env.OHOS_STORE_PASSWORD || 'yuezang_123';
+}
+
+/**
+ * 以 `materialDir`（**p12 所在目录**，其下含 `material/`）派生之密钥
+ * 加密口令 —— 复用 `ohos-dev-cipher.mjs`（DevEco 之 `DecipherUtil` 复刻）。
+ *
+ * 失败者返回 `null`（沿用配置内之旧密文，由 hvigor 自行报错）。
+ */
+function encryptWithMaterial(materialDir, plain) {
+  const r = spawnSync(
+    process.execPath,
+    [join(here, 'ohos-dev-cipher.mjs'), 'encrypt', materialDir, plain],
+    { encoding: 'utf8' },
+  );
+  if (r.status !== 0) return null;
+  const out = (r.stdout || '').trim();
+  return /^[0-9a-f]{16,}$/i.test(out) ? out : null;
+}
+
 function checkReleaseMaterials() {
   const dir = join(repoRoot, 'keys', 'ohos');
   const problems = [];
@@ -230,6 +289,26 @@ function checkReleaseMaterials() {
 
   if (!files.cer) problems.push('缺发布证书 `.cer`（须自 AGC「签名配置 → 发布」下载，须含完整三张：根＋中间＋叶）');
   if (!files.p12) problems.push('缺发布密钥库 `.p12`（含私钥；仅置 profile 不足以签名 —— 此坑已踩）');
+
+  // ⚠ **`.cer` 与 `.p12` 须同源** —— 叶证书之公钥须与密钥库内私钥
+  // 之公钥全等（签名方以私钥签、验方以证书公钥验，不同源则签名无效）。
+  // 实测 2026-12-24：本机 `keys/ohos/` 之 `.cer`（公钥 9c7731c3…）
+  // 与 `.p12`（公钥 e7ab132a…）**不同源**，且 `~/.ohos/config` 下
+  // 两组材料亦然（三个 p12 之公钥互异，而三个 .cer 皆同）——
+  // 遂 SignHap 报 00303242「Signature material verification failed」。
+  // 故此处早核并报明因，勿待 hvigor 报「无法认证数据」而莫辨。
+  if (files.cer && files.p12) {
+    const pair = publicKeyOfP12(files.p12);
+    const cert = publicKeyOfCer(files.cer);
+    if (pair && cert && pair !== cert) {
+      problems.push(
+        `发布材料**不同源** —— \`.p12\`（${basename(files.p12)}）内私钥之公钥 ` +
+          `${pair.slice(0, 12)}… 与 \`.cer\`（${basename(files.cer)}）之公钥 ` +
+          `${cert.slice(0, 12)}… 不符：签名以私钥而验以证书，不同源则签名必败。` +
+          '**须以同一把私钥重走 AGC 换发证书链**（上传与该私钥配对之 CSR）。'
+      );
+    }
+  }
   if (files.p12) {
     // hvigor 自 p12 所在目录推导 `material/`（解密口令所需：ac/ce/fd），
     // 缺之则 `SignHap` 报 00304032「Signing materials … is an empty directory」。
@@ -386,6 +465,23 @@ function applyEffectiveProfile(signingConfig) {
         if (check.files.cer) cfg.material.certpath = rel(check.files.cer);
         if (check.files.p12) cfg.material.storeFile = rel(check.files.p12);
         if (check.files.p7b) cfg.material.profile = rel(check.files.p7b);
+        // ⚠ **口令密文须与材料同源** ——
+        // hvigor 自 **p12 所在目录**推导 `material/` 并以其派生密钥
+        // 解密 `keyPassword`／`storePassword`（AES-128-GCM）；
+        // 故注入 `keys/ohos/` 之材料时，口令亦须以 **`keys/ohos/material`**
+        // 加密（`ohos-dev-cipher.mjs encrypt`）。
+        // 曩者沿用 `build-profile.json5` 内之旧密文（配 DevEco 的
+        // `~/.ohos/config/material`），与 `keys/ohos/material` 不同源 ⇒
+        // 解密必败，SignHap 报 00303242「Signature material verification
+        // failed, as: Unsupported state or unable to authenticate data」
+        // （**此坑已踩 2026-12-24，勿复**）。
+        if (check.files.p12) {
+          const pwd = encryptWithMaterial(dirname(check.files.p12), storePasswordPlain());
+          if (pwd) {
+            cfg.material.keyPassword = pwd;
+            cfg.material.storePassword = pwd;
+          }
+        }
       }
     }
     for (const product of parsed.app.products ?? []) {
