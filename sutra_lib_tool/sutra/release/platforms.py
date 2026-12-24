@@ -17,7 +17,24 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
+
+
+def site_dir(root: str) -> str:
+    """发布站之检出处 —— 独立仓库 `dazangjing/yuezang-site`（2026-12-23 自立）。
+
+    默认为本仓库之兄弟目录（`../yuezang-site`），环境变量 `SUTRA_SITE_DIR`
+    可覆写；二者皆无则回落旧布局路径（本仓库内 `sutra-release/` ——
+    该目录已不存在，仅用于拼错误信息）。
+    """
+    env = os.environ.get("SUTRA_SITE_DIR")
+    if env:
+        return env
+    sibling = os.path.join(os.path.dirname(os.path.abspath(root)), "yuezang-site")
+    if os.path.isdir(sibling):
+        return sibling
+    return os.path.join(root, "sutra-release")
 
 
 @dataclass(frozen=True)
@@ -48,7 +65,7 @@ class Platform:
     region: str  # 'cn' | 'global' | 'both'
     kind: str  # 'mobile' | 'desktop' | 'web'
     ext: str  # 产物扩展名（'web' 者无）
-    dist_dir: str  # dist/ 之下之目录（'web' 者为发布站）
+    dist_dir: str  # dist/ 之下之目录（发布站已独立为仓库 yuezang-site，其平台为空）
     channel: str  # 'auto' | 'manual'
     store_url: str
     gates: tuple[Gate, ...] = ()
@@ -240,11 +257,13 @@ PLATFORMS: tuple[Platform, ...] = (
         kind="web",
         store=False,
         ext="",
-        dist_dir="sutra-release",
+        # 发布站为独立仓库 dazangjing/yuezang-site —— 不在 dist/ 下扫产物
+        dist_dir="",
         channel="auto",
         store_url="https://www.yuezangjing.com/",
         gates=(),
-        notes="GitHub Pages 托管，境内访问较慢；须挂「隐私政策」「许可与授权」两页",
+        notes="独立仓库 dazangjing/yuezang-site（线上托管见其 README）；"
+        "须挂「隐私政策」「许可与授权」两页",
     ),
     Platform(
         id="f-droid",
@@ -275,7 +294,7 @@ PLATFORMS: tuple[Platform, ...] = (
                 required=True,
                 scope="global",
                 evidence="字段之义：https://f-droid.org/docs/Build_Metadata_Reference/",
-                how="`sutra-release/fdroid/metadata/com.yuezangjing.read.yml` 提交至 "
+                how="`f-droid/metadata/com.yuezangjing.read.yml` 提交至 "
                 "fdroiddata；应用内文案与截图另置 `fastlane/metadata/android/`"
                 "（en-US 与 zh-CN 各一），F-Droid 自源码仓库读取之",
                 owner="开发者",
@@ -416,7 +435,7 @@ PLATFORMS: tuple[Platform, ...] = (
         ext="app",
         # ⚠ **GitHub 拒收 `.app` 扩展名** —— 故上传时改名 `.app.zip`
         # （`.app` 本身即 zip 容器；见 `scripts/release.mjs` 之改名段，
-        # 与 `sutra-release/build-pages-manifest.test.mjs` 之正式资产名）。
+        # 与 `yuezang-site/build-pages-manifest.test.mjs` 之正式资产名）。
         # 而 `preflight.check_artifacts` 只按 `ext` 判定产物之存在，
         # 故须以 `alt_ext` 接受改名者 —— 否则 CI 铺入 `.app.zip` 后，
         # 「发行产物齐备」这一阻断项恒失败（默认 tier 含本平台）。

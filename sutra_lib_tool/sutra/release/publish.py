@@ -73,8 +73,19 @@ def publish_github(root: str, version: str, extra_args: list[str] | None = None,
 
 
 def publish_site(root: str, dry_run: bool = False) -> ChannelResult:
-    """重新部署发布站（GitHub Pages）。"""
-    cmd = ["gh", "workflow", "run", "pages.yml"]
+    """同步发布站 —— 独立仓库 `dazangjing/yuezang-site`（默认兄弟目录）。
+
+    调用该仓库之 `sync-release.mjs`：自 GitHub Releases 生成清单、
+    更新首页版本号与下载地址，提交并推送。
+    """
+    site_dir = platforms_mod.site_dir(root)
+    script = os.path.join(site_dir, "sync-release.mjs")
+    if not os.path.exists(script):
+        return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "failed",
+                             f"找不到同步脚本：{script}"
+                             "（发布站为独立仓库 dazangjing/yuezang-site，"
+                             "默认检出於 ../yuezang-site）")
+    cmd = ["node", script]
     if dry_run:
         return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "skipped",
                              "将执行：" + " ".join(cmd))
@@ -82,7 +93,7 @@ def publish_site(root: str, dry_run: bool = False) -> ChannelResult:
     if code != 0:
         return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "failed",
                              out.strip()[-500:] or f"退出码 {code}")
-    return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "done", "已触发部署")
+    return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "done", "发布站已同步")
 
 
 def write_report(out_dir: str, version: str, results: list[ChannelResult],

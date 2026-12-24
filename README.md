@@ -200,8 +200,9 @@ node sutra_lib_tool/scripts/build-dist.mjs ios        # iOS 安装包（ipa）�
 node sutra_lib_tool/scripts/build-dist.mjs ohos       # 鸿蒙安装包（app）→ dist/sutra-ohos
 node sutra_lib_tool/scripts/build-dist.mjs all        # 依序构建全部（本机不可行者跳过并警告）
 
-# 出包后刷新版本发布站（生成 release.json／release.js 与 packages/ 链接）：
-node sutra-release/build.mjs
+# 发布站已独立为仓库 dazangjing/yuezang-site（默认检出於本仓库旁 ../yuezang-site）：
+# 发版时 release.mjs 第 7 步自动调用其 sync-release.mjs 同步清单与版本号；
+# 仅本地预览时可跑：node ../yuezang-site/build.mjs dist
 ```
 
 - 本机若无 pnpm，可用 `sutra_lib_tool/scripts/pnpm.sh`。

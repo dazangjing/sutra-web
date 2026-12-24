@@ -191,7 +191,8 @@ def copy_store_assets(root: str, out_dir: str) -> list[str]:
             written.append(os.path.join(assets, "icon.png"))
 
     for name in ("preview-home.jpg", "preview-reading.jpg"):
-        src = os.path.join(root, "sutra-release", name)
+        # 预览图居发布站仓库（独立仓库 dazangjing/yuezang-site）
+        src = os.path.join(pf.site_dir(root), name)
         if os.path.exists(src):
             shutil.copy2(src, os.path.join(assets, name))
             written.append(os.path.join(assets, name))

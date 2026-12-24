@@ -570,7 +570,9 @@ python3 main.py release [版本号] [选项]          # 同一入口
 5. **上传** 本地 dmg／app 至该 release；
 6. **定稿** —— 名称「阅藏 <tag>」、说明取自 `CHANGELOG.md` 相应版本之小节
    （无则用默认文案），转正式发布（draft=false）；
-7. **重新部署发布站**（`pages.yml`）。
+7. **同步发布站** —— 独立仓库 `dazangjing/yuezang-site` 之
+   `sync-release.mjs`（自 GitHub Releases 生成清单、更新首页版本号
+   与下载地址，提交并推送）。
 
 **前置**：`gh` 已登录且具 `repo` 与 `workflow` scope（`gh auth status` 可查）；
 macOS 本机构建须用 Homebrew 之 node（DSH 运行时之 node 无 Team ID，

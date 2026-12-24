@@ -71,10 +71,10 @@ CATEGORY_B = {
 
 #: 版本字段所在（相对仓库根）—— **皆为「同步之处」**，
 #: 真源乃**仓库根之 `version` 文件**（见 `sutra_lib_tool/scripts/version.mjs`）
-#: ⚠ **此清单须与 `sutra_lib_tool/scripts/version.mjs` 之清单相同**
-#: （9 处）—— 曩者此处仅 8 处，缺 `sutra-release/index.html`
-#: （发布站首页之版本徽标，由 `data-current-version` 驱动），
-#: 故徽标若漂移则本校验不报，读者于发布站见旧版本而安装包是新版本。
+#: ⚠ **此清单须与 `sutra_lib_tool/scripts/version.mjs` 之清单相同**（8 处）。
+#: 曩者第九处乃发布站首页 `sutra-release/index.html` 之版本徽标 ——
+#: 发布站于 2026-12-23 独立为仓库 `dazangjing/yuezang-site`，其版本号
+#: 由该仓库之 `sync-release.mjs` 于发版时同步，不复在此清单。
 VERSION_FILES = (
     "sutra-desktop/src-tauri/tauri.conf.json",
     "sutra-desktop/package.json",
@@ -84,7 +84,6 @@ VERSION_FILES = (
     "sutra-app/ios/App/App.xcodeproj/project.pbxproj",
     "package.json",
     "packages/sutra-shared/package.json",
-    "sutra-release/index.html",
 )
 
 #: 版本真源文件（相对仓库根）
@@ -416,17 +415,21 @@ def check_license_statements(root: str) -> Check:
     故「佛经：MIT／ApacheV2」之说既不属实，亦不能作为授权证明。
     """
     bad = []
-    # ⚠ **勿列 `sutra-release/release.json`** —— 该档为 CI 之产物
-    # （`pages.yml` 于部署前生成），**不入库**，故此处扫之恒为空。
-    # 其内容亦仅为资产元数据（平台／架构／体积／哈希），本无授权之陈述。
-    targets = (
-        "packages/sutra-shared/src/config/info.ts",
-        "sutra-release/index.html",
-        "README.md",
-        "CHANGELOG.md",
-    )
-    for rel in targets:
-        text = _read(os.path.join(root, rel))
+    # ⚠ **勿列发布站之 `release.json`** —— 该档为 yuezang-site 仓库之生成物
+    # （`sync-release.mjs` 自 GitHub Releases 生成），其内容亦仅为资产元数据
+    # （平台／架构／体积／哈希），本无授权之陈述。
+    targets = [
+        ("packages/sutra-shared/src/config/info.ts",
+         os.path.join(root, "packages/sutra-shared/src/config/info.ts")),
+        ("README.md", os.path.join(root, "README.md")),
+        ("CHANGELOG.md", os.path.join(root, "CHANGELOG.md")),
+    ]
+    # 发布站首页（独立仓库 dazangjing/yuezang-site）—— 未检出则跳过
+    site_index = os.path.join(pf.site_dir(root), "index.html")
+    if os.path.exists(site_index):
+        targets.append(("yuezang-site/index.html", site_index))
+    for rel, path in targets:
+        text = _read(path)
         if not text:
             continue
         for i, line in enumerate(text.splitlines(), 1):
@@ -451,15 +454,18 @@ def check_license_statements(root: str) -> Check:
 
 def check_policy_pages(root: str) -> Check:
     """上架必备之说明页须存在（隐私政策、许可与授权）。"""
+    site_root = pf.site_dir(root)
     need = {
-        "sutra-release/privacy.html": "隐私政策",
-        "sutra-release/copyright.html": "许可与授权",
+        os.path.join(site_root, "privacy.html"): "隐私政策",
+        os.path.join(site_root, "copyright.html"): "许可与授权",
     }
-    missing = [f"{label}（{rel}）" for rel, label in need.items()
-               if not os.path.exists(os.path.join(root, rel))]
+    missing = [f"{label}（{p}）" for p, label in need.items()
+               if not os.path.exists(p)]
     if missing:
         return Check("policy-pages", "上架说明页", BLOCK, FAIL,
-                     "缺：" + "、".join(missing),
+                     "缺：" + "、".join(missing)
+                     + "（发布站为独立仓库 dazangjing/yuezang-site，"
+                       "默认检出於 ../yuezang-site，可用 SUTRA_SITE_DIR 覆写）",
                      "Google Play 与 App Store 均要求隐私政策 URL")
     return Check("policy-pages", "上架说明页", BLOCK, PASS, "隐私政策与许可授权两页俱在")
 
@@ -577,7 +583,7 @@ def check_license_files(root: str) -> Check:
                         "（packages/sutra-shared/src/config/info.ts）")
     else:
         checked.append("应用内关于页")
-    site = _read(os.path.join(root, "sutra-release", "copyright.html"))
+    site = _read(os.path.join(pf.site_dir(root), "copyright.html"))
     if "阅藏经（软件）之版权说明" not in site:
         problems.append("发布站「许可与授权」页缺「阅藏经（软件）之版权说明」一节")
     else:
@@ -600,8 +606,8 @@ def check_material_gates(root: str, targets: list[pf.Platform]) -> Check:
     need = {
         "上架文案档（内容分级／数据安全／审核备注）":
             os.path.join(os.path.dirname(__file__), "data", "listing.zh-CN.json"),
-        "隐私政策页": os.path.join(root, "sutra-release", "privacy.html"),
-        "许可与授权页": os.path.join(root, "sutra-release", "copyright.html"),
+        "隐私政策页": os.path.join(pf.site_dir(root), "privacy.html"),
+        "许可与授权页": os.path.join(pf.site_dir(root), "copyright.html"),
     }
     missing = [f"{label}（{os.path.relpath(p, root)}）" for label, p in need.items()
                if not os.path.exists(p)]
@@ -729,8 +735,8 @@ def check_fdroid_materials(root: str) -> Check:
     """**F-Droid 收录材料**须齐备 —— 提交之合并请求缺一件即被打回。
 
     所需者：
-      · `sutra-release/fdroid/metadata/com.yuezangjing.read.yml` —— 元数据；
-      · `sutra-release/fdroid/build.sh` —— 构建机所执行之脚本；
+      · `f-droid/metadata/com.yuezangjing.read.yml` —— 元数据；
+      · `f-droid/build.sh` —— 构建机所执行之脚本；
       · `fastlane/metadata/android/{en-US,zh-CN}/` —— 上游 metadata
         （F-Droid 自源码仓库读取之；含 icon 与手机截图）；
       · 英文之 `short_description` 须 ≤ 80 字符且无尾点
@@ -739,7 +745,7 @@ def check_fdroid_materials(root: str) -> Check:
     ⚠ **语料快照之 SHA-256 尚未填实者，本项仍过** —— 只提醒，
     不阻断（快照尚未发布，故其哈希无处可填）。
     """
-    base = os.path.join(root, "sutra-release", "fdroid")
+    base = os.path.join(root, "f-droid")
     need = {
         "F-Droid 元数据": os.path.join(base, "metadata", "com.yuezangjing.read.yml"),
         "F-Droid 构建脚本": os.path.join(base, "build.sh"),

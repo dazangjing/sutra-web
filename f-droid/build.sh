@@ -40,7 +40,7 @@
 # 用法（供本地演练）：
 #   SUTRA_FDROID_CORPUS_TAG=corpus-v1.0.1 \
 #   SUTRA_FDROID_CORPUS_SHA256=<64 位十六进制> \
-#   bash sutra-release/fdroid/build.sh
+#   bash f-droid/build.sh
 # ══════════════════════════════════════════════════════════════════
 
 set -euo pipefail

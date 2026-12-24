@@ -5,7 +5,7 @@
 #
 # 用法：
 #
-#   SUTRA_FDROID_TOKEN=<细粒度 PAT> bash sutra-release/fdroid/publish-snapshot.sh \
+#   SUTRA_FDROID_TOKEN=<细粒度 PAT> bash f-droid/publish-snapshot.sh \
 #       [--version 1.0.0] [--file dist/corpus-snapshot/sutra-md.zip]
 #
 # 令牌须有之权限（**仓库权限 → Contents → Read and write**）——
@@ -146,6 +146,6 @@ echo "✓ 完成：https://github.com/${REPO}/releases/tag/${TAG}"
 echo "  整包 SHA-256：$SHA"
 echo
 echo "  尚须者："
-echo "  1. 将此 SHA-256 填入 sutra-release/fdroid/metadata/com.yuezangjing.read.yml"
+echo "  1. 将此 SHA-256 填入 f-droid/metadata/com.yuezangjing.read.yml"
 echo "     （现已填入 $SHA —— 若重打包则须更新）"
 echo "  2. 于 fdroiddata 提交 metadata（见 docs/f-droid.md）"

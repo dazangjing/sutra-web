@@ -76,7 +76,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
+        run: bash sutra_lib_tool/scripts/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build web assets
         run: pnpm --filter sutra-app build
@@ -147,7 +147,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash sutra-release/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
+        run: bash sutra_lib_tool/scripts/download-corpus-snapshot.sh "$CORPUS_RELEASE_TAG"
 
       - name: Build web assets
         run: pnpm --filter sutra-app build

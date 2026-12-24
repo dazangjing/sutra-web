@@ -5,7 +5,7 @@
     packages/sutra-shared/public/privacy.md   ← 真源（人可读、可手改）
               │
               ├──▶ packages/sutra-shared/src/config/privacy.ts  （应用内声明页）
-              └──▶ sutra-release/privacy.html                    （发布站声明页）
+              └──▶ ../yuezang-site/privacy.html                  （发布站声明页，独立仓库）
 
 **何以如此**：声明者为一式之法律文本，须在应用内、发布站、上架文案三处
 口径全同；若各写一份，迟早走样。故以 Markdown 为**唯一真源**，此脚本
@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import pathlib
 import re
 import sys
@@ -40,8 +41,19 @@ SRC = ROOT / "packages" / "sutra-shared" / "public" / "privacy.md"
 #: 生成之一：共享层之声明数据（应用内声明页所读）
 OUT_TS = ROOT / "packages" / "sutra-shared" / "src" / "config" / "privacy.ts"
 
-#: 生成之二：发布站之声明页（**整页**生成，勿手工添附）
-OUT_HTML = ROOT / "sutra-release" / "privacy.html"
+#: 生成之二：发布站之声明页（**整页**生成，勿手工添附）。
+#: 发布站为独立仓库 `dazangjing/yuezang-site`（默认本仓库之兄弟目录，
+#: `SUTRA_SITE_DIR` 可覆写）；未检出则为 None —— 跳过生成，仅生成应用内数据。
+def _site_root() -> pathlib.Path | None:
+    env = os.environ.get("SUTRA_SITE_DIR")
+    if env:
+        return pathlib.Path(env)
+    sibling = ROOT.parent / "yuezang-site"
+    return sibling if sibling.is_dir() else None
+
+
+SITE = _site_root()
+OUT_HTML = SITE / "privacy.html" if SITE else None
 
 #: 发布站之站点图标（页面骨架之唯一站点资源；非内容）
 SITE_FAVICON = (
@@ -315,7 +327,9 @@ def main() -> int:
         stale = []
         if not OUT_TS.is_file() or OUT_TS.read_text(encoding="utf-8") != ts:
             stale.append(str(OUT_TS))
-        if OUT_HTML.read_text(encoding="utf-8") != html:
+        if OUT_HTML is not None and (
+            not OUT_HTML.is_file() or OUT_HTML.read_text(encoding="utf-8") != html
+        ):
             stale.append(str(OUT_HTML))
         if stale:
             print("隐私声明之生成物已陈旧：")
@@ -327,9 +341,16 @@ def main() -> int:
         return 0
 
     OUT_TS.write_text(ts, encoding="utf-8")
-    OUT_HTML.write_text(html, encoding="utf-8")
     print(f"✓ 已生成 {OUT_TS.relative_to(ROOT)}")
-    print(f"✓ 已生成 {OUT_HTML.relative_to(ROOT)}（整页）")
+    if OUT_HTML is None:
+        print("⚠ 发布站未检出（../yuezang-site），跳过声明页之生成")
+    else:
+        OUT_HTML.write_text(html, encoding="utf-8")
+        try:
+            shown = OUT_HTML.relative_to(ROOT)
+        except ValueError:
+            shown = OUT_HTML
+        print(f"✓ 已生成 {shown}（整页）")
     return 0
 
 

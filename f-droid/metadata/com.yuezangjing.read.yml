@@ -3,7 +3,7 @@
 # 提交至 <https://gitlab.com/fdroid/fdroiddata> 之合并请求。
 # 字段之义见 <https://f-droid.org/docs/Build_Metadata_Reference/>。
 #
-# ⚠ **提交前须完成者**（详见 sutra-release/fdroid/README.md）：
+# ⚠ **提交前须完成者**（详见 f-droid/README.md）：
 #   1. `commit` 改为**完整之 commit 哈希**（官方明文：「Don't use branch
 #      name or tag name. The full commit hash should be used」）；
 #   2. `CORPUS_SHA256` 之实值填入 `build:` 段之环境变数；
@@ -78,7 +78,7 @@ MaintainerNotes: |
   下载单个 zip 资产 `sutra-md.zip`，核对**整包之 SHA-256**
   （固定于构建命令内，故构建可复现；GitHub 资产另载 `digest`
   字段可资比对）。
-  快照之制作见 sutra-release/fdroid/publish-snapshot.sh。
+  快照之制作见 f-droid/publish-snapshot.sh。
 
   先例可循：F-Droid 官方仓库之 LibreBible 亦为「GPL 应用 ＋ 外取之
   圣经数据库」之同构设计。
@@ -127,7 +127,7 @@ Builds:
     # SHA-256 一变即构建不复现，故其值须随快照之制作而更新，
     # 并与 `docs/f-droid.md` 所记一致。
     build: |
-      SUTRA_FDROID_CORPUS_TAG=corpus-v1.0.1 SUTRA_FDROID_CORPUS_REPO=dazangjing/sutra-web SUTRA_FDROID_CORPUS_ASSET=sutra-md.zip SUTRA_FDROID_CORPUS_SHA256=a0a88f0c74cb684b72454bf51a4c37b1338e05b8d6818328862a329f2ce75903 bash sutra-release/fdroid/build.sh
+      SUTRA_FDROID_CORPUS_TAG=corpus-v1.0.1 SUTRA_FDROID_CORPUS_REPO=dazangjing/sutra-web SUTRA_FDROID_CORPUS_ASSET=sutra-md.zip SUTRA_FDROID_CORPUS_SHA256=a0a88f0c74cb684b72454bf51a4c37b1338e05b8d6818328862a329f2ce75903 bash f-droid/build.sh
     # 产物路径（相对 subdir）
     output: sutra-app/android/app/build/outputs/apk/release/app-release-unsigned.apk
     # 语料快照之分卷（构建时下载）—— 免其入源码 tarball

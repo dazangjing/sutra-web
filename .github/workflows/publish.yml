@@ -52,6 +52,9 @@ jobs:
       - name: 检出
         uses: actions/checkout@v4
 
+      - name: 检出发布站（独立仓库 yuezang-site）
+        run: git clone --depth 1 https://github.com/dazangjing/yuezang-site.git "$GITHUB_WORKSPACE/../yuezang-site"
+
       - name: 安装 Python
         uses: actions/setup-python@v5
         with:

@@ -297,8 +297,7 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
 
 - **一处定，全仓随之** —— 各端工程内之版本字段
   （`tauri.conf.json`／桌面与移动之 `package.json`／安卓 `build.gradle`／
-  鸿蒙 `app.json5`／iOS `project.pbxproj`／根与共享层之 `package.json`／
-  **发布站首页 `sutra-release/index.html`**）
+  鸿蒙 `app.json5`／iOS `project.pbxproj`／根与共享层之 `package.json`）
   皆为「**同步之处**」，**勿手改**（手改则校验即告警）。
 - **工具**：`sutra_lib_tool/scripts/version.mjs`（**单一真源之实现**，
   各档清单与改写式皆居其中，勿于别处另写一份）：
@@ -317,16 +316,20 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
   其递增由 `release.mjs` 于发版时为之（`version.mjs` **不动**）。
 - ⚠ **不依赖 AGC profile 之 `version-name`** —— 该字段乃 **AppProvision
   （描述文件）规范本身之版本**（见「签名材料」条），与应用版本无关。
-- **发布站首页**（`sutra-release/index.html`，GitHub Pages 托管于
-  `www.yuezangjing.com`）—— **墨夜风格**（`data-theme="ink"`；发布站
-  `css/style.css` 备墨夜／素白两套令牌，取值同公共层 `tokens.css`，
-  对比度实测值记于其注释内）；首屏载**当前版本**（页眉徽标与首屏大字
-  同出 `data-current-version`，随版本真源同步）与**百度网盘分享**
-  （文件名 `yuezang_dist`、提取码 `dywe`）；**隐私政策用相对地址**
+- **发布站首页** —— **2026-12-23 起独立为仓库 `dazangjing/yuezang-site`**
+  （默认检出为本仓库之兄弟目录 `../yuezang-site`，`SUTRA_SITE_DIR` 可覆写），
+  线上托管于 `www.yuezangjing.com`（腾讯云 COS）—— **墨夜风格**
+  （`data-theme="ink"`；发布站 `css/style.css` 备墨夜／素白两套令牌，
+  取值同公共层 `tokens.css`，对比度实测值记于其注释内）；首屏载
+  **当前版本**（页眉徽标与首屏大字同出 `data-current-version`）与
+  **百度网盘分享**（文件名 `yuezang_dist`、提取码 `dywe`）；GitHub
+  下载地址为 `releases/tag/v<版本>`。**隐私政策用相对地址**
   `privacy.html`（站内互链皆相对，域名易迁而链接不失效）。
-  ⚠ 首页「全部安装包」之清单取自 GitHub Releases（CI 之
-  `build-pages-manifest.mjs` 生成 `release.json`／`release.js`），
-  故其版本随**已发布**之 Release 而变，**未必等于**首页所标之当前版本。
+  **版本同步**：发版时 `release.mjs` 第 7 步自动调用该仓库之
+  `sync-release.mjs`（自 GitHub Releases 生成 `release.json`／`release.js`、
+  更新首页版本号与下载地址，提交并推送）。
+  ⚠ 首页「全部安装包」之清单取自 GitHub Releases，故其版本随**已发布**
+  之 Release 而变，**未必等于**首页所标之当前版本。
 
 ## 应用标识（**三端已统一**，勿混）
 
@@ -528,7 +531,7 @@ manifest 之 `android:name=".MainActivity"`（**相对名**，以 `namespace` �
   补救之途为读者自 **A−／A+** 调字号（字号恒由读者所定，
   **不设上下限**），字号愈大则每行字数愈少。
   唯首页导语（`54ch`）、关于／隐私页（`46rem`）仍限宽。
-  发布站（`sutra-release`）之页面容器仍为 `max-w-[1260px]`。
+  发布站（`yuezang-site`）之页面容器仍为 `max-w-[1260px]`。
 - 正文文字至纸面内缘 **10px**（`.reader-body-wrap` 之 `padding: 0 10px`）。
 - **正文页之吸顶标题组件须满纸面宽（100%）** —— `.reader-sticky` 用
   `width: auto` + 双向负边距（`margin: 0 -10px`）出血；
@@ -653,7 +656,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     取对应版本之 Release 资产 → 校验／发行包／文案，可续跑分发）。
   - **F-Droid 收录** —— 非商店上传，乃**自源码构建**（F-Droid 构建机自行
     clone、装依赖、跑构建、由 F-Droid 自签），材料居
-    `sutra-release/fdroid/`（构建脚本＋metadata＋说明）、
+    `../yuezang-site/fdroid/`（构建脚本＋metadata＋说明；发布站仓库）、
     `fastlane/metadata/android/`（上游文案与图标截图）、
     `docs/f-droid.md`（正式说明）。
     ⚠ **三条硬约束**：
@@ -671,7 +674,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     Release `corpus-v<版本>`（**版本号与应用之 release 版本相同**，
     如应用 v1.0.0 → 快照 corpus-v1.0.0），资产为**单个 zip** `sutra-md.zip`
     （内含移动端语料包 `sutra-app/public/corpus/`）＋ `sutra-md.zip.sha256`。
-    发布脚本：`sutra-release/fdroid/publish-snapshot.sh`
+    发布脚本：`../yuezang-site/fdroid/publish-snapshot.sh`
     （令牌须有**仓库权限 → Contents → Read and write** —— GitHub 官方
     文档明定「Create a release」「Upload a release asset」皆须此权限；
     ⚠ 随包分发之公开令牌（`keys/github-issue-public-token.txt`）
@@ -679,7 +682,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
     `Resource not accessible by personal access token`；
     **发布专用令牌**居 `keys/github-release-token.txt`，用法：
     `SUTRA_FDROID_TOKEN=$(cat keys/github-release-token.txt) \
-      bash sutra-release/fdroid/publish-snapshot.sh --version 1.0.1`）。
+      bash ../yuezang-site/fdroid/publish-snapshot.sh --version 1.0.1`）。
     ⚠ **release 须公开且非 draft** —— F-Droid 之构建机**无 GitHub 令牌**，
     只能直取公开 URL（draft 取不到）。
     另：`.github/workflows/publish-corpus-snapshot.yml` 可由 CI 自动重建
@@ -728,13 +731,13 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
   `LICENSE-APACHE`（Apache-2.0 全文）、
   `sutra_md_zh/LICENSE` 与 `sutra_md_tw/LICENSE`（语料许可全文：
   CBETA 声明要点、阅藏经编排成果之 MIT、再传播之说明、版本信息）、
-  `sutra-release/copyright.html`（发布站「许可与授权」页，
+  `../yuezang-site/copyright.html`（发布站「许可与授权」页，
   含「阅藏经（软件）之版权说明」一节）、
   共享层 `info.ts` 之「阅藏经之版权说明」（应用内「关于」页，两端同见）。
   **隐私声明亦须三处同文** —— **真源为 `packages/sutra-shared/public/privacy.md`**
   （Markdown；公共资源文件之一），由 `packages/sutra-shared/scripts/build-privacy.py`
   生成应用内声明页之数据（`config/privacy.ts`）与发布站
-  `sutra-release/privacy.html`（商店申报之 URL）**整页**；
+  `../yuezang-site/privacy.html`（商店申报之 URL）**整页**；
   上架文案 `listing.*.json` 之「免费与隐私」与数据安全段与之口径须同。
   **改声明只改 Markdown 一处**（两端构建前自动重生成，勿手改生成物）。
   ⚠ **发布站之声明页为纯渲染** —— **不与站内他页互链**（无页首导航、
@@ -775,7 +778,7 @@ node sutra_lib_tool/scripts/build-dist.mjs corpus     # 仅刷新两端语料包
 - **shell 脚本中 `$var` 紧接全角标点者，须写 `${var}`** —— bash 在 UTF-8
   locale 下会把全角括号（如 `（`）并入变量名，故 `$checksum（` 报
   「unbound variable」。此坑**已踩四处**
-  （`sutra-release/fdroid/build.sh`、`sutra-release/fdroid/publish-snapshot.sh`、
+  （`../yuezang-site/fdroid/build.sh`、`../yuezang-site/fdroid/publish-snapshot.sh`、
   `sutra_lib_tool/scripts/release-desktop.sh`、
   `keys/desktop/导入证书.sh`），皆已改。
   ⚠ **改后必跑** `python3 sutra_lib_tool/scripts/check-shell-var.py .`

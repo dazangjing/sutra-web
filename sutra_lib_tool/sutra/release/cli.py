@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         elif not p.artifact_ready:
             print(f"  — {p.id}：产物形态 .{p.ext} 待建管线（本工程暂不产出）")
         elif not p.store:
-            print(f"  — {p.id}：无独立产物（分发渠道，由 release.mjs／pages.yml 处置）")
+            print(f"  — {p.id}：无独立产物（分发渠道，由 release.mjs／yuezang-site 同步处置）")
         else:
             print(f"  — {p.id}：本轮无产物")
 

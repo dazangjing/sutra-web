@@ -35,13 +35,13 @@
 | 内容 | CBETA 中華電子佛典協會整理本；简 4,745 ＋ 繁 4,733 ＝ **9,478 篇**；18,161 卷；27 部类；完全离线；简繁一键切换 | 语料库（`md verify` 校验） |
 | 许可 | 代码 **MIT OR Apache-2.0**（择一）；语料 **CC BY-NC-SA 4.0**（全库无例外 —— 类别 B 已整体移除） | 根 `LICENSE`、两版语料 `LICENSE` |
 | 官网 | <https://www.yuezangjing.com/> | `CNAME`（GitHub Pages） |
-| 素材 | 图标与截图：`fastlane/metadata/android/`（en-US／zh-CN）；F-Droid 元数据：`sutra-release/fdroid/metadata/com.yuezangjing.read.yml`；上架文案：`dist/publish/<平台>/listing.{zh-CN,en}.md` | 管线 `bundle`／`listing` 阶段产出 |
+| 素材 | 图标与截图：`fastlane/metadata/android/`（en-US／zh-CN）；F-Droid 元数据：`../yuezang-site/fdroid/metadata/com.yuezangjing.read.yml`；上架文案：`dist/publish/<平台>/listing.{zh-CN,en}.md` | 管线 `bundle`／`listing` 阶段产出 |
 
 **版本字段九处**（管线 `preflight`「版本一致」所查，不符即阻断）：
 `tauri.conf.json`、`sutra-desktop/package.json`、`sutra-app/package.json`、
 安卓 `build.gradle`、鸿蒙 `app.json5`、iOS `project.pbxproj`、
 根 `package.json`、共享层 `packages/sutra-shared/package.json`、
-**发布站首页 `sutra-release/index.html`**。
+**发布站首页 `../yuezang-site/index.html`**。
 单一真源为**仓库根之 `version` 文件**（`tauri.conf.json` 之 `version` 亦为
 同步之处）；`release.mjs` 版本同步自动改写
 安卓 `build.gradle`、鸿蒙 `app.json5`、iOS `project.pbxproj` 与移动端
@@ -57,8 +57,8 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 | 平台 | 渠道 | 产物 | 商店／入口 | 现状 |
 | --- | --- | --- | --- | --- |
 | `github` —— GitHub Releases | **自动**（管线实发） | dmg／apk／ipa／.app.zip／exe（Windows 由云端 CI 出 NSIS） | <https://github.com/dazangjing/sutra-web/releases> | `release.mjs` 全流程自动化；**v1.0.3 已发**（五件资产） |
-| `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 触发 `pages.yml` 部署；**v1.0.3 已部署** |
-| `f-droid` —— F-Droid | 人工（材料已备） | apk（F-Droid 自源码构建） | <https://f-droid.org/> | 材料居 `sutra-release/fdroid/`；向 fdroiddata 提 PR 即收录 |
+| `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 发版时自动同步（独立仓库 `yuezang-site` 之 `sync-release.mjs`；`release.mjs` 第 7 步） |
+| `f-droid` —— F-Droid | 人工（材料已备） | apk（F-Droid 自源码构建） | <https://f-droid.org/> | 材料居 `../yuezang-site/fdroid/`；向 fdroiddata 提 PR 即收录 |
 | `apk-archive` —— 第三方 APK 站（APKPure／Uptodown／Aptoide） | 人工（材料已备） | apk | <https://apkpure.com/group/com.yuezangjing.read> 等 | 照 `dist/publish/apk-archive/UPLOAD.md` 提交 |
 | `google-play` —— Google Play | 人工（材料已备） | **aab**（`--aab` 出） | [Play Console](https://play.google.com/console) | 待开发者账号（$25）；**体积须先解**（apk 723 MB 逾 Play 单包 150 MB 上限 —— 须 Play Asset Delivery 或精简版，产品决策） |
 | `app-store` —— App Store（海外区） | 人工（材料已备） | ipa | [App Store Connect](https://developer.apple.com/app-store/) | 待开发者账号（$99／年）；须以正式证书重签（CI 所出 ipa 未签名） |
@@ -114,8 +114,8 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 | 平台 | 命令／操作 | 说明 |
 | --- | --- | --- |
 | `github` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms github` | 实发：内部调用 `release.mjs`（版本同步 → 推 tag → 云端出 Windows → 上传 → 定稿 → 重部署发布站）；幂等，可重跑 |
-| `site` | 随 `github` 自动触发；或 `gh workflow run pages.yml --ref main` | 发布站部署（`pages.yml`） |
-| `f-droid` | 备料后向 [fdroiddata](https://gitlab.com/fdroid/fdroiddata) 提 PR | 元数据 `sutra-release/fdroid/metadata/com.yuezangjing.read.yml`；构建脚本 `sutra-release/fdroid/build.sh`；语料快照 tag 须为 `corpus-v<版本>` 且**公开非 draft** |
+| `site` | 随 `github` 自动触发；或 `node ../yuezang-site/sync-release.mjs` | 发布站同步（独立仓库 `yuezang-site`） |
+| `f-droid` | 备料后向 [fdroiddata](https://gitlab.com/fdroid/fdroiddata) 提 PR | 元数据 `../yuezang-site/fdroid/metadata/com.yuezangjing.read.yml`；构建脚本 `../yuezang-site/fdroid/build.sh`；语料快照 tag 须为 `corpus-v<版本>` 且**公开非 draft** |
 | `apk-archive` | 照 `dist/publish/apk-archive/UPLOAD.md` 逐站提交 | 人工；apk 即 GitHub 同件 |
 | `huawei-global` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms huawei-global` → AGC 海外站上传 apk | 人工；搜「阅藏」即见；**不含中国大陆区** |
 | `google-play` | `python3 sutra_lib_tool/scripts/publish.py <版本> --platforms google-play --aab` → Play Console 上传 aab | 待账号；体积闸门未解前不可传 |
@@ -180,7 +180,7 @@ python3 sutra_lib_tool/main.py release <版本> [选项]   # 或 node sutra_lib_
 ```bash
 # 语料快照（F-Droid 等自建渠道所取；tag 须为 corpus-v<版本>）
 SUTRA_FDROID_TOKEN=$(cat keys/github-release-token.txt) \
-  bash sutra-release/fdroid/publish-snapshot.sh --version 1.0.3
+  bash ../yuezang-site/fdroid/publish-snapshot.sh --version 1.0.3
 
 # 云端构建（均已自动化）
 #   .github/workflows/release-app.yml             —— 桌面端（Windows 云端构建）
@@ -189,7 +189,7 @@ SUTRA_FDROID_TOKEN=$(cat keys/github-release-token.txt) \
 #   .github/workflows/publish.yml                 —— 发布管线 CI（workflow_dispatch：
 #                                                     取对应版本 Release 资产 → 校验／
 #                                                     发行包／文案，run_publish 可续跑分发）
-#   .github/workflows/pages.yml                   —— 发布站部署
+#   （发布站已独立为仓库 dazangjing/yuezang-site —— 同步与部署见其 README）
 ```
 
 ### 4.5 产物与报告

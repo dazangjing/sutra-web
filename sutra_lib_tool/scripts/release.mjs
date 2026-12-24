@@ -18,7 +18,7 @@
  *   --no-build       跳过本地构建（复用 dist/ 现有安装包）
  *   --no-ci          跳过 GitHub 远端 Windows 构建（仅发布本地产物）
  *   --no-push        跳过 commit／push（假定仓库已就绪）
- *   --skip-pages     跳过发布站（GitHub Pages）之重新部署
+ *   --skip-site      跳过发布站（yuezang-site）之同步（旧名 --skip-pages 仍可用）
  *   --force-tag      远端 tag 指向无关提交时，强制移动至当前 HEAD
  *
  * 流程（版本号之外无其他输入）：
@@ -31,7 +31,9 @@
  *   5. 上传本地 dmg／app 至该 release；
  *   6. 定稿 —— 名称「阅藏 <tag>」、说明取自 CHANGELOG.md 相应版本之小节
  *      （无则用默认文案），转正式发布（draft=false）；
- *   7. 重新部署发布站（pages.yml）。
+ *   7. 同步发布站 —— 独立仓库 `dazangjing/yuezang-site`（默认本仓库之兄弟目录）
+ *      之 `sync-release.mjs`：自 GitHub Releases 生成清单、更新首页版本号
+ *      与下载地址，提交并推送。
  *
  * 前置：`gh` 已登录且具 `repo` 与 `workflow` scope（`gh auth status` 可查）；
  * macOS 本机构建须用 Homebrew 之 node（DSH 运行时之 node 无 Team ID，
@@ -93,7 +95,7 @@ const tag = flagValue('--tag') ?? `v${MAJ}.${MIN}${PATCH === '0' ? '' : `.${PATC
 const NO_BUILD = flags.has('--no-build');
 const NO_CI = flags.has('--no-ci');
 const NO_PUSH = flags.has('--no-push');
-const SKIP_PAGES = flags.has('--skip-pages');
+const SKIP_PAGES = flags.has('--skip-pages') || flags.has('--skip-site');
 const FORCE_TAG = flags.has('--force-tag');
 
 // ── 子进程 ────────────────────────────────────────────────────────────
@@ -396,10 +398,20 @@ await shRetry(() => sh('gh', ['api', '--method', 'PATCH', `repos/${ghRepo}/relea
   '-F', 'draft=false', '-F', 'prerelease=false',
   '-f', `name=${name}`, '-f', `body=${readFileSync(notesFile, 'utf8')}`]));
 
-// ── 7. 发布站（GitHub Pages）──────────────────────────────────────────
+// ── 7. 发布站（独立仓库 yuezang-site）────────────────────────────────
 
-console.log(`\n── 7/7 重新部署发布站（${SKIP_PAGES ? '跳过（--skip-pages）' : 'pages.yml'}）`);
-if (!SKIP_PAGES) await shRetry(() => sh('gh', ['workflow', 'run', 'pages.yml', '--ref', branch]));
+console.log(`\n── 7/7 同步发布站（${SKIP_PAGES ? '跳过（--skip-site）' : 'yuezang-site'}）`);
+if (!SKIP_PAGES) {
+  // 发布站于 2026-12-23 独立为仓库 dazangjing/yuezang-site（默认兄弟目录）
+  const siteDir = process.env.SUTRA_SITE_DIR || resolve(repoRoot, '../yuezang-site');
+  const syncScript = join(siteDir, 'sync-release.mjs');
+  if (!existsSync(syncScript)) {
+    fail(`找不到发布站同步脚本：${syncScript}\n` +
+      '  发布站为独立仓库 dazangjing/yuezang-site —— 请检出为本仓库之兄弟目录，\n' +
+      '  或以环境变量 SUTRA_SITE_DIR 指向其检出位置。');
+  }
+  await shRetry(() => sh('node', [syncScript, '--tag', tag]));
+}
 
 console.log(`\n═══ 发布完成 ═══`);
 console.log(`release：https://github.com/${ghRepo}/releases/tag/${tag}`);

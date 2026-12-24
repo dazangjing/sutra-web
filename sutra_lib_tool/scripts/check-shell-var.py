@@ -9,7 +9,7 @@
     line 90: CODE?: unbound variable
 
 （`?` 为全角括号之首字节。）此坑已踩于
-`sutra-release/fdroid/publish-snapshot.sh` 与
+`yuezang-site/fdroid/publish-snapshot.sh`（发布站仓库）与
 `sutra_lib_tool/scripts/release-desktop.sh`。
 
 **修法** —— 一律写 `${var}`，使解析止于 `}`。

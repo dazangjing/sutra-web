@@ -151,10 +151,10 @@ def render(listing: Listing, version: str = "") -> str:
     a("| 素材 | 要求 | 现状 |")
     a("| --- | --- | --- |")
     a("| 应用图标 | 512×512 PNG（Play）／1024×1024（App Store） | 须自 `packages/sutra-shared/public/icon.png` 导出 |")
-    a("| 商店截图 | Play 至少 2 张；App Store 至少 1 张（依屏幕尺寸多组） | `sutra-release/preview-home.jpg`、`preview-reading.jpg` |")
+    a("| 商店截图 | Play 至少 2 张；App Store 至少 1 张（依屏幕尺寸多组） | `../yuezang-site/public/preview-home.jpg`、`preview-reading.jpg` |")
     a("| 功能图（App Store） | 1024×600 等 | 可自发布站截图裁切 |")
-    a("| 隐私政策 | 公开 URL | `sutra-release/privacy.html` |")
-    a("| 许可声明 | 公开 URL | `sutra-release/copyright.html` |")
+    a("| 隐私政策 | 公开 URL | `../yuezang-site/privacy.html` |")
+    a("| 许可声明 | 公开 URL | `../yuezang-site/copyright.html` |")
     a("")
     return "\n".join(out)
 

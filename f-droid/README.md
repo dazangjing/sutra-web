@@ -86,7 +86,7 @@ F-Droid 构建机是纯净的 Debian 虚拟机。**重建语料需 3.2 GB 之 xm
 
 ### 2.2 所采之法：已校验之语料快照
 
-**与本项目 CI 同源**（`sutra-release/download-corpus-snapshot.sh` 亦取此式；
+**与本项目 CI 同源**（`sutra_lib_tool/scripts/download-corpus-snapshot.sh` 亦取此式；
 构建机无 `gh`，故 `build.sh` 以 `curl` 直取，校验逻辑一致）：
 
 ```
@@ -134,7 +134,7 @@ gh release create corpus-v1.0.0 --repo dazangjing/sutra-web \
 
 ### 3.2 填实 metadata 之三个占位
 
-编辑 `sutra-release/fdroid/metadata/com.yuezangjing.read.yml`：
+编辑 `f-droid/metadata/com.yuezangjing.read.yml`：
 
 | 字段 | 现值 | 须改为 |
 | --- | --- | --- |
@@ -186,13 +186,13 @@ F-Droid 会自源码仓库之 `fastlane/` 目录读取（官方《Quick Start Gu
 
 ```bash
 # 校验构建脚本之语法
-bash -n sutra-release/fdroid/build.sh
+bash -n f-droid/build.sh
 
 # 实测语料取得（须先备公开之快照 release）
 SUTRA_FDROID_CORPUS_TAG=corpus-v1.0.0 \
 SUTRA_FDROID_CORPUS_REPO=dazangjing/sutra-web \
 SUTRA_FDROID_CORPUS_SHA256=<实值> \
-bash sutra-release/fdroid/build.sh
+bash f-droid/build.sh
 ```
 
 > ⚠ 本地无 `gradle-fdroid`（F-Droid 之 Gradle 封装），故最后一步之
