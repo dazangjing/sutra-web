@@ -406,11 +406,19 @@ if (!SKIP_PAGES) {
   const siteDir = process.env.SUTRA_SITE_DIR || resolve(repoRoot, '../yuezang-site');
   const syncScript = join(siteDir, 'sync-release.mjs');
   if (!existsSync(syncScript)) {
-    fail(`找不到发布站同步脚本：${syncScript}\n` +
+    console.warn(`⚠ 找不到发布站同步脚本：${syncScript}\n` +
       '  发布站为独立仓库 dazangjing/yuezang-site —— 请检出为本仓库之兄弟目录，\n' +
-      '  或以环境变量 SUTRA_SITE_DIR 指向其检出位置。');
+      '  或以环境变量 SUTRA_SITE_DIR 指向其检出位置。\n' +
+      '  发布本身已成；站点可事后手动同步：node <site>/sync-release.mjs --tag ' + tag);
+  } else {
+    // ⚠ **同步失败不阻断发布** —— release 已发布，站点可事后补跑
+    try {
+      await shRetry(() => sh('node', [syncScript, '--tag', tag]));
+    } catch (err) {
+      console.warn(`⚠ 发布站同步失败（${String(err.message || err).split('\n')[0]}）—— 发布本身已成，未阻断。\n` +
+        '  事后手动补跑：node ' + syncScript + ' --tag ' + tag);
+    }
   }
-  await shRetry(() => sh('node', [syncScript, '--tag', tag]));
 }
 
 console.log(`\n═══ 发布完成 ═══`);
