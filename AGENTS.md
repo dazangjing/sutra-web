@@ -337,7 +337,7 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
   （描述文件）规范本身之版本**（见「签名材料」条），与应用版本无关。
 - **发布站首页** —— **2026-12-23 起独立为仓库 `dazangjing/yuezang-site`**
   （默认检出为本仓库之兄弟目录 `../yuezang-site`，`SUTRA_SITE_DIR` 可覆写），
-  线上托管于 `www.yuezangjing.com`（腾讯云 COS）—— **墨夜风格**
+  线上托管于 `www.yuezangjing.com` —— **墨夜风格**
   （`data-theme="ink"`；发布站 `css/style.css` 备墨夜／素白两套令牌，
   取值同公共层 `tokens.css`，对比度实测值记于其注释内）；首屏载
   **当前版本**（页眉徽标与首屏大字同出 `data-current-version`）与
@@ -356,13 +356,6 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
   清单取自该仓库之 GitHub Release（`chanxiu-release.json`）。
   首页菜单栏「禅修 App」与之互链；两产品之清单皆由 `sync-release.mjs`
   一并同步（禅修无对应 Release 时**跳过**，不阻断阅藏之同步）。
-- ⚠ **线上更新须上传腾讯云 COS** —— `www.yuezangjing.com` 之 DNS 指向
-  COS（实测响应头含 `x-cos-*`），故 **GitHub Pages 之部署不显现于该域名**；
-  发布后须跑 `yuezang-site/deploy-cos.sh --clean`（依赖腾讯云官方
-  **coscli**，凭据以环境变量 `COS_SECRET_ID`／`COS_SECRET_KEY`／
-  `COS_REGION`／`COS_BUCKET` 供给）。
-  ⚠ **建议带 `--clean`** —— 站点文件有改名／删除时（如资源移入 `public/`），
-  不清空则线上残留旧文件。
 
 ## 应用标识（**三端已统一**，勿混）
 

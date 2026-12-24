@@ -79,10 +79,8 @@ def publish_site(root: str, dry_run: bool = False) -> ChannelResult:
     更新首页版本号与下载地址，提交并推送。
 
     ⚠ **CI 内不做同步** —— `GITHUB_TOKEN` 仅对当前仓库有效，
-    无 `dazangjing/yuezang-site` 之写权限，推送必败（403）；
-    且线上托管于腾讯云 COS，Pages 部署本就不显现于该域名。
-    故站点同步由**本地发版流程**承担（`release.mjs` 第 7 步），
-    再由 `deploy-cos.sh` 上传至 COS。
+    无 `dazangjing/yuezang-site` 之写权限，推送必败（403）。
+    故站点同步由**本地发版流程**承担（`release.mjs` 第 7 步）。
     """
     site_dir = platforms_mod.site_dir(root)
     script = os.path.join(site_dir, "sync-release.mjs")
