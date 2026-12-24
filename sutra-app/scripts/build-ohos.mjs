@@ -239,9 +239,39 @@ function publicKeyOfP12(p12Path) {
   return createHash('sha256').update(p.stdout).digest('hex').slice(0, 16);
 }
 
-/** 取 `.cer` 之公钥指纹（同上，十六位十六进制串） */
+/**
+ * 取 `.cer` 之**叶证书**公钥指纹（同上，十六位十六进制串）。
+ *
+ * ⚠ **须取叶证书，勿取第一张** —— AGC 下载之 `.cer` 含**完整三张链**
+ * （根＋中间＋叶），而 `openssl x509 -in <档>` **只读第一张**（即根证书，
+ * `CA:TRUE`）—— 曩者据此比对，误判「`.cer` 与 `.p12` 不同源」
+ * （**此坑已踩 2026-12-24**；实则叶证书公钥与私钥公钥全等）。
+ * 故此函数逐张拆出 PEM，取**非 CA 者**（叶证书）之公钥；
+ * 无从判 CA 时则取**最后一张**（叶证书恒在末）。
+ */
 function publicKeyOfCer(cerPath) {
-  const p = spawnSync('openssl', ['x509', '-in', cerPath, '-pubkey', '-noout'], {
+  const raw = readFileSync(cerPath, 'utf8');
+  const certs = raw.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
+  if (!certs || !certs.length) return null;
+  for (const cert of certs) {
+    const p = spawnSync('openssl', ['x509', '-pubkey', '-noout'], {
+      input: cert + '\n',
+      encoding: 'utf8',
+    });
+    if (p.status !== 0 || !p.stdout) continue;
+    const t = spawnSync('openssl', ['x509', '-noout', '-text'], {
+      input: cert + '\n',
+      encoding: 'utf8',
+    });
+    // 非 CA 者即叶证书
+    if (t.status === 0 && !/CA:TRUE/.test(t.stdout || '')) {
+      return createHash('sha256').update(p.stdout).digest('hex').slice(0, 16);
+    }
+  }
+  // 全皆 CA 或无从判 —— 取最后一张（叶证书恒在末）
+  const last = certs[certs.length - 1];
+  const p = spawnSync('openssl', ['x509', '-pubkey', '-noout'], {
+    input: last + '\n',
     encoding: 'utf8',
   });
   if (p.status !== 0 || !p.stdout) return null;
@@ -254,6 +284,28 @@ function publicKeyOfCer(cerPath) {
  */
 function storePasswordPlain() {
   return process.env.OHOS_STORE_PASSWORD || 'yuezang_123';
+}
+
+/**
+ * 取 `.p12` 内之**密钥别名**（friendlyName）—— 如 `yuezang`。
+ *
+ * ⚠ **须与 p12 内者相符** —— hvigor 以 `keyAlias` 自密钥库中取私钥；
+ * 别名不符则报 **11014001「Key alias not found」**
+ * （实测 2026-12-24：配置内残留 DevEco 之 `debugKey`，
+ * 而发布密钥库之别名为 `yuezang`）。
+ *
+ * 取不到者返回 `null`（不注入，沿用配置内之别名，由 hvigor 自行报错）。
+ */
+function keyAliasOfP12(p12Path) {
+  const pwd = storePasswordPlain();
+  const r = spawnSync(
+    'openssl',
+    ['pkcs12', '-in', p12Path, '-nokeys', '-info', '-passin', `pass:${pwd}`],
+    { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+  );
+  const text = `${r.stdout || ''}\n${r.stderr || ''}`;
+  const m = text.match(/friendlyName:\s*(\S+)/i);
+  return m ? m[1] : null;
 }
 
 /**
@@ -481,6 +533,11 @@ function applyEffectiveProfile(signingConfig) {
             cfg.material.keyPassword = pwd;
             cfg.material.storePassword = pwd;
           }
+          // ⚠ **别名亦须与 p12 内者相符**（如 `yuezang`）——
+          // 曩者配置内残留 DevEco 之 `debugKey`，
+          // hvigor 遂报 11014001「Key alias not found」（**此坑已踩 2026-12-24**）。
+          const alias = keyAliasOfP12(check.files.p12);
+          if (alias) cfg.material.keyAlias = alias;
         }
       }
     }
