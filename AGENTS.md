@@ -330,6 +330,20 @@ CI 自 secrets 供给），先以 keytool 预验密码，归集前必以 `apksig
   更新首页版本号与下载地址，提交并推送）。
   ⚠ 首页「全部安装包」之清单取自 GitHub Releases，故其版本随**已发布**
   之 Release 而变，**未必等于**首页所标之当前版本。
+  ⚠ **同步失败不阻断发布**（release 已发布，站点可事后补跑）。
+- **禅修发布页** —— `yuezang-site` 之 `chanxiu.html`（2026-12-24 增），
+  载禅修 App（仓库 `dazangjing/cyber_chanxiu`）之各端安装包
+  （Web PWA／桌面／安卓／iOS；安卓为调试签名、iOS 为模拟器包），
+  清单取自该仓库之 GitHub Release（`chanxiu-release.json`）。
+  首页菜单栏「禅修 App」与之互链；两产品之清单皆由 `sync-release.mjs`
+  一并同步（禅修无对应 Release 时**跳过**，不阻断阅藏之同步）。
+- ⚠ **线上更新须上传腾讯云 COS** —— `www.yuezangjing.com` 之 DNS 指向
+  COS（实测响应头含 `x-cos-*`），故 **GitHub Pages 之部署不显现于该域名**；
+  发布后须跑 `yuezang-site/deploy-cos.sh --clean`（依赖腾讯云官方
+  **coscli**，凭据以环境变量 `COS_SECRET_ID`／`COS_SECRET_KEY`／
+  `COS_REGION`／`COS_BUCKET` 供给）。
+  ⚠ **建议带 `--clean`** —— 站点文件有改名／删除时（如资源移入 `public/`），
+  不清空则线上残留旧文件。
 
 ## 应用标识（**三端已统一**，勿混）
 

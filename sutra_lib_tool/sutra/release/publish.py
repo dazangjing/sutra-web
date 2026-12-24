@@ -77,6 +77,12 @@ def publish_site(root: str, dry_run: bool = False) -> ChannelResult:
 
     调用该仓库之 `sync-release.mjs`：自 GitHub Releases 生成清单、
     更新首页版本号与下载地址，提交并推送。
+
+    ⚠ **CI 内不做同步** —— `GITHUB_TOKEN` 仅对当前仓库有效，
+    无 `dazangjing/yuezang-site` 之写权限，推送必败（403）；
+    且线上托管于腾讯云 COS，Pages 部署本就不显现于该域名。
+    故站点同步由**本地发版流程**承担（`release.mjs` 第 7 步），
+    再由 `deploy-cos.sh` 上传至 COS。
     """
     site_dir = platforms_mod.site_dir(root)
     script = os.path.join(site_dir, "sync-release.mjs")
@@ -89,6 +95,10 @@ def publish_site(root: str, dry_run: bool = False) -> ChannelResult:
     if dry_run:
         return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "skipped",
                              "将执行：" + " ".join(cmd))
+    if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+        return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "skipped",
+                             "CI 内无发布站仓库之写权限（GITHUB_TOKEN 仅限当前仓库），"
+                             "站点同步由本地发版流程承担（release.mjs 第 7 步）")
     code, out = _run(cmd, root)
     if code != 0:
         return ChannelResult("site", "发布站 www.yuezangjing.com", "auto", "failed",

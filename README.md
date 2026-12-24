@@ -203,6 +203,9 @@ node sutra_lib_tool/scripts/build-dist.mjs all        # 依序构建全部（本
 # 发布站已独立为仓库 dazangjing/yuezang-site（默认检出於本仓库旁 ../yuezang-site）：
 # 发版时 release.mjs 第 7 步自动调用其 sync-release.mjs 同步清单与版本号；
 # 仅本地预览时可跑：node ../yuezang-site/build.mjs dist
+#
+# ⚠ 线上托管於腾讯云 COS（非 GitHub Pages）—— 发布后须上传：
+#   bash ../yuezang-site/deploy-cos.sh --clean   （依赖 coscli，凭据见环境变量）
 ```
 
 - 本机若无 pnpm，可用 `sutra_lib_tool/scripts/pnpm.sh`。

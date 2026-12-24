@@ -57,7 +57,7 @@ iOS `CURRENT_PROJECT_VERSION` —— 只增不减）。
 | 平台 | 渠道 | 产物 | 商店／入口 | 现状 |
 | --- | --- | --- | --- | --- |
 | `github` —— GitHub Releases | **自动**（管线实发） | dmg／apk／ipa／.app.zip／exe（Windows 由云端 CI 出 NSIS） | <https://github.com/dazangjing/sutra-web/releases> | `release.mjs` 全流程自动化；**v1.0.3 已发**（五件资产） |
-| `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 发版时自动同步（独立仓库 `yuezang-site` 之 `sync-release.mjs`；`release.mjs` 第 7 步） |
+| `site` —— 发布站 www.yuezangjing.com | **自动**（管线实发） | — | <https://www.yuezangjing.com/> | 发版时自动同步（独立仓库 `yuezang-site` 之 `sync-release.mjs`；`release.mjs` 第 7 步）。⚠ CI 内跳过（无该仓库写权限）；⚠ 线上托管於腾讯云 COS，同步后须跑 `yuezang-site/deploy-cos.sh --clean` |
 | `f-droid` —— F-Droid | 人工（材料已备） | apk（F-Droid 自源码构建） | <https://f-droid.org/> | 材料居 `f-droid/`；向 fdroiddata 提 PR 即收录 |
 | `apk-archive` —— 第三方 APK 站（APKPure／Uptodown／Aptoide） | 人工（材料已备） | apk | <https://apkpure.com/group/com.yuezangjing.read> 等 | 照 `dist/publish/apk-archive/UPLOAD.md` 提交 |
 | `google-play` —— Google Play | 人工（材料已备） | **aab**（`--aab` 出） | [Play Console](https://play.google.com/console) | 待开发者账号（$25）；**体积须先解**（apk 723 MB 逾 Play 单包 150 MB 上限 —— 须 Play Asset Delivery 或精简版，产品决策） |
